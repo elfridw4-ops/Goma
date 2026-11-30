@@ -29,7 +29,7 @@ import {
   formatPriceFcfa,
   validateSellerDraft,
 } from '../../utils/marketplaceLogic';
-import { compressAndUploadProductImage } from '../../utils/imageUpload';
+import { compressAndUploadProductImageWithMeta } from '../../utils/imageUpload';
 import { ResilientImage } from '../ResilientImage';
 
 interface MarketVendorViewProps {
@@ -193,11 +193,18 @@ export function MarketVendorView({
     setUploadingImage(true);
     setErrors((prev) => ({ ...prev, images: undefined }));
     try {
-      const url = await compressAndUploadProductImage(file);
+      const result = await compressAndUploadProductImageWithMeta(file);
       setDraft((prev) => ({
         ...prev,
-        images: [...prev.images, url].slice(0, 6),
+        images: [...prev.images, result.url].slice(0, 6),
+        imageBlurMap: {
+          ...(prev.imageBlurMap ?? {}),
+          [result.url]: result.lqip,
+        },
       }));
+      setFeedback(
+        `Photo optimisée en WebP (${Math.max(1, Math.round(result.compressedBytes / 1024))} Ko).`,
+      );
     } catch (err) {
       setErrors((prev) => ({
         ...prev,
@@ -242,6 +249,7 @@ export function MarketVendorView({
       geoCity: p.geoCity,
       description: p.description,
       images: [...p.images],
+      ...(p.imageBlurMap ? { imageBlurMap: { ...p.imageBlurMap } } : {}),
       isUniquePiece: p.isUniquePiece,
     });
     setFeedback(null);
@@ -635,6 +643,8 @@ export function MarketVendorView({
                     >
                       <ResilientImage
                         src={url}
+                        lqip={draft.imageBlurMap?.[url]}
+                        sizes="64px"
                         alt={`Aperçu ${idx + 1}`}
                         className="w-full h-full object-cover"
                       />
@@ -722,6 +732,8 @@ export function MarketVendorView({
                     <div className="w-14 h-14 rounded-lg overflow-hidden bg-[#F5F3EF] shrink-0">
                       <ResilientImage
                         src={item.images[0]}
+                        lqip={item.imageBlurMap?.[item.images[0]]}
+                        sizes="56px"
                         alt={item.name}
                         className="w-full h-full object-cover"
                       />

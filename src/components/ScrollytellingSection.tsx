@@ -28,6 +28,7 @@ function ChapterVisualStage({
       >
         <ResilientImage
           src={INITIAL_PRODUCTS[0].images[0]}
+          sizes="(max-width: 1023px) 100vw, 42vw"
           alt={INITIAL_PRODUCTS[0].name}
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -58,6 +59,7 @@ function ChapterVisualStage({
             >
               <ResilientImage
                 src={item.images[0]}
+                sizes="(max-width: 1023px) 50vw, 22vw"
                 alt={item.name}
                 className="absolute inset-0 w-full h-full object-cover"
               />
@@ -91,6 +93,7 @@ function ChapterVisualStage({
     >
       <ResilientImage
         src={INITIAL_PRODUCTS[7].images[0]}
+        sizes="(max-width: 1023px) 100vw, 42vw"
         alt={INITIAL_PRODUCTS[7].name}
         className="absolute inset-0 w-full h-full object-cover"
       />

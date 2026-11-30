@@ -317,6 +317,7 @@ export function MarketCartView({
                 <div className="w-24 h-24 rounded-xl overflow-hidden bg-[#F5F3EF] shrink-0">
                   <ResilientImage
                     src={item.imageUrl}
+                    sizes="96px"
                     alt={item.name}
                     className="w-full h-full object-cover"
                   />

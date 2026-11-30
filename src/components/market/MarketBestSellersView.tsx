@@ -234,6 +234,8 @@ export function MarketBestSellersView({
                   <div className="w-16 h-14 rounded-lg overflow-hidden bg-[#F5F3EF] shrink-0">
                     <ResilientImage
                       src={p.images[0]}
+                      lqip={p.imageBlurMap?.[p.images[0]]}
+                      sizes="64px"
                       alt={p.name}
                       className="w-full h-full object-cover"
                     />

@@ -68,6 +68,7 @@ export function MarketLoginView({
           <ResilientImage
             src={AUTH_LOOKBOOK_IMAGE}
             priority
+            sizes="(max-width: 1023px) 100vw, 42vw"
             alt="Atelier Delano Collection à Cotonou — sélection Argile et Moutarde"
             className="absolute inset-0 w-full h-full object-cover object-center"
           />

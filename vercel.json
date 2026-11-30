@@ -10,8 +10,34 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
     {
-      "source": "/((?!api/|assets/|src/|og/|sw\\.js|workbox-|favicon|icon|pwa-|apple-touch|site\\.webmanifest|manifest\\.json|og-image|robots\\.txt|sitemap\\.xml|llms).*)",
+      "source": "/((?!api/|assets/|src/|optimized/|uploads/|og/|sw\\.js|workbox-|favicon|icon|pwa-|apple-touch|site\\.webmanifest|manifest\\.json|og-image|robots\\.txt|sitemap\\.xml|llms).*)",
       "destination": "/api/render?__path=/$1"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/optimized/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/uploads/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/src/assets/images/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/og/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
+      ]
     }
   ]
 }

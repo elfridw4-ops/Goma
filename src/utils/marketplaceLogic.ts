@@ -480,6 +480,9 @@ export function createProductFromDraft(
     isBestSeller: false,
     status: 'published',
     images: draft.images.filter(Boolean),
+    ...(draft.imageBlurMap && Object.keys(draft.imageBlurMap).length > 0
+      ? { imageBlurMap: draft.imageBlurMap }
+      : {}),
     description: draft.description.trim(),
     geoCity: draft.geoCity.trim(),
     paymentMethods: ['mtn_money', 'moov_money', 'cod', 'card'],

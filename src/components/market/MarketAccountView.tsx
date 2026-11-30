@@ -298,6 +298,7 @@ export function MarketAccountView({
           <ResilientImage
             src={AUTH_LOOKBOOK_IMAGE}
             decorative
+            sizes="(max-width: 767px) 100vw, 50vw"
             className="absolute inset-0 w-full h-full object-cover opacity-25"
           />
           <div className="relative z-10 flex items-start sm:items-center gap-4">

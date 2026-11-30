@@ -63,11 +63,12 @@ export function VitrineUniversSection({
 
         {/* Non-transactional asymmetric editorial showcase (breaks generic 3-equal-card grid and removes decorative 01/02/03) */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-8 gap-y-12 items-start">
-          {SHOWCASE_UNIVERSES.map((item) => (
+          {SHOWCASE_UNIVERSES.map((item, idx) => (
             <article key={item.id} className={`${item.gridClass} space-y-4`}>
               <div className={`${item.aspectClass} rounded-xl overflow-hidden bg-[#F5F3EF]`}>
                 <ResilientImage
                   src={item.imageUrl}
+                  sizes={idx === 0 ? '(max-width: 767px) 100vw, 50vw' : '(max-width: 767px) 100vw, 25vw'}
                   alt={item.title}
                   className="w-full h-full object-cover"
                 />

@@ -512,12 +512,39 @@ async function startServer() {
     }
   });
 
-  app.use(express.static(publicPath));
+  const setMediaCacheHeaders = (res: express.Response, filePath: string) => {
+    const normalized = filePath.replace(/\\/g, '/');
+    if (
+      normalized.includes('/optimized/images/') ||
+      normalized.includes('/uploads/products/') ||
+      normalized.includes('/assets/images/')
+    ) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (normalized.includes('/og/images/')) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    }
+  };
+
+  app.use(express.static(publicPath, { setHeaders: setMediaCacheHeaders }));
 
   const httpServer = createServer(app);
   const disableHmr = process.env.DISABLE_HMR === 'true';
 
   if (process.env.NODE_ENV !== 'production') {
+    const devSrcImagesPath = path.resolve(__dirname, 'src/assets/images');
+    const devSrcImagesStatic = express.static(devSrcImagesPath, {
+      setHeaders: (res) => {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      },
+    });
+    app.use('/src/assets/images', (req, res, next) => {
+      if (Object.keys(req.query).length > 0) {
+        next();
+        return;
+      }
+      devSrcImagesStatic(req, res, next);
+    });
+
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
@@ -598,7 +625,12 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath, { index: false }));
+    app.use(
+      express.static(distPath, {
+        index: false,
+        setHeaders: setMediaCacheHeaders,
+      }),
+    );
     app.get('*', (req, res) => {
       const htmlPath = path.join(distPath, 'index.html');
       const rawHtml = fs.readFileSync(htmlPath, 'utf-8');

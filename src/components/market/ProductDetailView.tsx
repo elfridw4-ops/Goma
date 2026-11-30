@@ -254,7 +254,9 @@ export function ProductDetailView({
           <div className="relative aspect-[4/3] sm:aspect-square lg:aspect-[4/3] rounded-2xl overflow-hidden bg-[#F5F3EF] border border-[#E7E2D9]">
             <ResilientImage
               src={currentImage}
+              lqip={product.imageBlurMap?.[currentImage]}
               priority
+              sizes="(max-width: 1023px) 100vw, 58vw"
               alt={product.name}
               className="w-full h-full object-cover"
             />
@@ -344,6 +346,8 @@ export function ProductDetailView({
                 >
                   <ResilientImage
                     src={imgUrl}
+                    lqip={product.imageBlurMap?.[imgUrl]}
+                    sizes="64px"
                     alt={`${product.name} vue ${idx + 1}`}
                     className="w-full h-full object-cover"
                   />
@@ -806,7 +810,9 @@ export function ProductDetailView({
             <div className="max-w-3xl w-full aspect-[4/3] rounded-2xl overflow-hidden bg-[#F5F3EF] shadow-layer-lg">
               <ResilientImage
                 src={currentImage}
+                lqip={product.imageBlurMap?.[currentImage]}
                 priority
+                sizes="(max-width: 767px) 100vw, 768px"
                 alt={product.name}
                 className="w-full h-full object-contain"
               />

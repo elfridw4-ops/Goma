@@ -125,6 +125,7 @@ export interface Product {
   isBestSeller: boolean;
   status?: ProductStatus;
   images: string[];
+  imageBlurMap?: Record<string, string>;
   description: string;
   geoCity: string;
   paymentMethods: PaymentMethod[];
@@ -243,6 +244,7 @@ export interface SellerDraft {
   geoCity: string;
   description: string;
   images: string[];
+  imageBlurMap?: Record<string, string>;
   isUniquePiece: boolean;
 }
 

@@ -29,7 +29,7 @@ import {
   formatPriceFcfa,
   validateSellerDraft,
 } from '../../utils/marketplaceLogic';
-import { compressAndUploadProductImage } from '../../utils/imageUpload';
+import { compressAndUploadProductImageWithMeta } from '../../utils/imageUpload';
 import { focusFirstInvalidField } from '../../utils/useModalAccessibility';
 import { ResilientImage } from '../ResilientImage';
 
@@ -247,10 +247,14 @@ export function MarketAiView({
     setUploadingImg(true);
     setDraftErrors((prev) => ({ ...prev, images: undefined }));
     try {
-      const url = await compressAndUploadProductImage(file);
+      const result = await compressAndUploadProductImageWithMeta(file);
       setDraft((prev) => ({
         ...prev,
-        images: [...prev.images, url].slice(0, 6),
+        images: [...prev.images, result.url].slice(0, 6),
+        imageBlurMap: {
+          ...(prev.imageBlurMap ?? {}),
+          [result.url]: result.lqip,
+        },
       }));
     } catch (err) {
       setDraftErrors((prev) => ({
@@ -489,6 +493,8 @@ export function MarketAiView({
                       <div className="aspect-[4/3] bg-[#F5F3EF]">
                         <ResilientImage
                           src={item.images[0]}
+                          lqip={item.imageBlurMap?.[item.images[0]]}
+                          sizes="(max-width: 639px) 50vw, 220px"
                           alt={item.name}
                           className="w-full h-full object-cover"
                         />
@@ -835,6 +841,8 @@ export function MarketAiView({
                     >
                       <ResilientImage
                         src={url}
+                        lqip={draft.imageBlurMap?.[url]}
+                        sizes="56px"
                         alt={`Aperçu ${idx + 1}`}
                         className="w-full h-full object-cover"
                       />

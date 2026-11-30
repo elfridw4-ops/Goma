@@ -260,10 +260,11 @@ export function MarketCatalogueView({
         </div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 contain-grid">
-          {products.map((product) => (
+          {products.map((product, idx) => (
             <ProductCard
               key={product.id}
               product={product}
+              priority={idx < 4}
               isWishlisted={wishlistIds.includes(product.id)}
               onToggleWishlist={onToggleWishlist}
               onSelect={onSelectProduct}

@@ -15,7 +15,7 @@ interface ServerlessResponse {
   setHeader: (name: string, value: string) => void;
 }
 
-const MAX_BYTES = 2 * 1024 * 1024; // 2 MB
+const MAX_BYTES = 512 * 1024; // 512 KB (aligné avec compression WebP client <= 110 Ko)
 
 function detectMimeByMagicBytes(buf: Buffer): 'jpg' | 'png' | 'webp' | null {
   if (buf.length < 12) return null;
@@ -56,7 +56,7 @@ export async function processProductImageUpload(params: {
 
   const buffer = Buffer.from(match[2], 'base64');
   if (buffer.length === 0 || buffer.length > MAX_BYTES) {
-    throw new Error('Image trop volumineuse (maximum 2 Mo après compression).');
+    throw new Error('Image trop volumineuse (maximum 512 Ko après compression).');
   }
 
   const ext = detectMimeByMagicBytes(buffer);

@@ -8,6 +8,7 @@ interface ProductCardProps {
   onSelect: (product: Product) => void;
   isWishlisted?: boolean;
   onToggleWishlist?: (productId: string) => void;
+  priority?: boolean;
   className?: string;
 }
 
@@ -16,6 +17,7 @@ export function ProductCard({
   onSelect,
   isWishlisted = false,
   onToggleWishlist,
+  priority = false,
   className = '',
 }: ProductCardProps) {
   const isOutOfStock = product.stockCount <= 0;
@@ -38,6 +40,9 @@ export function ProductCard({
         >
           <ResilientImage
             src={product.images[0]}
+            lqip={product.imageBlurMap?.[product.images[0]]}
+            priority={priority}
+            sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw"
             alt={product.name}
             className={`w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] ${
               isOutOfStock ? 'opacity-65 grayscale-[25%]' : ''

@@ -84,6 +84,7 @@
         "isUniquePiece": { "type": "boolean" },
         "status": { "type": "string", "enum": ["draft", "published", "archived"] },
         "images": { "type": "array", "items": { "type": "string" } },
+        "imageBlurMap": { "type": "object", "additionalProperties": { "type": "string" } },
         "description": { "type": "string" },
         "geoCity": { "type": "string" },
         "paymentMethods": { "type": "array", "items": { "type": "string" } },

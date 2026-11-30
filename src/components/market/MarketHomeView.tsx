@@ -169,6 +169,7 @@ export function MarketHomeView({
                       src={banner.imageUrl}
                       alt={banner.title}
                       priority={idx === 0 || isActive}
+                      sizes="(max-width: 767px) 100vw, 42vw"
                       className="absolute inset-0 w-full h-full object-cover object-[50%_22%]"
                     />
                   </div>
@@ -254,6 +255,7 @@ export function MarketHomeView({
                 <div className="aspect-[16/10] w-full bg-[#F5F3EF] overflow-hidden">
                   <ResilientImage
                     src={visual.imageUrl}
+                    sizes="(max-width: 639px) 50vw, 18vw"
                     alt={segment}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
@@ -318,10 +320,11 @@ export function MarketHomeView({
           </div>
         ) : (
           <div className="flex gap-3 sm:gap-5 overflow-x-auto pb-2 snap-x">
-            {newArrivals.map((product) => (
+            {newArrivals.map((product, idx) => (
               <ProductCard
                 key={product.id}
                 product={product}
+                priority={idx < 2}
                 isWishlisted={wishlistIds.includes(product.id)}
                 onToggleWishlist={onToggleWishlist}
                 onSelect={onSelectProduct}
@@ -473,6 +476,7 @@ export function MarketHomeView({
         <div className="hidden md:block md:col-span-4 relative md:min-h-[240px] bg-[#2B211B] overflow-hidden">
           <ResilientImage
             src={AUTH_LOOKBOOK_IMAGE}
+            sizes="(max-width: 767px) 100vw, 33vw"
             alt="Atelier Goma Delano Collection"
             className="absolute inset-0 w-full h-full object-cover object-[50%_22%]"
           />

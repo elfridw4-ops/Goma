@@ -44,6 +44,7 @@ export function HeroSection({
         <ResilientImage
           src={HERO_IMAGE_URL}
           priority
+          sizes="100vw"
           alt="Showroom Delano Collection sur la marketplace Goma — manteaux argile, surchemises moutarde et maille mérinos"
           className="w-full h-full object-cover object-center"
         />

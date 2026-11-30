@@ -341,6 +341,7 @@ export function isValidImageUrl(url: string): boolean {
   return (
     trimmed.startsWith('https://') ||
     trimmed.startsWith('/src/assets/') ||
+    trimmed.startsWith('/optimized/') ||
     trimmed.startsWith('/uploads/') ||
     trimmed.startsWith('/og/') ||
     /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)

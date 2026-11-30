@@ -674,6 +674,7 @@ export const firebaseMarketplaceService = {
           stockCount: product.stockCount,
           isUniquePiece: product.isUniquePiece,
           images: product.images,
+          ...(product.imageBlurMap ? { imageBlurMap: product.imageBlurMap } : {}),
           description: product.description,
           geoCity: product.geoCity,
           status: product.status ?? 'published',
