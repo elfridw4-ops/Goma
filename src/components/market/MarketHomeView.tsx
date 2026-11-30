@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flame, Sparkles } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import {
   AUTH_LOOKBOOK_IMAGE,
@@ -8,22 +8,33 @@ import {
 } from '../../data/catalog';
 import type {
   MarketSegment,
+  OrderConfirmation,
   Product,
   ProductCondition,
 } from '../../types/marketplace';
+import {
+  computeBestSellers,
+  getNewArrivalProducts,
+  normalizeProduct,
+} from '../../utils/catalogHelpers';
+import { formatPriceFcfa } from '../../utils/marketplaceLogic';
 import { SegmentIcon } from '../icons/BrandIcons';
 import { ResilientImage } from '../ResilientImage';
 import { ProductCard } from './ProductCard';
 
 interface MarketHomeViewProps {
   products: Product[];
+  orders: OrderConfirmation[];
   condition: ProductCondition;
   wishlistIds: string[];
   onToggleWishlist: (productId: string) => void;
   onChangeCondition: (condition: ProductCondition) => void;
   onSelectSegment: (segment: MarketSegment) => void;
   onSelectProduct: (product: Product) => void;
-  onGoCatalogue: () => void;
+  onGoCatalogueAll: () => void;
+  onGoCatalogueByCondition: () => void;
+  onGoNewArrivals: () => void;
+  onGoBestSellers: () => void;
   onGoAssistant: (tab: 'buyer' | 'seller') => void;
 }
 
@@ -39,13 +50,17 @@ const SEGMENTS: Exclude<MarketSegment, 'Tous'>[] = [
 
 export function MarketHomeView({
   products,
+  orders,
   condition,
   wishlistIds,
   onToggleWishlist,
   onChangeCondition,
   onSelectSegment,
   onSelectProduct,
-  onGoCatalogue,
+  onGoCatalogueAll,
+  onGoCatalogueByCondition,
+  onGoNewArrivals,
+  onGoBestSellers,
   onGoAssistant,
 }: MarketHomeViewProps) {
   const [bannerIdx, setBannerIdx] = useState(condition === 'frip' ? 0 : 1);
@@ -72,16 +87,27 @@ export function MarketHomeView({
     setBannerIdx((prev) => (prev + 1) % MARKET_BANNERS.length);
   };
 
-  const conditionProducts = products.filter((p) => p.condition === condition);
+  const publishedProducts = products
+    .map(normalizeProduct)
+    .filter((p) => p.status === 'published');
+  const conditionProducts = publishedProducts.filter(
+    (p) => p.condition === condition,
+  );
   const displayPool =
-    conditionProducts.length > 0 ? conditionProducts : products;
+    conditionProducts.length > 0 ? conditionProducts : publishedProducts;
 
-  const newArrivals = displayPool.filter((p) => p.isNewArrival);
-  const bestSellers = displayPool.filter((p) => p.isBestSeller);
+  const newArrivals = getNewArrivalProducts(displayPool);
+  const bestSellersResult = computeBestSellers({
+    products: publishedProducts,
+    orders,
+    period: '30d',
+    metric: 'quantity',
+    limit: 8,
+  });
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-6 sm:py-8 space-y-10 pb-24 md:pb-14">
-      {/* Promotional Auto-Scrolling Banner Carousel (Argile & Moutarde) */}
+      {/* Promotional Auto-Scrolling Banner Carousel */}
       <section
         aria-label="Sélection mise en avant"
         aria-roledescription="carousel"
@@ -128,7 +154,7 @@ export function MarketHomeView({
                         tabIndex={isActive ? 0 : -1}
                         onClick={() => {
                           onChangeCondition(banner.condition);
-                          onGoCatalogue();
+                          onGoCatalogueByCondition();
                         }}
                         className="inline-flex items-center gap-2 rounded-[10px] bg-[#2B211B] px-4 py-2.5 text-xs sm:text-sm font-display font-semibold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
                       >
@@ -193,7 +219,7 @@ export function MarketHomeView({
         </div>
       </section>
 
-      {/* Par catégories with thumbnail photography + Lucide icons */}
+      {/* Par catégories */}
       <section aria-labelledby="heading-categories" className="space-y-4">
         <div className="flex items-center justify-between gap-4">
           <h2
@@ -204,7 +230,8 @@ export function MarketHomeView({
           </h2>
           <button
             type="button"
-            onClick={onGoCatalogue}
+            data-testid="home-see-all-categories"
+            onClick={onGoCatalogueAll}
             className="inline-flex items-center gap-0.5 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer"
           >
             <span>Tout voir</span>
@@ -250,7 +277,7 @@ export function MarketHomeView({
         </div>
       </section>
 
-      {/* Nouveautés */}
+      {/* Nouveautés (< 14 jours selon publishedAt) */}
       <section aria-labelledby="heading-nouveautes" className="space-y-4">
         <div className="flex items-end justify-between gap-4">
           <div>
@@ -261,13 +288,14 @@ export function MarketHomeView({
               Nouveautés
             </h2>
             <p className="font-body text-xs sm:text-sm text-[#78716C]">
-              Nos derniers arrivages · Mode{' '}
+              Pièces publiées ces 14 derniers jours · Mode{' '}
               {condition === 'frip' ? 'Friperie' : 'Neuf'}
             </p>
           </div>
           <button
             type="button"
-            onClick={onGoCatalogue}
+            data-testid="home-see-all-new"
+            onClick={onGoNewArrivals}
             className="inline-flex items-center gap-0.5 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer shrink-0"
           >
             <span>Tout voir</span>
@@ -275,21 +303,36 @@ export function MarketHomeView({
           </button>
         </div>
 
-        <div className="flex gap-3 sm:gap-5 overflow-x-auto pb-2 snap-x">
-          {(newArrivals.length > 0 ? newArrivals : displayPool).map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              isWishlisted={wishlistIds.includes(product.id)}
-              onToggleWishlist={onToggleWishlist}
-              onSelect={onSelectProduct}
-              className="min-w-[168px] w-[168px] sm:min-w-[225px] sm:w-[225px] snap-start shrink-0"
-            />
-          ))}
-        </div>
+        {newArrivals.length === 0 ? (
+          <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-6 text-center space-y-2">
+            <p className="font-display text-sm font-bold text-[#201F1C]">
+              Aucune nouveauté publiée ces 14 derniers jours dans cet univers.
+            </p>
+            <button
+              type="button"
+              onClick={onGoCatalogueAll}
+              className="font-display text-xs font-semibold text-[#8A5A36] underline underline-offset-4 cursor-pointer"
+            >
+              Explorer tout le catalogue
+            </button>
+          </div>
+        ) : (
+          <div className="flex gap-3 sm:gap-5 overflow-x-auto pb-2 snap-x">
+            {newArrivals.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                isWishlisted={wishlistIds.includes(product.id)}
+                onToggleWishlist={onToggleWishlist}
+                onSelect={onSelectProduct}
+                className="min-w-[168px] w-[168px] sm:min-w-[225px] sm:w-[225px] snap-start shrink-0"
+              />
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* Meilleures ventes */}
+      {/* Meilleures ventes (agrégation dynamique des commandes valides) */}
       <section aria-labelledby="heading-bestsellers" className="space-y-4">
         <div className="flex items-end justify-between gap-4">
           <div>
@@ -300,12 +343,13 @@ export function MarketHomeView({
               Meilleures ventes
             </h2>
             <p className="font-body text-xs sm:text-sm text-[#78716C]">
-              Les plus demandés du moment
+              Classement réel sur les 30 derniers jours
             </p>
           </div>
           <button
             type="button"
-            onClick={onGoCatalogue}
+            data-testid="home-see-all-bestsellers"
+            onClick={onGoBestSellers}
             className="inline-flex items-center gap-0.5 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer shrink-0"
           >
             <span>Tout voir</span>
@@ -313,20 +357,51 @@ export function MarketHomeView({
           </button>
         </div>
 
-        <div className="flex gap-3 sm:gap-5 overflow-x-auto pb-2 snap-x">
-          {(bestSellers.length > 0 ? bestSellers : products.slice(0, 4)).map(
-            (product) => (
-              <ProductCard
-                key={`bs-${product.id}`}
-                product={product}
-                isWishlisted={wishlistIds.includes(product.id)}
-                onToggleWishlist={onToggleWishlist}
-                onSelect={onSelectProduct}
-                className="min-w-[168px] w-[168px] sm:min-w-[225px] sm:w-[225px] snap-start shrink-0"
-              />
-            ),
-          )}
-        </div>
+        {bestSellersResult.entries.length === 0 ? (
+          <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#F2E9DA] text-[#8A5A36] flex items-center justify-center shrink-0">
+                <Flame className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="font-display text-sm font-bold text-[#201F1C]">
+                  Aucune vente enregistrée sur les 30 derniers jours.
+                </p>
+                <p className="font-body text-xs text-[#78716C] mt-0.5">
+                  Le classement est calculé uniquement à partir des commandes payées ou confirmées.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onGoBestSellers}
+              className="rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2 text-xs font-display font-semibold text-[#201F1C] hover:border-[#C08A2E] shrink-0 cursor-pointer"
+            >
+              Ouvrir le classement
+            </button>
+          </div>
+        ) : (
+          <div className="flex gap-3 sm:gap-5 overflow-x-auto pb-2 snap-x">
+            {bestSellersResult.entries.map((entry) => (
+              <div
+                key={`bs-${entry.product.id}`}
+                className="min-w-[168px] w-[168px] sm:min-w-[225px] sm:w-[225px] snap-start shrink-0 space-y-1.5"
+              >
+                <ProductCard
+                  product={entry.product}
+                  isWishlisted={wishlistIds.includes(entry.product.id)}
+                  onToggleWishlist={onToggleWishlist}
+                  onSelect={onSelectProduct}
+                />
+                <p className="font-mono-tabular text-[11px] text-[#78716C] px-1 truncate">
+                  #{entry.rank} · {entry.quantitySold}{' '}
+                  {entry.quantitySold > 1 ? 'vendues' : 'vendue'} ·{' '}
+                  {formatPriceFcfa(entry.revenueFcfa)}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Toutes les pièces */}
@@ -340,7 +415,8 @@ export function MarketHomeView({
           </h2>
           <button
             type="button"
-            onClick={onGoCatalogue}
+            data-testid="home-see-all-condition"
+            onClick={onGoCatalogueByCondition}
             className="inline-flex items-center gap-0.5 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer"
           >
             <span>Tout voir</span>
@@ -361,7 +437,7 @@ export function MarketHomeView({
         </div>
       </section>
 
-      {/* Integrated AI Assistant & Seller Studio entry with Atelier Lookbook Visual */}
+      {/* Integrated AI Assistant & Seller Studio entry */}
       <section className="overflow-hidden rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF] grid grid-cols-1 md:grid-cols-12 items-stretch">
         <div className="md:col-span-8 p-6 sm:p-8 flex flex-col justify-center space-y-4">
           <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-[#8A5A36]">

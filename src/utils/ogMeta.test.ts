@@ -13,9 +13,12 @@ test('resolveOgMeta returns site og-image.jpg with dynamic origin for home and m
   const marketMeta = resolveOgMeta({ requestPath: '/market?etat=neuf', baseUrl });
   assert.equal(marketMeta.imageUrl, 'https://goma-custom.vercel.app/og-image.jpg');
   assert.match(marketMeta.title, /Neuf/);
+
+  const bestMeta = resolveOgMeta({ requestPath: '/market/meilleures-ventes', baseUrl });
+  assert.match(bestMeta.title, /Meilleures ventes/);
 });
 
-test('resolveOgMeta returns the exact product image for product detail routes', () => {
+test('resolveOgMeta returns the exact product image for product detail routes and 404 meta for unknown id', () => {
   const baseUrl = 'https://goma-custom.vercel.app';
   const meta = resolveOgMeta({
     requestPath: '/market/product/neuf-collier-laiton-benin',
@@ -29,6 +32,12 @@ test('resolveOgMeta returns the exact product image for product detail routes', 
     'https://goma-custom.vercel.app/og/images/prod_collier_laiton_marte_1795442301646.jpg',
   );
   assert.equal(meta.url, 'https://goma-custom.vercel.app/market/product/neuf-collier-laiton-benin');
+
+  const unknownMeta = resolveOgMeta({
+    requestPath: '/market/product/slug-inexistant-404',
+    baseUrl,
+  });
+  assert.match(unknownMeta.title, /Article introuvable/);
 });
 
 test('resolveOgMeta resolves segment thumbnail when sharing filtered catalogue', () => {

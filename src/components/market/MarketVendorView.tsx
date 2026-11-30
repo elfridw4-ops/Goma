@@ -1,0 +1,941 @@
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  Archive,
+  CheckCircle2,
+  Edit3,
+  ImagePlus,
+  Loader2,
+  Package,
+  Plus,
+  ShieldAlert,
+  Store,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
+import type {
+  FulfillmentStatus,
+  MarketSegment,
+  OrderConfirmation,
+  PayoutRequest,
+  Product,
+  ProductCondition,
+  SellerDraft,
+  Shop,
+  UserSession,
+} from '../../types/marketplace';
+import {
+  PAYMENT_METHOD_LABELS,
+  createProductFromDraft,
+  formatPriceFcfa,
+  validateSellerDraft,
+} from '../../utils/marketplaceLogic';
+import { compressAndUploadProductImage } from '../../utils/imageUpload';
+import { ResilientImage } from '../ResilientImage';
+
+interface MarketVendorViewProps {
+  session: UserSession | null;
+  products: Product[];
+  shops: Shop[];
+  sellerOrders: OrderConfirmation[];
+  payouts: PayoutRequest[];
+  onGoLogin: () => void;
+  onGoAccount: () => void;
+  onSaveProduct: (product: Product, isUpdate: boolean) => Promise<void>;
+  onArchiveProduct: (productId: string) => Promise<void>;
+  onUpdateOrderFulfillment: (
+    orderId: string,
+    nextStatus: FulfillmentStatus,
+  ) => Promise<void>;
+  onRequestPayout: (params: {
+    shopId: string;
+    amountFcfa: number;
+    mobileMoneyNumber: string;
+    provider: 'mtn_money' | 'moov_money';
+  }) => Promise<void>;
+}
+
+const SEGMENTS: Exclude<MarketSegment, 'Tous'>[] = [
+  'Femme',
+  'Homme',
+  'Chaussure',
+  'Sacs',
+  'Bijoux',
+  'Enfant',
+  'Accessoires',
+];
+
+const EMPTY_DRAFT: SellerDraft = {
+  name: '',
+  condition: 'frip',
+  segment: 'Femme',
+  priceFcfa: '',
+  stockCount: '1',
+  material: '',
+  sizesInput: 'M',
+  geoCity: 'Cotonou',
+  description: '',
+  images: [],
+  isUniquePiece: true,
+};
+
+export function MarketVendorView({
+  session,
+  products,
+  shops,
+  sellerOrders,
+  payouts,
+  onGoLogin,
+  onGoAccount,
+  onSaveProduct,
+  onArchiveProduct,
+  onUpdateOrderFulfillment,
+  onRequestPayout,
+}: MarketVendorViewProps) {
+  const canAccess =
+    session &&
+    (session.role === 'vendor' ||
+      session.role === 'admin' ||
+      session.role === 'super_admin');
+
+  const [tab, setTab] = useState<'catalog' | 'orders' | 'payouts'>('catalog');
+  const [draft, setDraft] = useState<SellerDraft>(EMPTY_DRAFT);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [imageUrlInput, setImageUrlInput] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [errors, setErrors] = useState<
+    Partial<Record<keyof SellerDraft, string>>
+  >({});
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const [payoutAmount, setPayoutAmount] = useState('');
+  const [payoutNumber, setPayoutNumber] = useState(session?.phone || '');
+  const [payoutProvider, setPayoutProvider] = useState<
+    'mtn_money' | 'moov_money'
+  >('mtn_money');
+  const [payoutBusy, setPayoutBusy] = useState(false);
+  const [payoutMsg, setPayoutMsg] = useState<string | null>(null);
+
+  if (!session) {
+    return (
+      <div className="mx-auto max-w-[780px] px-4 sm:px-6 py-12">
+        <div
+          data-testid="vendor-rbac-guard"
+          className="rounded-2xl border border-[#E7E2D9] bg-white p-8 text-center space-y-4"
+        >
+          <ShieldAlert className="w-10 h-10 text-[#C08A2E] mx-auto" aria-hidden="true" />
+          <h1 className="font-display text-2xl font-bold text-[#201F1C]">
+            Espace Vendeur protégé
+          </h1>
+          <p className="font-body text-sm text-[#44403C]">
+            Connectez-vous avec votre compte Google pour accéder à votre boutique, gérer vos stocks et suivre vos commandes.
+          </p>
+          <button
+            type="button"
+            onClick={onGoLogin}
+            className="rounded-[10px] bg-[#C08A2E] px-5 py-3 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
+          >
+            Se connecter
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!canAccess) {
+    return (
+      <div className="mx-auto max-w-[780px] px-4 sm:px-6 py-12">
+        <div
+          data-testid="vendor-rbac-guard"
+          className="rounded-2xl border border-[#E7E2D9] bg-white p-8 text-center space-y-4"
+        >
+          <Store className="w-10 h-10 text-[#8A5A36] mx-auto" aria-hidden="true" />
+          <h1 className="font-display text-2xl font-bold text-[#201F1C]">
+            Activez votre boutique vendeur
+          </h1>
+          <p className="font-body text-sm text-[#44403C]">
+            Votre compte actuel a le rôle <strong>Acheteur</strong>. Déposez votre demande d’ouverture de boutique depuis l’onglet « Devenir vendeur » de votre espace client.
+          </p>
+          <button
+            type="button"
+            onClick={onGoAccount}
+            className="rounded-[10px] bg-[#2B211B] px-5 py-3 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] cursor-pointer"
+          >
+            Aller dans Mon espace client
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const vendorShop =
+    shops.find((s) => s.ownerUid === session.id || s.id === session.shopId) ??
+    shops[0];
+  const vendorProducts = products.filter(
+    (p) =>
+      p.status !== 'archived' &&
+      (p.ownerUid === session.id ||
+        (vendorShop && p.shopId === vendorShop.id) ||
+        session.role === 'super_admin' ||
+        session.role === 'admin'),
+  );
+  const totalStockUnits = vendorProducts.reduce(
+    (sum, p) => sum + (p.stockCount ?? 0),
+    0,
+  );
+  const vendorRevenue = sellerOrders
+    .filter((o) => o.fulfillmentStatus !== 'cancelled')
+    .reduce((sum, o) => sum + o.totalFcfa, 0);
+
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    setErrors((prev) => ({ ...prev, images: undefined }));
+    try {
+      const url = await compressAndUploadProductImage(file);
+      setDraft((prev) => ({
+        ...prev,
+        images: [...prev.images, url].slice(0, 6),
+      }));
+    } catch (err) {
+      setErrors((prev) => ({
+        ...prev,
+        images:
+          err instanceof Error
+            ? err.message
+            : 'Erreur lors du traitement de la photo.',
+      }));
+    } finally {
+      setUploadingImage(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed.startsWith('https://') && !trimmed.startsWith('/')) {
+      setErrors((prev) => ({
+        ...prev,
+        images: 'L’URL doit commencer par https:// ou /',
+      }));
+      return;
+    }
+    setDraft((prev) => ({
+      ...prev,
+      images: [...prev.images, trimmed].slice(0, 6),
+    }));
+    setImageUrlInput('');
+  };
+
+  const handleEditProduct = (p: Product) => {
+    setEditingProductId(p.id);
+    setDraft({
+      id: p.id,
+      name: p.name,
+      condition: p.condition,
+      segment: p.segment,
+      priceFcfa: String(p.priceFcfa),
+      stockCount: String(p.stockCount),
+      material: p.material,
+      sizesInput: p.sizes.join(', '),
+      geoCity: p.geoCity,
+      description: p.description,
+      images: [...p.images],
+      isUniquePiece: p.isUniquePiece,
+    });
+    setFeedback(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleProductSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (savingProduct) return;
+    const validation = validateSellerDraft(draft);
+    if (Object.keys(validation).length > 0) {
+      setErrors(validation);
+      return;
+    }
+    setErrors({});
+    setSavingProduct(true);
+    setFeedback(null);
+    try {
+      const product = createProductFromDraft(
+        draft,
+        vendorProducts.length + 1,
+        vendorShop?.name || `Atelier ${session.fullName}`,
+        {
+          shopId: vendorShop?.id || session.shopId || `shop-${session.id.slice(0, 8)}`,
+          ownerUid: session.id,
+        },
+      );
+      await onSaveProduct(product, Boolean(editingProductId));
+      setFeedback(
+        editingProductId
+          ? `Article « ${product.name} » mis à jour.`
+          : `Article « ${product.name} » publié sur la marketplace.`,
+      );
+      setEditingProductId(null);
+      setDraft(EMPTY_DRAFT);
+    } catch (err) {
+      setFeedback(
+        err instanceof Error
+          ? err.message
+          : 'Impossible d’enregistrer cet article.',
+      );
+    } finally {
+      setSavingProduct(false);
+    }
+  };
+
+  const handlePayoutSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (payoutBusy || !vendorShop) return;
+    const amount = Number(payoutAmount);
+    if (!Number.isFinite(amount) || amount < 1000) {
+      setPayoutMsg('Montant minimum de retrait : 1 000 F.');
+      return;
+    }
+    if (payoutNumber.replace(/\D/g, '').length < 8) {
+      setPayoutMsg('Numéro Mobile Money Bénin invalide.');
+      return;
+    }
+    setPayoutBusy(true);
+    setPayoutMsg(null);
+    try {
+      await onRequestPayout({
+        shopId: vendorShop.id,
+        amountFcfa: amount,
+        mobileMoneyNumber: payoutNumber.trim(),
+        provider: payoutProvider,
+      });
+      setPayoutAmount('');
+      setPayoutMsg('Demande de versement transmise pour validation.');
+    } catch (err) {
+      setPayoutMsg(
+        err instanceof Error ? err.message : 'Erreur lors de la demande.',
+      );
+    } finally {
+      setPayoutBusy(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-6 sm:py-10 space-y-8 pb-24 md:pb-14">
+      {/* Header & KPIs */}
+      <div className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#8A5A36] mb-1">
+              Boutique · {vendorShop?.name || session.fullName}
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C]">
+              Espace Vendeur
+            </h1>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Onglets vendeur"
+            className="inline-flex rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-1 self-start sm:self-auto"
+          >
+            {(
+              [
+                { id: 'catalog', label: `Catalogue (${vendorProducts.length})` },
+                { id: 'orders', label: `Commandes (${sellerOrders.length})` },
+                { id: 'payouts', label: `Versements (${payouts.length})` },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-display font-semibold cursor-pointer ${
+                  tab === t.id
+                    ? 'bg-[#2B211B] text-[#FDFCFB]'
+                    : 'text-[#44403C] hover:text-[#201F1C]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-xl border border-[#E7E2D9] bg-white p-4">
+            <p className="font-mono-tabular text-[11px] uppercase text-[#78716C]">
+              Articles actifs
+            </p>
+            <p className="font-mono-tabular text-2xl font-extrabold text-[#201F1C] mt-1">
+              {vendorProducts.length}
+            </p>
+          </div>
+          <div className="rounded-xl border border-[#E7E2D9] bg-white p-4">
+            <p className="font-mono-tabular text-[11px] uppercase text-[#78716C]">
+              Stock cumulé
+            </p>
+            <p className="font-mono-tabular text-2xl font-extrabold text-[#8A5A36] mt-1">
+              {totalStockUnits}
+            </p>
+          </div>
+          <div className="rounded-xl border border-[#E7E2D9] bg-white p-4">
+            <p className="font-mono-tabular text-[11px] uppercase text-[#78716C]">
+              Commandes reçues
+            </p>
+            <p className="font-mono-tabular text-2xl font-extrabold text-[#201F1C] mt-1">
+              {sellerOrders.length}
+            </p>
+          </div>
+          <div className="rounded-xl border border-[#E7E2D9] bg-white p-4">
+            <p className="font-mono-tabular text-[11px] uppercase text-[#78716C]">
+              Volume commandes
+            </p>
+            <p className="font-mono-tabular text-2xl font-extrabold text-[#C08A2E] mt-1">
+              {formatPriceFcfa(vendorRevenue)}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Tab 1: Catalog + Creation / Edit Form */}
+      {tab === 'catalog' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleProductSubmit}
+            className="lg:col-span-5 rounded-2xl border border-[#E7E2D9] bg-white p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-[#201F1C]">
+                {editingProductId ? 'Modifier la pièce' : 'Publier une pièce'}
+              </h2>
+              {editingProductId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingProductId(null);
+                    setDraft(EMPTY_DRAFT);
+                  }}
+                  className="text-xs font-display font-semibold text-[#8A5A36] underline cursor-pointer"
+                >
+                  Annuler l’édition
+                </button>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="v-name"
+                className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+              >
+                Nom de l’article
+              </label>
+              <input
+                id="v-name"
+                type="text"
+                value={draft.name}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm text-[#201F1C]"
+              />
+              {errors.name && (
+                <p className="mt-1 text-xs text-[#991B1B]">{errors.name}</p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="v-cond"
+                  className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                >
+                  Univers
+                </label>
+                <select
+                  id="v-cond"
+                  value={draft.condition}
+                  onChange={(e) => {
+                    const next = e.target.value as ProductCondition;
+                    setDraft({
+                      ...draft,
+                      condition: next,
+                      isUniquePiece: next === 'frip',
+                      stockCount: next === 'frip' ? '1' : draft.stockCount,
+                    });
+                  }}
+                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm text-[#201F1C]"
+                >
+                  <option value="frip">Friperie (1 pièce)</option>
+                  <option value="neuf">Neuf</option>
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="v-seg"
+                  className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                >
+                  Segment
+                </label>
+                <select
+                  id="v-seg"
+                  value={draft.segment}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      segment: e.target.value as Exclude<MarketSegment, 'Tous'>,
+                    })
+                  }
+                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm text-[#201F1C]"
+                >
+                  {SEGMENTS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="v-price"
+                  className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                >
+                  Prix (FCFA)
+                </label>
+                <input
+                  id="v-price"
+                  type="number"
+                  min={100}
+                  value={draft.priceFcfa}
+                  onChange={(e) =>
+                    setDraft({ ...draft, priceFcfa: e.target.value })
+                  }
+                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm font-mono-tabular text-[#201F1C]"
+                />
+                {errors.priceFcfa && (
+                  <p className="mt-1 text-xs text-[#991B1B]">{errors.priceFcfa}</p>
+                )}
+              </div>
+              <div>
+                <label
+                  htmlFor="v-stock"
+                  className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                >
+                  Stock réel
+                </label>
+                <input
+                  id="v-stock"
+                  type="number"
+                  min={0}
+                  max={10000}
+                  disabled={draft.isUniquePiece}
+                  value={draft.isUniquePiece ? '1' : draft.stockCount}
+                  onChange={(e) =>
+                    setDraft({ ...draft, stockCount: e.target.value })
+                  }
+                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm font-mono-tabular text-[#201F1C] disabled:bg-[#F5F3EF]"
+                />
+                {errors.stockCount && (
+                  <p className="mt-1 text-xs text-[#991B1B]">{errors.stockCount}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="v-material"
+                  className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                >
+                  Matière
+                </label>
+                <input
+                  id="v-material"
+                  type="text"
+                  value={draft.material}
+                  onChange={(e) =>
+                    setDraft({ ...draft, material: e.target.value })
+                  }
+                  placeholder="Lin, Coton, Cuir…"
+                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm text-[#201F1C]"
+                />
+                {errors.material && (
+                  <p className="mt-1 text-xs text-[#991B1B]">{errors.material}</p>
+                )}
+              </div>
+              <div>
+                <label
+                  htmlFor="v-sizes"
+                  className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                >
+                  Tailles
+                </label>
+                <input
+                  id="v-sizes"
+                  type="text"
+                  value={draft.sizesInput}
+                  onChange={(e) =>
+                    setDraft({ ...draft, sizesInput: e.target.value })
+                  }
+                  placeholder="S, M, L ou 41"
+                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm font-mono-tabular text-[#201F1C]"
+                />
+              </div>
+            </div>
+
+            {/* Image Upload & Preview */}
+            <div className="space-y-2">
+              <p className="block text-xs font-display font-semibold text-[#201F1C]">
+                Photos réelles ({draft.images.length}/6)
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <label className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E7E2D9] bg-[#F5F3EF] px-3 py-2 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer">
+                  {uploadingImage ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <ImagePlus className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
+                  )}
+                  <span>Importer photo</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    onChange={(e) => void handleFileChange(e)}
+                  />
+                </label>
+
+                <div className="flex-1 flex gap-1.5 min-w-[180px]">
+                  <input
+                    type="url"
+                    value={imageUrlInput}
+                    onChange={(e) => setImageUrlInput(e.target.value)}
+                    placeholder="ou https://…"
+                    className="flex-1 rounded-[10px] border border-[#E7E2D9] px-2.5 py-1.5 text-xs text-[#201F1C]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddImageUrl}
+                    aria-label="Ajouter URL image"
+                    className="rounded-[10px] border border-[#E7E2D9] px-2.5 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              {draft.images.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {draft.images.map((url, idx) => (
+                    <div
+                      key={`${url.slice(0, 24)}-${idx}`}
+                      className="relative w-16 h-16 rounded-lg overflow-hidden border border-[#E7E2D9]"
+                    >
+                      <ResilientImage
+                        src={url}
+                        alt={`Aperçu ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Supprimer photo ${idx + 1}`}
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            images: prev.images.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-[#2B211B]/85 text-white flex items-center justify-center cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {errors.images && (
+                <p className="text-xs text-[#991B1B]">{errors.images}</p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="v-desc"
+                className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+              >
+                Description
+              </label>
+              <textarea
+                id="v-desc"
+                rows={3}
+                value={draft.description}
+                onChange={(e) =>
+                  setDraft({ ...draft, description: e.target.value })
+                }
+                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm text-[#201F1C]"
+              />
+              {errors.description && (
+                <p className="mt-1 text-xs text-[#991B1B]">{errors.description}</p>
+              )}
+            </div>
+
+            {feedback && (
+              <p className="rounded-lg bg-[#F2E9DA]/60 px-3 py-2 text-xs text-[#2B211B]">
+                {feedback}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={savingProduct}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#C08A2E] px-5 py-3 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] disabled:opacity-60 cursor-pointer"
+            >
+              {savingProduct && (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              )}
+              <span>
+                {editingProductId ? 'Enregistrer les modifications' : 'Publier l’article'}
+              </span>
+            </button>
+          </form>
+
+          {/* Vendor Products Table */}
+          <div className="lg:col-span-7 space-y-3">
+            {vendorProducts.length === 0 ? (
+              <div className="rounded-2xl border border-[#E7E2D9] bg-white p-8 text-center">
+                <p className="font-display text-base font-bold text-[#201F1C]">
+                  Aucun article actif dans votre boutique
+                </p>
+                <p className="font-body text-xs text-[#78716C] mt-1">
+                  Publiez votre première pièce via le formulaire ci-contre.
+                </p>
+              </div>
+            ) : (
+              vendorProducts.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-[#E7E2D9] bg-white p-3.5 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-14 h-14 rounded-lg overflow-hidden bg-[#F5F3EF] shrink-0">
+                      <ResilientImage
+                        src={item.images[0]}
+                        alt={item.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-display text-sm font-bold text-[#201F1C] truncate">
+                        {item.name}
+                      </p>
+                      <p className="font-mono-tabular text-xs text-[#78716C]">
+                        {formatPriceFcfa(item.priceFcfa)} · Stock : {item.stockCount} ·{' '}
+                        {item.segment}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleEditProduct(item)}
+                      aria-label={`Modifier ${item.name}`}
+                      className="p-2 rounded-lg border border-[#E7E2D9] text-[#44403C] hover:border-[#8A5A36] cursor-pointer"
+                    >
+                      <Edit3 className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void onArchiveProduct(item.id)}
+                      aria-label={`Archiver ${item.name}`}
+                      className="p-2 rounded-lg border border-[#E7E2D9] text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
+                    >
+                      <Archive className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Tab 2: Seller Orders */}
+      {tab === 'orders' && (
+        <div className="space-y-3">
+          {sellerOrders.length === 0 ? (
+            <div className="rounded-2xl border border-[#E7E2D9] bg-white p-8 text-center space-y-2">
+              <Package className="w-8 h-8 text-[#8A5A36] mx-auto" aria-hidden="true" />
+              <p className="font-display text-base font-bold text-[#201F1C]">
+                Aucune commande client reçue pour le moment
+              </p>
+            </div>
+          ) : (
+            sellerOrders.map((order) => (
+              <div
+                key={order.id || order.orderNumber}
+                className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="space-y-1">
+                  <p className="font-mono-tabular text-xs font-bold text-[#8A5A36]">
+                    {order.orderNumber} · {order.customerName} ({order.phone})
+                  </p>
+                  <p className="font-body text-sm text-[#201F1C]">
+                    {order.city} — {order.address} ·{' '}
+                    {PAYMENT_METHOD_LABELS[order.paymentMethod]}
+                  </p>
+                  <p className="font-mono-tabular text-xs text-[#78716C]">
+                    Statut actuel : {order.fulfillmentStatus ?? 'pending'} ·{' '}
+                    {formatPriceFcfa(order.totalFcfa)}
+                  </p>
+                </div>
+
+                {order.id && (
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        { status: 'preparing', label: 'Préparer' },
+                        { status: 'shipped', label: 'Expédier' },
+                        { status: 'delivered', label: 'Marquer livrée' },
+                      ] as const
+                    ).map((btn) => (
+                      <button
+                        key={btn.status}
+                        type="button"
+                        disabled={order.fulfillmentStatus === btn.status}
+                        onClick={() =>
+                          void onUpdateOrderFulfillment(order.id!, btn.status)
+                        }
+                        className="rounded-lg border border-[#E7E2D9] bg-[#F5F3EF] px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#C08A2E] disabled:opacity-45 cursor-pointer"
+                      >
+                        {btn.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Tab 3: Mobile Money Payouts */}
+      {tab === 'payouts' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handlePayoutSubmit}
+            className="lg:col-span-5 rounded-2xl border border-[#E7E2D9] bg-white p-5 space-y-4"
+          >
+            <div className="flex items-center gap-2">
+              <Wallet className="w-5 h-5 text-[#C08A2E]" aria-hidden="true" />
+              <h2 className="font-display text-lg font-bold text-[#201F1C]">
+                Demander un versement
+              </h2>
+            </div>
+
+            <div>
+              <label
+                htmlFor="pay-amount"
+                className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+              >
+                Montant (FCFA)
+              </label>
+              <input
+                id="pay-amount"
+                type="number"
+                min={1000}
+                value={payoutAmount}
+                onChange={(e) => setPayoutAmount(e.target.value)}
+                placeholder="15000"
+                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm font-mono-tabular text-[#201F1C]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="pay-provider"
+                className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+              >
+                Opérateur Mobile Money
+              </label>
+              <select
+                id="pay-provider"
+                value={payoutProvider}
+                onChange={(e) =>
+                  setPayoutProvider(
+                    e.target.value as 'mtn_money' | 'moov_money',
+                  )
+                }
+                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm text-[#201F1C]"
+              >
+                <option value="mtn_money">MTN Mobile Money</option>
+                <option value="moov_money">Moov Money</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="pay-phone"
+                className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+              >
+                Numéro Mobile Money Bénin
+              </label>
+              <input
+                id="pay-phone"
+                type="tel"
+                value={payoutNumber}
+                onChange={(e) => setPayoutNumber(e.target.value)}
+                placeholder="+229 97 00 00 00"
+                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm font-mono-tabular text-[#201F1C]"
+              />
+            </div>
+
+            {payoutMsg && (
+              <p className="text-xs font-body text-[#8A5A36]">{payoutMsg}</p>
+            )}
+
+            <button
+              type="submit"
+              disabled={payoutBusy}
+              className="w-full rounded-[10px] bg-[#2B211B] px-4 py-3 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] disabled:opacity-60 cursor-pointer"
+            >
+              Envoyer la demande
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 space-y-3">
+            {payouts.length === 0 ? (
+              <div className="rounded-2xl border border-[#E7E2D9] bg-white p-8 text-center">
+                <p className="font-display text-sm font-bold text-[#201F1C]">
+                  Aucune demande de versement enregistrée.
+                </p>
+              </div>
+            ) : (
+              payouts.map((p) => (
+                <div
+                  key={p.id}
+                  className="rounded-xl border border-[#E7E2D9] bg-white p-4 flex items-center justify-between gap-4"
+                >
+                  <div>
+                    <p className="font-mono-tabular text-sm font-bold text-[#201F1C]">
+                      {formatPriceFcfa(p.amountFcfa)}
+                    </p>
+                    <p className="font-body text-xs text-[#78716C]">
+                      {p.provider === 'mtn_money' ? 'MTN Money' : 'Moov Money'} ·{' '}
+                      {p.mobileMoneyNumber}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[#F2E9DA] px-2.5 py-1 font-mono-tabular text-xs font-semibold text-[#8A5A36]">
+                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{p.status}</span>
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

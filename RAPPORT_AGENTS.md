@@ -1,0 +1,43 @@
+# RAPPORT DES AGENTS — Audit Exhaustif & Refonte Chirurgicale Goma (Delano Collection)
+
+**Date :** `2026-11-23T17:35:00+01:00` (WAT)  
+**Périmètre :** Audit complet P0–P4, intégration Firebase Auth/Firestore + RBAC 5 profils, paiement FedaPay & livraison Bénin, refonte des moteurs commerciaux, correction Open Graph/SEO/404, documentation vivante complète (`README.md`, `docs/*`, `.env.example`).
+
+---
+
+## 1. Synthèse Exécutive
+
+L'audit stratégique initial a mis en évidence des décalages critiques entre la façade UI et le comportement réel (connexion fictive sans backend, absence de base de données persistante, liens « Tout voir » et navigation mobile incomplets, fallback trompeur sur produit 404, erreur Vercel `ERR_MODULE_NOT_FOUND` sur `api/render.ts`, et classement *Meilleures ventes* non basé sur les commandes).  
+L'ensemble du plan de correction validé (`P0` à `P4`) a été exécuté de façon chirurgicale :
+
+- **Sécurité & Persistance (P0)** : Provisionnement Firebase Auth (Google Sign-In) + Cloud Firestore (base nommée `ai-studio-orionimmersivede-9df959eb-318d-452a-9018-a552676a1729`) et déploiement des règles `firestore.rules` (8 piliers RBAC pour `visitor`, `buyer`, `vendor`, `admin`, `super_admin`).
+- **Transactionnel & Paiements Bénin (P1)** : Transactions atomiques de stock (`runTransaction`), calcul livraison (`1 000 F` Cotonou/Calavi `< 25 000 F`, gratuit `>= 25 000 F`, Retrait en boutique `0 F`), endpoints FedaPay REST v1 (`/api/fedapay/checkout`, `/api/orders/verify`, `/api/webhooks/fedapay` HMAC-SHA256), hook e-mail Resend et upload authentifié (`/api/uploads/product-image`).
+- **Espaces Rôles Complets (P2)** :
+  - Client (`/market/account`) : favoris accessibles aux invités et synchronisés après connexion, suivi/annulation/litige commande, onglet Profil APDP, demande de compte vendeur.
+  - Vendeur (`/market/vendor` + `/market/assistant?tab=seller` protégé par RBAC) : KPIs, création/édition/archivage souple, stock multi-unités (`stockCount`), transitions de livraison et demandes de retrait Mobile Money.
+  - Admin / Super Admin (`/admin`) : gestion boutiques, catalogue, modération d'avis, litiges commandes, retraits vendeurs, gestion des rôles utilisateurs, bouton de synchronisation du catalogue initial Firestore et consultation immuable de `audit_logs`.
+- **Corrections UX, Moteurs Commerciaux & SEO (P3)** :
+  - *Meilleures ventes* (`/market/meilleures-ventes`) calculées sur commandes réelles (9 périodes, bascule Qty / CA FCFA, Top 50, delta N-1, état vide propre 0 fausse donnée).
+  - *Nouveautés* strictes (`status === 'published'` et `publishedAt < 14 jours`).
+  - Redirection distincte des 4 liens *Tout voir*, focus sur `#market-search` depuis la loupe du header, ancre `#account-wishlist-heading` depuis le cœur, accès invité compte sur mobile.
+  - Page **404 Article introuvable** dédiée sans repli sur `products[0]`.
+  - Suppression de `.slice(0, 40)` sur l'assistant IA tout en préservant le modèle `'gemini-4-hydrogen'`.
+  - Sitemap (`public/sitemap.xml` + `/sitemap.xml`) et injection SSR Open Graph (`api/render.ts` + `api/_ogMeta.mjs`) réparés.
+- **Documentation Vivante (P4)** : Rédaction complète et alignée de `README.md`, `.env.example`, `deployment_guide.md` et des 16 documents de `docs/`.
+
+---
+
+## 2. Vérifications Techniques & Contrôles Effectués
+
+- **Tests unitaires (`npx tsx --test`)** : `marketplaceLogic.test.ts`, `ogMeta.test.ts`, `firestore.rules.test.ts`.
+- **Vérification de types (`npm run lint`)** : `tsc --noEmit`.
+- **Build Production & PWA (`npm run build`)** : Bundle Vite + génération `api/_ogMeta.mjs` et `api/_shell.html` + précaching Workbox (limite relevée à 5 MiB dans `vite.config.ts`).
+- **Tests E2E Visuels Navigateur (`playwright-cli`)** : Vérification desktop (`1440x900`) et mobile (`390x844`) des parcours clés (vitrine, home, tout voir, recherche, favoris, 404 produit, meilleures ventes, gardes RBAC `/market/vendor` & `/admin`, absence d'erreurs console bloquantes).
+
+---
+
+## 3. Actions Requises par l'Équipe / Porteur de Projet Avant Ouverture Commerciale
+
+1. Se connecter sur l'application avec le compte `super_admin` (`gil412615@gmail.com`) et cliquer sur **Synchroniser le catalogue initial** dans `/admin` pour amorcer les 32 produits et 3 boutiques dans Firestore.
+2. Configurer `FEDAPAY_SECRET_KEY` et `FEDAPAY_WEBHOOK_SECRET` (ainsi que `RESEND_API_KEY` optionnel) dans les variables d'environnement Vercel.
+3. Compléter les pages juridiques publiques avec les numéros RCCM / IFU officiels de Delano Collection au Bénin.

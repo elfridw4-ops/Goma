@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Publicly scoped marketplace user record and role assignment (RBAC)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "fullName": { "type": "string" },
+        "role": { "type": "string", "enum": ["buyer", "vendor", "admin", "super_admin"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "shopId": { "type": "string" },
+        "provider": { "type": "string", "enum": ["google", "email", "phone"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "role", "status", "createdAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Private PII subcollection (email, phone, address) strictly owned by user or admin",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "city": { "type": "string" },
+        "address": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "AdminRoleRecord": {
+      "title": "AdminRoleRecord",
+      "description": "Server/Super-Admin governed admin role registry",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "super_admin"] },
+        "grantedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "Shop": {
+      "title": "Shop",
+      "description": "Partner boutique profile on Goma Marketplace",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "name": { "type": "string" },
+        "city": { "type": "string" },
+        "specialty": { "type": "string" },
+        "description": { "type": "string" },
+        "phone": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending_verification", "active", "suspended", "rejected"] },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "name", "city", "status", "verified"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Marketplace article (Neuf or Frip)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "reference": { "type": "string" },
+        "name": { "type": "string" },
+        "brand": { "type": "string" },
+        "shopId": { "type": "string" },
+        "shopName": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "condition": { "type": "string", "enum": ["neuf", "frip"] },
+        "segment": { "type": "string", "enum": ["Homme", "Femme", "Chaussure", "Sacs", "Bijoux", "Enfant", "Accessoires"] },
+        "priceFcfa": { "type": "number" },
+        "material": { "type": "string" },
+        "origin": { "type": "string" },
+        "sizes": { "type": "array", "items": { "type": "string" } },
+        "stockCount": { "type": "integer" },
+        "isUniquePiece": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "images": { "type": "array", "items": { "type": "string" } },
+        "description": { "type": "string" },
+        "geoCity": { "type": "string" },
+        "paymentMethods": { "type": "array", "items": { "type": "string" } },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "shopId", "ownerUid", "condition", "segment", "priceFcfa", "stockCount", "status", "publishedAt"]
+    },
+    "ProductReview": {
+      "title": "ProductReview",
+      "description": "Verified customer review on a product",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "productId": { "type": "string" },
+        "buyerUid": { "type": "string" },
+        "author": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "status": { "type": "string", "enum": ["visible", "hidden"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "productId", "buyerUid", "author", "rating", "comment", "status", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Marketplace order with fulfillment and payment status",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orderNumber": { "type": "string" },
+        "buyerUid": { "type": "string" },
+        "sellerUids": { "type": "array", "items": { "type": "string" } },
+        "shopIds": { "type": "array", "items": { "type": "string" } },
+        "customerName": { "type": "string" },
+        "phone": { "type": "string" },
+        "city": { "type": "string" },
+        "address": { "type": "string" },
+        "deliveryMode": { "type": "string", "enum": ["delivery", "pickup"] },
+        "paymentMethod": { "type": "string", "enum": ["mtn_money", "moov_money", "cod", "card"] },
+        "paymentStatus": { "type": "string", "enum": ["pending", "paid", "cod_confirmed", "failed", "refunded"] },
+        "fulfillmentStatus": { "type": "string", "enum": ["pending", "preparing", "shipped", "delivered", "cancelled", "disputed"] },
+        "fedapayTransactionId": { "type": "string" },
+        "subtotalFcfa": { "type": "number" },
+        "shippingFcfa": { "type": "number" },
+        "totalFcfa": { "type": "number" },
+        "itemCount": { "type": "integer" },
+        "estimatedDelivery": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orderNumber", "buyerUid", "paymentStatus", "fulfillmentStatus", "totalFcfa", "createdAt"]
+    },
+    "PayoutRequest": {
+      "title": "PayoutRequest",
+      "description": "Seller Mobile Money payout withdrawal request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "amountFcfa": { "type": "number" },
+        "mobileMoneyNumber": { "type": "string" },
+        "provider": { "type": "string", "enum": ["mtn_money", "moov_money"] },
+        "status": { "type": "string", "enum": ["requested", "approved", "paid", "rejected"] },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "shopId", "ownerUid", "amountFcfa", "status", "createdAt"]
+    },
+    "Wishlist": {
+      "title": "Wishlist",
+      "description": "Synchronized user favorites",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "productIds": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "productIds"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable RBAC and moderation audit event",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "targetCollection": { "type": "string" },
+        "targetId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "action", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Public-safe user identity & role profile"
+    },
+    "/users/{uid}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "PII contact details protected by strict owner/admin rules"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRoleRecord" },
+      "description": "Admin and Super Admin RBAC lookup table"
+    },
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/Shop" },
+      "description": "Partner shops & verification status"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Published, draft, and archived products"
+    },
+    "/products/{productId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ProductReview" },
+      "description": "Customer reviews per product"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Buyer orders with payment & fulfillment state"
+    },
+    "/payouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/PayoutRequest" },
+      "description": "Vendor withdrawal requests moderated by Admin"
+    },
+    "/wishlists/{uid}": {
+      "schema": { "$ref": "#/entities/Wishlist" },
+      "description": "Per-user favorites list"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only administrative & security audit trail"
+    }
+  }
+}

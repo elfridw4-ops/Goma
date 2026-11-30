@@ -1,0 +1,376 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // HELPER FUNCTIONS (Eight Pillars of Hardened Rules)
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrapSuperAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'gil412615@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function hasAdminDoc(uid) {
+      return exists(/databases/$(database)/documents/admins/$(uid));
+    }
+
+    function isSuperAdmin() {
+      return isBootstrapSuperAdmin()
+        || (isSignedIn()
+          && hasAdminDoc(request.auth.uid)
+          && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'super_admin');
+    }
+
+    function isAdmin() {
+      return isBootstrapSuperAdmin()
+        || (isSignedIn() && hasAdminDoc(request.auth.uid));
+    }
+
+    function isActiveUser() {
+      return isSignedIn()
+        && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status != 'suspended');
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function ownsShop(shopId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/shops/$(shopId))
+        && get(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid
+        && get(/databases/$(database)/documents/shops/$(shopId)).data.status == 'active';
+    }
+
+    // Pillar 2: Standalone Validation Blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'role', 'status', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'role', 'status', 'shopId', 'provider', 'createdAt', 'updatedAt'])
+        && isNonEmptyString(data.uid, 1, 128)
+        && isNonEmptyString(data.fullName, 2, 120)
+        && data.role in ['buyer', 'vendor', 'admin', 'super_admin']
+        && data.status in ['active', 'suspended'];
+    }
+
+    function isValidShop(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'name', 'city', 'status', 'verified'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'name', 'city', 'specialty', 'description', 'phone', 'verified', 'status', 'rating', 'reviewCount', 'createdAt', 'updatedAt'])
+        && isNonEmptyString(data.id, 2, 120)
+        && isNonEmptyString(data.ownerUid, 1, 128)
+        && isNonEmptyString(data.name, 2, 120)
+        && isNonEmptyString(data.city, 2, 80)
+        && data.verified is bool
+        && data.status in ['pending_verification', 'active', 'suspended', 'rejected'];
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'name', 'shopId', 'ownerUid', 'condition', 'segment', 'priceFcfa', 'stockCount', 'status', 'publishedAt'])
+        && data.keys().hasOnly([
+          'id', 'reference', 'name', 'brand', 'shopId', 'shopName', 'ownerUid',
+          'condition', 'segment', 'priceFcfa', 'material', 'origin', 'sizes',
+          'stockCount', 'isUniquePiece', 'isNewArrival', 'isBestSeller', 'status',
+          'images', 'description', 'geoCity', 'paymentMethods', 'featuredNote',
+          'publishedAt', 'updatedAt', 'createdAt'
+        ])
+        && isNonEmptyString(data.id, 2, 140)
+        && isNonEmptyString(data.name, 3, 140)
+        && isNonEmptyString(data.shopId, 2, 120)
+        && isNonEmptyString(data.ownerUid, 1, 128)
+        && data.condition in ['neuf', 'frip']
+        && data.segment in ['Homme', 'Femme', 'Chaussure', 'Sacs', 'Bijoux', 'Enfant', 'Accessoires']
+        && data.priceFcfa is number && data.priceFcfa >= 100 && data.priceFcfa <= 10000000
+        && data.stockCount is int && data.stockCount >= 0 && data.stockCount <= 10000
+        && data.status in ['draft', 'published', 'archived']
+        && (!('sizes' in data) || (data.sizes is list && data.sizes.size() <= 20))
+        && (!('images' in data) || (data.images is list && data.images.size() <= 8))
+        && (!('paymentMethods' in data) || (data.paymentMethods is list && data.paymentMethods.size() <= 6));
+    }
+
+    function isValidReview(data, productId) {
+      return data.keys().hasAll(['id', 'productId', 'buyerUid', 'author', 'rating', 'comment', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'productId', 'buyerUid', 'author', 'rating', 'comment', 'status', 'createdAt'])
+        && data.productId == productId
+        && isNonEmptyString(data.buyerUid, 1, 128)
+        && isNonEmptyString(data.author, 2, 80)
+        && isNonEmptyString(data.comment, 3, 600)
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.status in ['visible', 'hidden'];
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['id', 'orderNumber', 'buyerUid', 'paymentStatus', 'fulfillmentStatus', 'totalFcfa', 'itemCount', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'orderNumber', 'buyerUid', 'sellerUids', 'shopIds', 'customerName',
+          'phone', 'city', 'address', 'deliveryMode', 'paymentMethod',
+          'paymentStatus', 'fulfillmentStatus', 'fedapayTransactionId',
+          'subtotalFcfa', 'shippingFcfa', 'totalFcfa', 'itemCount',
+          'estimatedDelivery', 'items', 'createdAt', 'updatedAt'
+        ])
+        && data.totalFcfa is number && data.totalFcfa >= 0
+        && data.subtotalFcfa is number && data.subtotalFcfa >= 0
+        && data.shippingFcfa is number && data.shippingFcfa >= 0
+        && data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 100
+        && data.paymentMethod in ['mtn_money', 'moov_money', 'cod', 'card']
+        && data.paymentStatus in ['pending', 'paid', 'cod_confirmed', 'failed', 'refunded']
+        && data.fulfillmentStatus in ['pending', 'preparing', 'shipped', 'delivered', 'cancelled', 'disputed']
+        && (!('sellerUids' in data) || (data.sellerUids is list && data.sellerUids.size() <= 20))
+        && (!('shopIds' in data) || (data.shopIds is list && data.shopIds.size() <= 20))
+        && (!('items' in data) || (data.items is list && data.items.size() <= 50));
+    }
+
+    function isValidPayout(data) {
+      return data.keys().hasAll(['id', 'shopId', 'ownerUid', 'amountFcfa', 'provider', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'shopId', 'ownerUid', 'amountFcfa', 'mobileMoneyNumber', 'provider', 'status', 'note', 'createdAt', 'updatedAt'])
+        && data.amountFcfa is number && data.amountFcfa >= 1000 && data.amountFcfa <= 50000000
+        && data.provider in ['mtn_money', 'moov_money']
+        && data.status in ['requested', 'approved', 'paid', 'rejected'];
+    }
+
+    // =========================================================================
+    // COLLECTION: admins
+    // =========================================================================
+    match /admins/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    // =========================================================================
+    // COLLECTION: users (Public-safe account record + PII subcollection)
+    // =========================================================================
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      allow create: if isOwner(uid)
+        && isValidUser(incoming())
+        && incoming().uid == uid
+        && incoming().status == 'active'
+        && (
+          incoming().role == 'buyer'
+          || (isBootstrapSuperAdmin() && incoming().role == 'super_admin')
+        );
+
+      allow update: if (isAdmin() && isValidUser(incoming()))
+        || (
+          isOwner(uid)
+          && isActiveUser()
+          && isValidUser(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'updatedAt'])
+        );
+
+      allow delete: if isSuperAdmin();
+
+      match /private/info {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create, update: if isOwner(uid)
+          && incoming().keys().hasOnly(['email', 'phone', 'city', 'address', 'updatedAt'])
+          && (!('email' in incoming()) || incoming().email is string)
+          && (!('phone' in incoming()) || incoming().phone is string);
+        allow delete: if isOwner(uid) || isSuperAdmin();
+      }
+    }
+
+    // =========================================================================
+    // COLLECTION: shops
+    // =========================================================================
+    match /shops/{shopId} {
+      allow read: if existing().status == 'active'
+        || isAdmin()
+        || (isSignedIn() && existing().ownerUid == request.auth.uid);
+
+      allow create: if isActiveUser()
+        && isValidShop(incoming())
+        && incoming().id == shopId
+        && (
+          (incoming().ownerUid == request.auth.uid
+            && incoming().status == 'pending_verification'
+            && incoming().verified == false)
+          || isAdmin()
+        );
+
+      allow update: if (isAdmin() && isValidShop(incoming()))
+        || (
+          isActiveUser()
+          && isValidShop(incoming())
+          && existing().ownerUid == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'specialty', 'description', 'phone', 'updatedAt'])
+        );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    // =========================================================================
+    // COLLECTION: products & reviews
+    // =========================================================================
+    match /products/{productId} {
+      allow read: if existing().status == 'published'
+        || isAdmin()
+        || (isSignedIn() && existing().ownerUid == request.auth.uid);
+
+      allow create: if isActiveUser()
+        && isValidProduct(incoming())
+        && incoming().id == productId
+        && incoming().status in ['draft', 'published']
+        && (
+          isAdmin()
+          || (incoming().ownerUid == request.auth.uid && ownsShop(incoming().shopId))
+        );
+
+      allow update: if (isAdmin() && isValidProduct(incoming()))
+        || (
+          isActiveUser()
+          && isValidProduct(incoming())
+          && existing().ownerUid == request.auth.uid
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().shopId == existing().shopId
+        )
+        || (
+          isActiveUser()
+          && existing().status == 'published'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['stockCount', 'updatedAt'])
+          && incoming().stockCount is int
+          && incoming().stockCount >= 0
+          && incoming().stockCount < existing().stockCount
+        );
+
+      allow delete: if isAdmin()
+        || (isActiveUser() && existing().ownerUid == request.auth.uid);
+
+      match /reviews/{reviewId} {
+        allow read: if (
+            exists(/databases/$(database)/documents/products/$(productId))
+            && get(/databases/$(database)/documents/products/$(productId)).data.status == 'published'
+            && existing().status == 'visible'
+          )
+          || isAdmin()
+          || (isSignedIn() && existing().buyerUid == request.auth.uid);
+
+        allow create: if isActiveUser()
+          && exists(/databases/$(database)/documents/products/$(productId))
+          && get(/databases/$(database)/documents/products/$(productId)).data.status == 'published'
+          && isValidReview(incoming(), productId)
+          && incoming().buyerUid == request.auth.uid
+          && incoming().status == 'visible';
+
+        allow update: if isAdmin()
+          || (isSignedIn() && existing().buyerUid == request.auth.uid && isValidReview(incoming(), productId));
+
+        allow delete: if isAdmin();
+      }
+    }
+
+    // =========================================================================
+    // COLLECTION: orders
+    // =========================================================================
+    match /orders/{orderId} {
+      allow read: if isSignedIn()
+        && (
+          existing().buyerUid == request.auth.uid
+          || isAdmin()
+          || (existing().sellerUids is list && request.auth.uid in existing().sellerUids)
+        );
+
+      allow create: if isActiveUser()
+        && isValidOrder(incoming())
+        && incoming().buyerUid == request.auth.uid
+        && incoming().fulfillmentStatus == 'pending'
+        && (
+          (incoming().paymentMethod == 'cod' && incoming().paymentStatus == 'cod_confirmed')
+          || (incoming().paymentMethod != 'cod' && incoming().paymentStatus == 'pending')
+        );
+
+      allow update: if (isAdmin() && isValidOrder(incoming()))
+        || (
+          isActiveUser()
+          && isValidOrder(incoming())
+          && existing().sellerUids is list
+          && request.auth.uid in existing().sellerUids
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fulfillmentStatus', 'updatedAt'])
+          && incoming().fulfillmentStatus in ['preparing', 'shipped', 'delivered']
+        )
+        || (
+          isActiveUser()
+          && isValidOrder(incoming())
+          && existing().buyerUid == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fulfillmentStatus', 'updatedAt'])
+          && (
+            (existing().fulfillmentStatus == 'pending' && incoming().fulfillmentStatus == 'cancelled')
+            || (existing().fulfillmentStatus in ['shipped', 'delivered'] && incoming().fulfillmentStatus == 'disputed')
+          )
+        )
+        || (
+          isActiveUser()
+          && isValidOrder(incoming())
+          && existing().buyerUid == request.auth.uid
+          && existing().paymentStatus == 'pending'
+          && incoming().paymentStatus == 'paid'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'fedapayTransactionId', 'updatedAt'])
+          && isNonEmptyString(incoming().fedapayTransactionId, 4, 120)
+        );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    // =========================================================================
+    // COLLECTION: payouts
+    // =========================================================================
+    match /payouts/{payoutId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && existing().ownerUid == request.auth.uid);
+
+      allow create: if isActiveUser()
+        && isValidPayout(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && ownsShop(incoming().shopId)
+        && incoming().status == 'requested';
+
+      allow update: if isAdmin() && isValidPayout(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    // =========================================================================
+    // COLLECTION: wishlists
+    // =========================================================================
+    match /wishlists/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update: if isOwner(uid)
+        && incoming().keys().hasAll(['uid', 'productIds'])
+        && incoming().keys().hasOnly(['uid', 'productIds', 'updatedAt'])
+        && incoming().uid == uid
+        && incoming().productIds is list
+        && incoming().productIds.size() <= 100;
+      allow delete: if isOwner(uid) || isSuperAdmin();
+    }
+
+    // =========================================================================
+    // COLLECTION: audit_logs (Append-only immutable trail)
+    // =========================================================================
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn()
+        && incoming().keys().hasAll(['id', 'actorUid', 'action', 'createdAt'])
+        && incoming().keys().hasOnly(['id', 'actorUid', 'actorRole', 'action', 'targetCollection', 'targetId', 'details', 'createdAt'])
+        && incoming().actorUid == request.auth.uid
+        && isNonEmptyString(incoming().action, 2, 120);
+      allow update, delete: if false;
+    }
+  }
+}

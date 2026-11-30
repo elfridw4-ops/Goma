@@ -2,10 +2,20 @@ import {
   useEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
-import { CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import {
+  CheckCircle2,
+  ImagePlus,
+  Loader2,
+  Plus,
+  ShieldAlert,
+  Sparkles,
+  Store,
+  Trash2,
+} from 'lucide-react';
 import type {
   AiBuyerResponse,
   AiSellerResponse,
@@ -13,22 +23,27 @@ import type {
   Product,
   ProductCondition,
   SellerDraft,
+  UserSession,
 } from '../../types/marketplace';
 import {
   formatPriceFcfa,
   validateSellerDraft,
 } from '../../utils/marketplaceLogic';
+import { compressAndUploadProductImage } from '../../utils/imageUpload';
 import { focusFirstInvalidField } from '../../utils/useModalAccessibility';
 import { ResilientImage } from '../ResilientImage';
 
 interface MarketAiViewProps {
   products: Product[];
+  session: UserSession | null;
   activeTab: 'buyer' | 'seller';
   prefilledBuyerPrompt: string;
   onTabChange: (tab: 'buyer' | 'seller') => void;
   onSelectProduct: (product: Product) => void;
-  onPublishProduct: (draft: SellerDraft) => Product;
+  onPublishProduct: (draft: SellerDraft) => Promise<Product>;
   onGoCatalogue: () => void;
+  onGoLogin: () => void;
+  onGoAccount: () => void;
 }
 
 const BUYER_SUGGESTIONS = [
@@ -42,10 +57,12 @@ const INITIAL_SELLER_DRAFT: SellerDraft = {
   condition: 'frip',
   segment: 'Femme',
   priceFcfa: '',
+  stockCount: '1',
   material: '',
   sizesInput: 'M',
   geoCity: 'Cotonou',
   description: '',
+  images: [],
   isUniquePiece: true,
 };
 
@@ -61,12 +78,15 @@ const SELLER_SEGMENTS: Exclude<MarketSegment, 'Tous'>[] = [
 
 export function MarketAiView({
   products,
+  session,
   activeTab,
   prefilledBuyerPrompt,
   onTabChange,
   onSelectProduct,
   onPublishProduct,
   onGoCatalogue,
+  onGoLogin,
+  onGoAccount,
 }: MarketAiViewProps) {
   const [buyerQuery, setBuyerQuery] = useState('');
   const [buyerLoading, setBuyerLoading] = useState(false);
@@ -74,6 +94,10 @@ export function MarketAiView({
   const [buyerResult, setBuyerResult] = useState<AiBuyerResponse | null>(null);
 
   const [draft, setDraft] = useState<SellerDraft>(INITIAL_SELLER_DRAFT);
+  const [imageUrlInput, setImageUrlInput] = useState('');
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const [draftErrors, setDraftErrors] = useState<
     Partial<Record<keyof SellerDraft, string>>
   >({});
@@ -84,6 +108,12 @@ export function MarketAiView({
   const [publishedProduct, setPublishedProduct] = useState<Product | null>(null);
   const buyerAbortRef = useRef<AbortController | null>(null);
   const sellerAbortRef = useRef<AbortController | null>(null);
+
+  const canSell =
+    session &&
+    (session.role === 'vendor' ||
+      session.role === 'admin' ||
+      session.role === 'super_admin');
 
   useEffect(() => {
     if (prefilledBuyerPrompt) {
@@ -211,13 +241,58 @@ export function MarketAiView({
     }
   };
 
-  const submitSellerDraft = () => {
+  const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImg(true);
+    setDraftErrors((prev) => ({ ...prev, images: undefined }));
+    try {
+      const url = await compressAndUploadProductImage(file);
+      setDraft((prev) => ({
+        ...prev,
+        images: [...prev.images, url].slice(0, 6),
+      }));
+    } catch (err) {
+      setDraftErrors((prev) => ({
+        ...prev,
+        images:
+          err instanceof Error
+            ? err.message
+            : 'Impossible de traiter cette image.',
+      }));
+    } finally {
+      setUploadingImg(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed.startsWith('https://') && !trimmed.startsWith('/')) {
+      setDraftErrors((prev) => ({
+        ...prev,
+        images: 'L’URL doit commencer par https:// ou /',
+      }));
+      return;
+    }
+    setDraft((prev) => ({
+      ...prev,
+      images: [...prev.images, trimmed].slice(0, 6),
+    }));
+    setImageUrlInput('');
+  };
+
+  const submitSellerDraft = async () => {
+    if (publishing || !canSell) return;
+    setPublishError(null);
+
     const validationErrors = validateSellerDraft(draft);
     if (Object.keys(validationErrors).length > 0) {
       setDraftErrors(validationErrors);
       focusFirstInvalidField([
         { id: 'seller-name', hasError: Boolean(validationErrors.name) },
         { id: 'seller-price', hasError: Boolean(validationErrors.priceFcfa) },
+        { id: 'seller-stock', hasError: Boolean(validationErrors.stockCount) },
         { id: 'seller-material', hasError: Boolean(validationErrors.material) },
         { id: 'seller-city', hasError: Boolean(validationErrors.geoCity) },
         { id: 'seller-sizes', hasError: Boolean(validationErrors.sizesInput) },
@@ -230,21 +305,32 @@ export function MarketAiView({
     }
 
     setDraftErrors({});
-    const created = onPublishProduct(draft);
-    setPublishedProduct(created);
-    setDraft(INITIAL_SELLER_DRAFT);
-    setSellerAiPreview(null);
+    setPublishing(true);
+    try {
+      const created = await onPublishProduct(draft);
+      setPublishedProduct(created);
+      setDraft(INITIAL_SELLER_DRAFT);
+      setSellerAiPreview(null);
+    } catch (err) {
+      setPublishError(
+        err instanceof Error
+          ? err.message
+          : 'Impossible de publier cet article sur Firestore.',
+      );
+    } finally {
+      setPublishing(false);
+    }
   };
 
   const handlePublishSubmit = (e: FormEvent) => {
     e.preventDefault();
-    submitSellerDraft();
+    void submitSellerDraft();
   };
 
   const handleDescriptionKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
-      submitSellerDraft();
+      void submitSellerDraft();
     }
   };
 
@@ -424,7 +510,51 @@ export function MarketAiView({
         </div>
       )}
 
-      {activeTab === 'seller' && (
+      {activeTab === 'seller' && !session && (
+        <div
+          data-testid="ai-seller-rbac-guard"
+          className="rounded-2xl border border-[#E7E2D9] bg-white p-8 text-center space-y-4"
+        >
+          <ShieldAlert className="w-10 h-10 text-[#C08A2E] mx-auto" aria-hidden="true" />
+          <h2 className="font-display text-xl font-bold text-[#201F1C]">
+            Connexion requise pour publier un article
+          </h2>
+          <p className="font-body text-sm text-[#44403C] max-w-md mx-auto">
+            La mise en vente de pièces neuves ou friperie est réservée aux vendeurs authentifiés Goma afin de garantir la traçabilité des annonces.
+          </p>
+          <button
+            type="button"
+            onClick={onGoLogin}
+            className="rounded-[10px] bg-[#C08A2E] px-5 py-3 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
+          >
+            Se connecter avec Google
+          </button>
+        </div>
+      )}
+
+      {activeTab === 'seller' && session && !canSell && (
+        <div
+          data-testid="ai-seller-rbac-guard"
+          className="rounded-2xl border border-[#E7E2D9] bg-white p-8 text-center space-y-4"
+        >
+          <Store className="w-10 h-10 text-[#8A5A36] mx-auto" aria-hidden="true" />
+          <h2 className="font-display text-xl font-bold text-[#201F1C]">
+            Boutique vendeur requise
+          </h2>
+          <p className="font-body text-sm text-[#44403C] max-w-md mx-auto">
+            Votre compte a actuellement le rôle <strong>Acheteur</strong>. Ouvrez votre boutique depuis votre espace client pour débloquer la publication sur la marketplace.
+          </p>
+          <button
+            type="button"
+            onClick={onGoAccount}
+            className="rounded-[10px] bg-[#2B211B] px-5 py-3 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] cursor-pointer"
+          >
+            Demander mon espace vendeur
+          </button>
+        </div>
+      )}
+
+      {activeTab === 'seller' && canSell && (
         <form onSubmit={handlePublishSubmit} noValidate className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
@@ -471,6 +601,7 @@ export function MarketAiView({
                     ...draft,
                     condition: next,
                     isUniquePiece: next === 'frip',
+                    stockCount: next === 'frip' ? '1' : draft.stockCount,
                   });
                 }}
                 className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#201F1C]"
@@ -481,7 +612,7 @@ export function MarketAiView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
             <div>
               <label
                 htmlFor="seller-segment"
@@ -537,6 +668,30 @@ export function MarketAiView({
                 >
                   {draftErrors.priceFcfa}
                 </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="seller-stock"
+                className="block text-xs font-display font-semibold text-[#201F1C] mb-1.5"
+              >
+                Stock
+              </label>
+              <input
+                id="seller-stock"
+                type="number"
+                min="0"
+                max="10000"
+                disabled={draft.isUniquePiece}
+                value={draft.isUniquePiece ? '1' : draft.stockCount}
+                onChange={(e) =>
+                  setDraft({ ...draft, stockCount: e.target.value })
+                }
+                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3.5 py-2.5 text-base sm:text-sm font-mono-tabular text-[#201F1C] disabled:bg-[#F5F3EF]"
+              />
+              {draftErrors.stockCount && (
+                <p className="mt-1 text-xs text-[#991B1B]">{draftErrors.stockCount}</p>
               )}
             </div>
 
@@ -601,34 +756,110 @@ export function MarketAiView({
             </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="seller-sizes"
-              className="block text-xs font-display font-semibold text-[#201F1C] mb-1.5"
-            >
-              Taille(s)
-            </label>
-            <input
-              id="seller-sizes"
-              type="text"
-              value={draft.sizesInput}
-              onChange={(e) =>
-                setDraft({ ...draft, sizesInput: e.target.value })
-              }
-              aria-invalid={Boolean(draftErrors.sizesInput)}
-              aria-describedby={draftErrors.sizesInput ? 'seller-sizes-error' : undefined}
-              placeholder="M ou S, M, L"
-              className="w-full sm:w-1/2 rounded-[10px] border border-[#E7E2D9] bg-white px-3.5 py-2.5 text-base sm:text-sm font-mono-tabular text-[#201F1C]"
-            />
-            {draftErrors.sizesInput && (
-              <p
-                id="seller-sizes-error"
-                aria-live="polite"
-                className="mt-1 text-xs text-[#991B1B]"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="seller-sizes"
+                className="block text-xs font-display font-semibold text-[#201F1C] mb-1.5"
               >
-                {draftErrors.sizesInput}
+                Taille(s)
+              </label>
+              <input
+                id="seller-sizes"
+                type="text"
+                value={draft.sizesInput}
+                onChange={(e) =>
+                  setDraft({ ...draft, sizesInput: e.target.value })
+                }
+                aria-invalid={Boolean(draftErrors.sizesInput)}
+                aria-describedby={draftErrors.sizesInput ? 'seller-sizes-error' : undefined}
+                placeholder="M ou S, M, L"
+                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3.5 py-2.5 text-base sm:text-sm font-mono-tabular text-[#201F1C]"
+              />
+              {draftErrors.sizesInput && (
+                <p
+                  id="seller-sizes-error"
+                  aria-live="polite"
+                  className="mt-1 text-xs text-[#991B1B]"
+                >
+                  {draftErrors.sizesInput}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <p className="block text-xs font-display font-semibold text-[#201F1C]">
+                Photos réelles de l’article ({draft.images.length}/6)
               </p>
-            )}
+              <div className="flex flex-wrap gap-2">
+                <label className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer">
+                  {uploadingImg ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <ImagePlus className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
+                  )}
+                  <span>Importer photo</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    onChange={(e) => void handleFileUpload(e)}
+                  />
+                </label>
+
+                <div className="flex-1 flex gap-1.5">
+                  <input
+                    type="url"
+                    value={imageUrlInput}
+                    onChange={(e) => setImageUrlInput(e.target.value)}
+                    placeholder="ou https://…"
+                    className="flex-1 rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-xs text-[#201F1C]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddImageUrl}
+                    aria-label="Ajouter URL photo"
+                    className="rounded-[10px] border border-[#E7E2D9] bg-white px-2.5 py-2 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              {draft.images.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {draft.images.map((url, idx) => (
+                    <div
+                      key={`${url.slice(0, 20)}-${idx}`}
+                      className="relative w-14 h-14 rounded-lg overflow-hidden border border-[#E7E2D9]"
+                    >
+                      <ResilientImage
+                        src={url}
+                        alt={`Aperçu ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Supprimer photo ${idx + 1}`}
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            images: prev.images.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-[#2B211B]/85 text-white flex items-center justify-center cursor-pointer"
+                      >
+                        <Trash2 className="w-2.5 h-2.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {draftErrors.images && (
+                <p className="text-xs text-[#991B1B]">{draftErrors.images}</p>
+              )}
+            </div>
           </div>
 
           <div>
@@ -699,6 +930,15 @@ export function MarketAiView({
             </div>
           )}
 
+          {publishError && (
+            <div
+              role="alert"
+              className="rounded-[10px] border border-[#991B1B]/30 bg-[#FEF2F2] px-4 py-3 text-sm text-[#991B1B]"
+            >
+              {publishError}
+            </div>
+          )}
+
           {sellerAiPreview && (
             <p className="font-body text-xs text-[#7A5B45]">
               Visibilité locale : {sellerAiPreview.geoSummary} ·{' '}
@@ -709,9 +949,13 @@ export function MarketAiView({
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
             <button
               type="submit"
-              className="rounded-[10px] bg-[#C08A2E] px-6 py-3 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
+              disabled={publishing}
+              className="inline-flex items-center gap-2 rounded-[10px] bg-[#C08A2E] px-6 py-3 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.98] disabled:opacity-60 transition-[background-color,transform] duration-150 cursor-pointer"
             >
-              Publier sur la marketplace
+              {publishing && (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              )}
+              <span>Publier sur la marketplace</span>
             </button>
 
             {publishedProduct && (

@@ -1,4 +1,5 @@
-import { Search, Star, Store, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { Search, Sparkles, Star, Store, X } from 'lucide-react';
 import type {
   MarketSegment,
   Product,
@@ -12,13 +13,16 @@ import { ProductCard } from './ProductCard';
 interface MarketCatalogueViewProps {
   products: Product[];
   conditionFilter: ProductCondition | 'all';
+  filterMode: 'all' | 'nouveautes';
   selectedSegment: MarketSegment;
   searchQuery: string;
   sortBy: SortOption;
   activeShop: Shop | null;
   wishlistIds: string[];
+  autoFocusSearchTick?: number;
   onToggleWishlist: (productId: string) => void;
   onChangeConditionFilter: (c: ProductCondition | 'all') => void;
+  onChangeFilterMode: (f: 'all' | 'nouveautes') => void;
   onSelectSegment: (segment: MarketSegment) => void;
   onSearchChange: (q: string) => void;
   onSortChange: (sort: SortOption) => void;
@@ -41,13 +45,16 @@ const SEGMENTS: MarketSegment[] = [
 export function MarketCatalogueView({
   products,
   conditionFilter,
+  filterMode,
   selectedSegment,
   searchQuery,
   sortBy,
   activeShop,
   wishlistIds,
+  autoFocusSearchTick = 0,
   onToggleWishlist,
   onChangeConditionFilter,
+  onChangeFilterMode,
   onSelectSegment,
   onSearchChange,
   onSortChange,
@@ -55,6 +62,16 @@ export function MarketCatalogueView({
   onResetFilters,
   onSelectProduct,
 }: MarketCatalogueViewProps) {
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (autoFocusSearchTick <= 0) return;
+    const raf = window.requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [autoFocusSearchTick]);
+
   return (
     <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-6 sm:py-10 space-y-7 pb-24 md:pb-14">
       {activeShop ? (
@@ -93,36 +110,58 @@ export function MarketCatalogueView({
               Marketplace Goma · Bénin
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C]">
-              Catalogue complet
+              {filterMode === 'nouveautes'
+                ? 'Nouveautés (14 derniers jours)'
+                : 'Catalogue complet'}
             </h1>
           </div>
 
-          <div
-            role="group"
-            aria-label="Filtrer Neuf ou Friperie"
-            className="inline-flex items-center rounded-[10px] border border-[#E7E2D9] bg-[#F5F3EF] p-0.5 self-start sm:self-auto"
-          >
-            {(
-              [
-                { value: 'all', label: 'Tout' },
-                { value: 'neuf', label: 'Neuf' },
-                { value: 'frip', label: 'Frip' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={conditionFilter === opt.value}
-                onClick={() => onChangeConditionFilter(opt.value)}
-                className={`px-3 py-1.5 rounded-[8px] text-xs font-display font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  conditionFilter === opt.value
-                    ? 'bg-[#2B211B] text-[#FDFCFB]'
-                    : 'text-[#44403C] hover:text-[#201F1C]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              aria-pressed={filterMode === 'nouveautes'}
+              onClick={() =>
+                onChangeFilterMode(
+                  filterMode === 'nouveautes' ? 'all' : 'nouveautes',
+                )
+              }
+              className={`inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-1.5 text-xs font-display font-semibold cursor-pointer transition-colors ${
+                filterMode === 'nouveautes'
+                  ? 'border-[#C08A2E] bg-[#F2E9DA] text-[#2B211B]'
+                  : 'border-[#E7E2D9] bg-white text-[#44403C] hover:border-[#8A5A36]'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
+              <span>Nouveautés (14j)</span>
+            </button>
+
+            <div
+              role="group"
+              aria-label="Filtrer Neuf ou Friperie"
+              className="inline-flex items-center rounded-[10px] border border-[#E7E2D9] bg-[#F5F3EF] p-0.5"
+            >
+              {(
+                [
+                  { value: 'all', label: 'Tout' },
+                  { value: 'neuf', label: 'Neuf' },
+                  { value: 'frip', label: 'Frip' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={conditionFilter === opt.value}
+                  onClick={() => onChangeConditionFilter(opt.value)}
+                  className={`px-3 py-1.5 rounded-[8px] text-xs font-display font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    conditionFilter === opt.value
+                      ? 'bg-[#2B211B] text-[#FDFCFB]'
+                      : 'text-[#44403C] hover:text-[#201F1C]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -174,6 +213,7 @@ export function MarketCatalogueView({
               Rechercher un article, une matière ou une ville
             </label>
             <input
+              ref={searchInputRef}
               id="market-search"
               type="search"
               value={searchQuery}
@@ -194,6 +234,7 @@ export function MarketCatalogueView({
               className="w-full sm:w-auto rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2.5 text-base sm:text-sm font-display text-[#201F1C] focus:border-[#8A5A36] cursor-pointer"
             >
               <option value="featured">Trier par pertinence</option>
+              <option value="recent">Plus récentes</option>
               <option value="price-asc">Prix croissant</option>
               <option value="price-desc">Prix décroissant</option>
             </select>
@@ -207,7 +248,7 @@ export function MarketCatalogueView({
             Aucune pièce ne correspond à votre recherche.
           </p>
           <p className="font-body text-sm text-[#78716C]">
-            Essayez de modifier les filtres Neuf / Frip ou la ville recherchée.
+            Essayez de modifier les filtres Neuf / Frip, Nouveautés ou la ville recherchée.
           </p>
           <button
             type="button"

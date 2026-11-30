@@ -2,6 +2,7 @@ import type {
   CartItem,
   CheckoutFormValues,
   DeliveryCheckResult,
+  DeliveryMode,
   MarketSegment,
   PaymentMethod,
   Product,
@@ -9,10 +10,16 @@ import type {
   SellerDraft,
   SortOption,
 } from '../types/marketplace';
+import { isProductNewArrival, normalizeProduct } from './catalogHelpers';
 
 export const FREE_SHIPPING_THRESHOLD_FCFA = 25000;
 export const STANDARD_SHIPPING_NOKOUE_FCFA = 1000;
 export const STANDARD_SHIPPING_NATIONAL_FCFA = 2000;
+
+export const PICKUP_POINTS = [
+  'Boutique Delano Haie Vive (Cotonou)',
+  'Atelier Calavi (Abomey-Calavi)',
+] as const;
 
 export const BENIN_CITIES = [
   'Cotonou',
@@ -45,7 +52,20 @@ export function formatPriceFcfa(amount: number): string {
 export function checkDeliveryByCity(
   city: string,
   subtotalFcfa = 0,
+  deliveryMode: DeliveryMode = 'delivery',
 ): DeliveryCheckResult {
+  if (deliveryMode === 'pickup') {
+    return {
+      deliverable: true,
+      city: city || 'Cotonou',
+      delay: 'Prêt sous 24h en boutique',
+      feeFcfa: 0,
+      payOnDelivery: true,
+      message:
+        'Retrait gratuit (0 F) à la boutique Haie Vive (Cotonou) ou Atelier Calavi · Prêt sous 24h.',
+    };
+  }
+
   const normalized = city.trim().toLowerCase();
 
   if (!normalized) {
@@ -60,18 +80,26 @@ export function checkDeliveryByCity(
   }
 
   if (normalized === 'cotonou' || normalized === 'abomey-calavi') {
-    const isFree = subtotalFcfa === 0 || subtotalFcfa >= FREE_SHIPPING_THRESHOLD_FCFA;
+    const isFree = subtotalFcfa >= FREE_SHIPPING_THRESHOLD_FCFA;
+    const fee = isFree ? 0 : STANDARD_SHIPPING_NOKOUE_FCFA;
     return {
       deliverable: true,
       city,
       delay: 'Livraison en 24h à 48h',
-      feeFcfa: isFree ? 0 : 0,
+      feeFcfa: fee,
       payOnDelivery: true,
-      message: `Livraison gratuite en 48h à ${city} · Paiement à la livraison disponible.`,
+      message: isFree
+        ? `Livraison offerte en 48h à ${city} (dès ${formatPriceFcfa(FREE_SHIPPING_THRESHOLD_FCFA)}) · Paiement à la livraison disponible.`
+        : `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}, offerte dès ${formatPriceFcfa(FREE_SHIPPING_THRESHOLD_FCFA)}) · Retrait gratuit en boutique disponible.`,
     };
   }
 
-  if (normalized === 'sèmè-kpodji' || normalized === 'seme-kpodji' || normalized === 'ouidah' || normalized === 'porto-novo') {
+  if (
+    normalized === 'sèmè-kpodji' ||
+    normalized === 'seme-kpodji' ||
+    normalized === 'ouidah' ||
+    normalized === 'porto-novo'
+  ) {
     const isFree = subtotalFcfa >= FREE_SHIPPING_THRESHOLD_FCFA;
     const fee = isFree ? 0 : STANDARD_SHIPPING_NOKOUE_FCFA;
     return {
@@ -82,7 +110,7 @@ export function checkDeliveryByCity(
       payOnDelivery: true,
       message: isFree
         ? `Livraison offerte en 48h à ${city} · Paiement à la livraison disponible.`
-        : `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}) · Paiement à la livraison disponible.`,
+        : `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}, offerte dès ${formatPriceFcfa(FREE_SHIPPING_THRESHOLD_FCFA)}) · Paiement à la livraison disponible.`,
     };
   }
 
@@ -106,7 +134,7 @@ export function checkDeliveryByCity(
     feeFcfa: 0,
     payOnDelivery: false,
     message:
-      'Si votre ville n’est pas dans la liste desservie, contactez le retrait en boutique à Cotonou ou Calavi.',
+      'Si votre ville n’est pas dans la liste desservie, choisissez le retrait gratuit en boutique à Cotonou (Haie Vive) ou Abomey-Calavi.',
   };
 }
 
@@ -117,12 +145,20 @@ export function filterAndSortProducts(
     segment: MarketSegment;
     query: string;
     shopId?: string;
+    filter?: 'all' | 'nouveautes';
     sortBy: SortOption;
+    referenceNowMs?: number;
   },
 ): Product[] {
   const normalizedQuery = options.query.trim().toLowerCase();
+  const nowMs = options.referenceNowMs ?? Date.now();
 
-  const filtered = products.filter((product) => {
+  const filtered = products.filter((rawProduct) => {
+    const product = normalizeProduct(rawProduct);
+    if (product.status === 'archived' || product.status === 'draft') {
+      return false;
+    }
+
     if (
       options.condition &&
       options.condition !== 'all' &&
@@ -132,6 +168,13 @@ export function filterAndSortProducts(
     }
 
     if (options.shopId && product.shopId !== options.shopId) {
+      return false;
+    }
+
+    if (
+      options.filter === 'nouveautes' &&
+      !isProductNewArrival(product, nowMs)
+    ) {
       return false;
     }
 
@@ -170,6 +213,14 @@ export function filterAndSortProducts(
     return [...filtered].sort((a, b) => b.priceFcfa - a.priceFcfa);
   }
 
+  if (options.sortBy === 'recent') {
+    return [...filtered].sort((a, b) => {
+      const timeA = Date.parse(normalizeProduct(a).publishedAt ?? '') || 0;
+      const timeB = Date.parse(normalizeProduct(b).publishedAt ?? '') || 0;
+      return timeB - timeA;
+    });
+  }
+
   return filtered;
 }
 
@@ -206,7 +257,9 @@ export function addToCart(
       selectedSize: size,
       quantity: 1,
       isUniquePiece: product.isUniquePiece,
+      shopId: product.shopId,
       shopName: product.shopName,
+      ownerUid: product.ownerUid,
       maxStock,
     },
   ];
@@ -245,6 +298,7 @@ export function removeFromCart(
 export function calculateCartTotals(
   cart: CartItem[],
   city = 'Cotonou',
+  deliveryMode: DeliveryMode = 'delivery',
 ): {
   itemCount: number;
   subtotalFcfa: number;
@@ -268,8 +322,10 @@ export function calculateCartTotals(
     };
   }
 
-  const delivery = checkDeliveryByCity(city, subtotalFcfa);
-  const shippingFcfa = delivery.deliverable ? delivery.feeFcfa : STANDARD_SHIPPING_NOKOUE_FCFA;
+  const delivery = checkDeliveryByCity(city, subtotalFcfa, deliveryMode);
+  const shippingFcfa = delivery.deliverable
+    ? delivery.feeFcfa
+    : STANDARD_SHIPPING_NOKOUE_FCFA;
   const freeShippingRemainingFcfa = Math.max(
     0,
     FREE_SHIPPING_THRESHOLD_FCFA - subtotalFcfa,
@@ -322,13 +378,18 @@ export function validateCheckoutForm(
     errors.phone = 'Numéro de téléphone Bénin invalide.';
   }
 
-  const delivery = checkDeliveryByCity(values.city, 0);
+  const delivery = checkDeliveryByCity(values.city, 0, values.deliveryMode);
   if (!delivery.deliverable) {
-    errors.city = 'Sélectionnez une ville desservie (Cotonou, Calavi, Porto-Novo…).';
+    errors.city =
+      'Sélectionnez une ville desservie (Cotonou, Calavi, Porto-Novo…) ou optez pour le retrait en boutique.';
   }
 
-  if (values.address.trim().length < 4) {
+  if (values.deliveryMode === 'delivery' && values.address.trim().length < 4) {
     errors.address = 'Indiquez votre quartier et repère de livraison.';
+  }
+
+  if (values.deliveryMode === 'pickup' && values.address.trim().length < 2) {
+    errors.address = 'Sélectionnez le point de retrait souhaité.';
   }
 
   return errors;
@@ -346,6 +407,11 @@ export function validateSellerDraft(
   const parsedPrice = Number(draft.priceFcfa);
   if (!Number.isFinite(parsedPrice) || parsedPrice < 100) {
     errors.priceFcfa = 'Indiquez un prix valide (minimum 100 F).';
+  }
+
+  const parsedStock = Number(draft.stockCount);
+  if (!Number.isInteger(parsedStock) || parsedStock < 0 || parsedStock > 10000) {
+    errors.stockCount = 'Indiquez un stock entier valide (>= 0).';
   }
 
   if (draft.material.trim().length < 3) {
@@ -369,65 +435,59 @@ export function validateSellerDraft(
       'Ajoutez une description d’au moins 15 caractères (ou générez-la via l’IA).';
   }
 
+  if (!Array.isArray(draft.images) || draft.images.filter(Boolean).length === 0) {
+    errors.images =
+      'Ajoutez au moins une photo réelle de votre article (PNG, JPG ou WebP).';
+  }
+
   return errors;
 }
-
-const FALLBACK_IMAGES_BY_SEGMENT: Record<
-  Exclude<MarketSegment, 'Tous'>,
-  string[]
-> = {
-  Homme: [
-    '/src/assets/images/product_jean_vintage_1795346535535.jpg',
-    '/src/assets/images/product_veste_moutarde_1795342522981.jpg',
-  ],
-  Femme: [
-    '/src/assets/images/product_robe_noire_1795346536134.jpg',
-    '/src/assets/images/product_manteau_argile_1795342522861.jpg',
-  ],
-  Chaussure: ['/src/assets/images/product_mocassins_cuir_1795346537039.jpg'],
-  Sacs: ['/src/assets/images/prod_sac_bandouliere_ivoire_1795442302858.jpg'],
-  Bijoux: ['/src/assets/images/prod_collier_laiton_marte_1795442301646.jpg'],
-  Enfant: ['/src/assets/images/product_chemise_enfant_1795346537168.jpg'],
-  Accessoires: [
-    '/src/assets/images/product_sac_cuir_1795342521974.jpg',
-    '/src/assets/images/product_lunettes_ambre_1795342523617.jpg',
-  ],
-};
 
 export function createProductFromDraft(
   draft: SellerDraft,
   sequenceNumber: number,
   shopName = 'Boutique Partenaire Goma',
+  options?: { shopId?: string; ownerUid?: string; nowIso?: string },
 ): Product {
   const sizes = draft.sizesInput
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
   const isUnique = draft.condition === 'frip' || draft.isUniquePiece;
+  const parsedStock = Math.max(0, Math.floor(Number(draft.stockCount) || 1));
+  const nowIso = options?.nowIso ?? new Date().toISOString();
+  const cleanId =
+    draft.id ??
+    `goma-${options?.shopId ? options.shopId.replace(/[^a-z0-9-]/gi, '') : 'vendeur'}-${Date.now()}-${sequenceNumber}`;
 
   return {
-    id: `goma-vendeur-${sequenceNumber}`,
+    id: cleanId,
     reference: `GM-${100 + sequenceNumber}`,
     name: draft.name.trim(),
     brand: draft.condition === 'neuf' ? 'Delano Collection' : shopName,
-    shopId: 'shop-partenaire-goma',
+    shopId: options?.shopId ?? 'shop-partenaire-goma',
     shopName,
+    ownerUid: options?.ownerUid ?? 'vendor-local',
     condition: draft.condition,
     segment: draft.segment,
     priceFcfa: Math.round(Number(draft.priceFcfa)),
     material: draft.material.trim(),
     origin: `Vendeur vérifié · ${draft.geoCity.trim()}`,
     sizes: sizes.length > 0 ? sizes : ['Unique'],
-    stockCount: isUnique ? 1 : 5,
+    stockCount: isUnique ? Math.min(1, parsedStock || 1) : parsedStock,
     isUniquePiece: isUnique,
     isNewArrival: true,
     isBestSeller: false,
-    images: FALLBACK_IMAGES_BY_SEGMENT[draft.segment],
+    status: 'published',
+    images: draft.images.filter(Boolean),
     description: draft.description.trim(),
     geoCity: draft.geoCity.trim(),
     paymentMethods: ['mtn_money', 'moov_money', 'cod', 'card'],
     reviews: [],
     featuredNote: isUnique ? 'Pièce unique' : 'Nouveau',
+    publishedAt: nowIso,
+    updatedAt: nowIso,
+    createdAt: nowIso,
   };
 }
 
@@ -475,6 +535,7 @@ export function mergeWishlistOnAuth(
 export interface UrlSearchState {
   etat?: ProductCondition | 'all';
   segment?: MarketSegment;
+  filter?: 'all' | 'nouveautes';
   q?: string;
   sort?: SortOption;
   tab?: 'buyer' | 'seller';
@@ -491,7 +552,7 @@ const VALID_SEGMENTS: MarketSegment[] = [
   'Accessoires',
 ];
 
-const VALID_SORTS: SortOption[] = ['featured', 'price-asc', 'price-desc'];
+const VALID_SORTS: SortOption[] = ['featured', 'price-asc', 'price-desc', 'recent'];
 
 export function parseUrlSearchState(search: string): UrlSearchState {
   const params = new URLSearchParams(search);
@@ -505,6 +566,11 @@ export function parseUrlSearchState(search: string): UrlSearchState {
   const segment = params.get('segment') as MarketSegment | null;
   if (segment && VALID_SEGMENTS.includes(segment)) {
     result.segment = segment;
+  }
+
+  const filter = params.get('filter');
+  if (filter === 'nouveautes' || filter === 'all') {
+    result.filter = filter;
   }
 
   const q = params.get('q');
@@ -536,6 +602,9 @@ export function buildUrlWithSearchState(
   }
   if (state.segment && state.segment !== 'Tous') {
     params.set('segment', state.segment);
+  }
+  if (state.filter && state.filter === 'nouveautes') {
+    params.set('filter', state.filter);
   }
   if (state.q && state.q.trim() !== '') {
     params.set('q', state.q.trim());

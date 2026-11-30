@@ -28,7 +28,11 @@ export function toShareImagePath(rawImagePath: string): string {
 
 export function toAbsoluteShareImageUrl(rawImagePath: string, baseUrl: string): string {
   const cleanBase = baseUrl.replace(/\/+$/, '');
-  if (rawImagePath.startsWith('http://') || rawImagePath.startsWith('https://')) {
+  if (
+    rawImagePath.startsWith('http://') ||
+    rawImagePath.startsWith('https://') ||
+    rawImagePath.startsWith('data:')
+  ) {
     return rawImagePath;
   }
   const normalizedPath = toShareImagePath(rawImagePath);
@@ -54,7 +58,11 @@ export function resolveOgMeta(options: {
 
   let parsedUrl: URL;
   try {
-    parsedUrl = new URL(options.requestPath.startsWith('http') ? options.requestPath : `${cleanBase}${options.requestPath.startsWith('/') ? '' : '/'}${options.requestPath}`);
+    parsedUrl = new URL(
+      options.requestPath.startsWith('http')
+        ? options.requestPath
+        : `${cleanBase}${options.requestPath.startsWith('/') ? '' : '/'}${options.requestPath}`,
+    );
   } catch {
     parsedUrl = new URL(`${cleanBase}/`);
   }
@@ -68,7 +76,7 @@ export function resolveOgMeta(options: {
   let description =
     'DELANO COLLECTION, votre référence en vêtements et accessoires sur la marketplace Goma avec assistance IA personnalisée au Bénin.';
   let imageUrl = `${cleanBase}/og-image.jpg`;
-  let imageType: 'image/jpeg' | 'image/png' = 'image/jpeg';
+  const imageType: 'image/jpeg' | 'image/png' = 'image/jpeg';
   let imageWidth = '1200';
   let imageHeight = '630';
   let imageAlt = 'Aperçu officiel de la marketplace Goma — Delano Collection Bénin';
@@ -86,6 +94,10 @@ export function resolveOgMeta(options: {
         : 'Marketplace Goma (Friperie) · Delano Collection';
     description =
       'Achetez et vendez des vêtements neufs et friperie 1er choix au Bénin avec paiement Mobile Money.';
+  } else if (pathname === '/market/meilleures-ventes') {
+    title = 'Meilleures ventes — Marketplace Goma';
+    description =
+      'Classement officiel des meilleures ventes sur Goma Bénin : pièces plébiscitées par période, quantités et chiffre d’affaires FCFA.';
   } else if (pathname === '/market/catalogue' || pathname.startsWith('/market/shop/')) {
     const segmentParam = search.get('segment') as Exclude<MarketSegment, 'Tous'> | null;
     if (segmentParam && segmentParam in SEGMENT_VISUALS) {
@@ -96,6 +108,10 @@ export function resolveOgMeta(options: {
       imageWidth = '960';
       imageHeight = '720';
       imageAlt = `${segmentParam} — Goma Marketplace Bénin`;
+    } else if (search.get('filter') === 'nouveautes') {
+      title = 'Nouveautés (14 derniers jours) — Marketplace Goma';
+      description =
+        'Découvrez les pièces publiées ces 14 derniers jours sur Goma — Delano Collection au Bénin.';
     } else {
       title = 'Catalogue complet — Marketplace Goma';
       description =
@@ -109,6 +125,23 @@ export function resolveOgMeta(options: {
         : 'Conseiller Acheteur IA — Marketplace Goma';
     description =
       'Discutez avec l’assistant IA Goma pour trouver la silhouette parfaite ou mettre en ligne votre pièce en 2 minutes.';
+  } else if (pathname === '/market/vendor') {
+    title = 'Espace Vendeur — Marketplace Goma';
+    description =
+      'Gérez votre boutique partenaire, votre catalogue, vos expéditions et vos retraits Mobile Money sur Goma.';
+  } else if (pathname === '/admin') {
+    title = 'Administration — Marketplace Goma';
+    description =
+      'Pilotage marketplace Goma : validation des boutiques, modération, commandes et retraits.';
+  } else if (pathname === '/market/account') {
+    title = 'Mon compte & favoris — Marketplace Goma';
+    description = 'Suivez vos commandes, favoris et profil acheteur sur Goma Bénin.';
+  } else if (pathname === '/market/login') {
+    title = 'Connexion — Marketplace Goma';
+    description = 'Connectez-vous à votre espace Goma — Delano Collection.';
+  } else if (pathname === '/market/cart') {
+    title = 'Panier & livraison — Marketplace Goma';
+    description = 'Finalisez votre commande Goma par MTN Money, Moov Money ou à la livraison.';
   } else if (pathname.startsWith('/market/product/')) {
     const productId = decodeURIComponent(pathname.slice('/market/product/'.length));
     const product = products.find((p) => p.id === productId);
@@ -125,11 +158,14 @@ export function resolveOgMeta(options: {
       imageAlt = `${product.name} (${formatPriceFcfa(product.priceFcfa)}) — ${product.shopName}`;
       ogType = 'product';
     } else {
-      // Safe fallback for client-created custom items that encode local preview hints
       const customTitle = search.get('title');
       const customImg = search.get('imgUrl');
       if (customTitle) {
         title = `${customTitle.slice(0, 80)} | Goma`;
+      } else {
+        title = 'Article introuvable — Marketplace Goma';
+        description =
+          'Cette pièce n’est plus disponible ou le lien est incorrect. Explorez le catalogue Goma au Bénin.';
       }
       if (
         customImg &&

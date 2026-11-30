@@ -5,7 +5,14 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
+import { INITIAL_PRODUCTS, INITIAL_SHOPS } from './src/data/catalog';
 import { injectOgIntoHtml, normalizeBaseUrl, resolveOgMeta } from './src/utils/ogMeta';
+import { verifyFirebaseBearerToken } from './api/_firebaseAuth';
+import { processProductImageUpload } from './api/uploads/product-image';
+import { createFedaPayCheckoutSession } from './api/fedapay/checkout';
+import { verifyFedaPayTransaction } from './api/orders/verify';
+import { verifyFedaPayWebhookSignature } from './api/webhooks/fedapay';
+import { sendOrderConfirmationEmail } from './api/notifications/order-confirmation';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,9 +34,89 @@ function getAiClient(): GoogleGenAI | null {
   });
 }
 
+function buildDynamicSitemapXml(baseUrl: string): string {
+  const today = new Date().toISOString().slice(0, 10);
+  const staticUrls = [
+    { loc: `${baseUrl}/`, changefreq: 'daily', priority: '1.0' },
+    { loc: `${baseUrl}/market`, changefreq: 'daily', priority: '0.9' },
+    { loc: `${baseUrl}/market/catalogue`, changefreq: 'daily', priority: '0.9' },
+    { loc: `${baseUrl}/market/meilleures-ventes`, changefreq: 'daily', priority: '0.9' },
+    { loc: `${baseUrl}/market/assistant`, changefreq: 'weekly', priority: '0.8' },
+    { loc: `${baseUrl}/market/cart`, changefreq: 'weekly', priority: '0.6' },
+  ];
+  const shopUrls = INITIAL_SHOPS.map((s) => ({
+    loc: `${baseUrl}/market/shop/${encodeURIComponent(s.id)}`,
+    changefreq: 'weekly',
+    priority: '0.8',
+  }));
+  const productUrls = INITIAL_PRODUCTS.map((p) => ({
+    loc: `${baseUrl}/market/product/${encodeURIComponent(p.id)}`,
+    changefreq: 'weekly',
+    priority: '0.7',
+  }));
+
+  const entries = [...staticUrls, ...shopUrls, ...productUrls]
+    .map(
+      (u) => `  <url>
+    <loc>${u.loc}</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`,
+    )
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
+}
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', true);
+
+  // Raw body webhook parser MUST be mounted BEFORE express.json() for HMAC verification
+  app.post(
+    '/api/webhooks/fedapay',
+    express.raw({ type: 'application/json', limit: '1mb' }),
+    (req, res) => {
+      const secret = process.env.FEDAPAY_WEBHOOK_SECRET;
+      if (!secret || secret.startsWith('MY_')) {
+        res.status(503).json({
+          error: 'FEDAPAY_WEBHOOK_SECRET non configurée sur le serveur.',
+        });
+        return;
+      }
+
+      const rawBuf = Buffer.isBuffer(req.body)
+        ? req.body
+        : Buffer.from(JSON.stringify(req.body ?? {}));
+
+      const valid = verifyFedaPayWebhookSignature(
+        rawBuf,
+        req.headers['x-fedapay-signature'],
+        secret,
+      );
+      if (!valid) {
+        res.status(401).json({ error: 'Signature webhook FedaPay invalide.' });
+        return;
+      }
+
+      try {
+        const event = JSON.parse(rawBuf.toString('utf-8')) as {
+          name?: string;
+          entity?: { id?: string | number; status?: string };
+        };
+        res.status(200).json({
+          received: true,
+          event: event.name ?? 'unknown',
+          transactionId: event.entity?.id ?? null,
+          status: event.entity?.status ?? null,
+        });
+      } catch {
+        res.status(400).json({ error: 'Payload webhook JSON invalide.' });
+      }
+    },
+  );
+
   app.use(express.json({ limit: '10mb' }));
 
   const getBaseUrl = (req: express.Request) =>
@@ -40,6 +127,154 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'goma-delano-collection' });
+  });
+
+  app.post('/api/uploads/product-image', async (req, res) => {
+    const decoded = await verifyFirebaseBearerToken(req.headers.authorization);
+    if (!decoded) {
+      res.status(401).json({
+        error: 'Authentification requise pour téléverser une image produit.',
+      });
+      return;
+    }
+
+    const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
+    if (!dataUrl) {
+      res.status(400).json({ error: 'Données image manquantes.' });
+      return;
+    }
+
+    try {
+      const result = await processProductImageUpload({
+        dataUrl,
+        uid: decoded.uid,
+        publicRoot: path.resolve(__dirname, 'public'),
+      });
+      res.status(200).json(result);
+    } catch (err) {
+      res.status(400).json({
+        error:
+          err instanceof Error ? err.message : 'Échec de validation image.',
+      });
+    }
+  });
+
+  app.post('/api/fedapay/checkout', async (req, res) => {
+    const decoded = await verifyFirebaseBearerToken(req.headers.authorization);
+    if (!decoded) {
+      res.status(401).json({ error: 'Authentification requise.' });
+      return;
+    }
+
+    const amountFcfa = Number(req.body?.amountFcfa);
+    const orderNumber =
+      typeof req.body?.orderNumber === 'string'
+        ? req.body.orderNumber.trim()
+        : '';
+    const customerName =
+      typeof req.body?.customerName === 'string'
+        ? req.body.customerName.trim()
+        : 'Client Goma';
+    const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
+    const callbackUrl =
+      typeof req.body?.callbackUrl === 'string'
+        ? req.body.callbackUrl.trim()
+        : undefined;
+
+    if (!Number.isFinite(amountFcfa) || amountFcfa < 100 || !orderNumber) {
+      res.status(400).json({ error: 'Paramètres de paiement invalides.' });
+      return;
+    }
+
+    try {
+      const result = await createFedaPayCheckoutSession({
+        amountFcfa,
+        orderNumber,
+        customerEmail: decoded.email,
+        customerName,
+        phone,
+        callbackUrl,
+      });
+      res.status(200).json(result);
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Erreur passerelle FedaPay.',
+      });
+    }
+  });
+
+  app.post('/api/orders/verify', async (req, res) => {
+    const decoded = await verifyFirebaseBearerToken(req.headers.authorization);
+    if (!decoded) {
+      res.status(401).json({ error: 'Authentification requise.' });
+      return;
+    }
+
+    const transactionId =
+      typeof req.body?.transactionId === 'string'
+        ? req.body.transactionId.trim()
+        : '';
+    if (!transactionId) {
+      res.status(400).json({ error: 'Identifiant transactionId requis.' });
+      return;
+    }
+
+    try {
+      const result = await verifyFedaPayTransaction(transactionId);
+      res.status(200).json(result);
+    } catch (err) {
+      res.status(502).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Erreur lors de la vérification FedaPay.',
+      });
+    }
+  });
+
+  app.post('/api/notifications/order-confirmation', async (req, res) => {
+    const decoded = await verifyFirebaseBearerToken(req.headers.authorization);
+    if (!decoded) {
+      res.status(401).json({ error: 'Authentification requise.' });
+      return;
+    }
+
+    const toEmail =
+      typeof req.body?.toEmail === 'string' && req.body.toEmail.includes('@')
+        ? req.body.toEmail.trim()
+        : decoded.email || '';
+    const orderNumber =
+      typeof req.body?.orderNumber === 'string'
+        ? req.body.orderNumber.trim()
+        : '';
+    const customerName =
+      typeof req.body?.customerName === 'string'
+        ? req.body.customerName.trim()
+        : 'Client Goma';
+    const totalFcfa = Number(req.body?.totalFcfa) || 0;
+    const city =
+      typeof req.body?.city === 'string' ? req.body.city.trim() : 'Cotonou';
+    const deliveryMode =
+      req.body?.deliveryMode === 'pickup' ? 'pickup' : 'delivery';
+
+    if (!toEmail || !orderNumber) {
+      res.status(200).json({ sent: false, skipped: true });
+      return;
+    }
+
+    try {
+      const result = await sendOrderConfirmationEmail({
+        toEmail,
+        orderNumber,
+        customerName,
+        totalFcfa,
+        city,
+        deliveryMode,
+      });
+      res.status(200).json(result);
+    } catch {
+      res.status(200).json({ sent: false });
+    }
   });
 
   app.post('/api/assistant', async (req, res) => {
@@ -57,13 +292,22 @@ async function startServer() {
     try {
       if (mode === 'buyer') {
         if (typeof query !== 'string' || query.trim().length < 2) {
-          res.status(400).json({ error: 'Veuillez saisir votre question style, budget en FCFA ou taille.' });
+          res.status(400).json({
+            error:
+              'Veuillez saisir votre question style, budget en FCFA ou taille.',
+          });
           return;
         }
 
         const catalogSummary = Array.isArray(catalog)
           ? catalog
-              .slice(0, 40)
+              .filter(
+                (item: { stockCount?: number; status?: string }) =>
+                  item &&
+                  item.status !== 'archived' &&
+                  item.status !== 'draft' &&
+                  Number(item.stockCount) > 0,
+              )
               .map(
                 (item: {
                   id: string;
@@ -119,20 +363,30 @@ async function startServer() {
       }
 
       if (mode === 'seller') {
-        const name = typeof sellerInput?.name === 'string' ? sellerInput.name.trim() : '';
+        const name =
+          typeof sellerInput?.name === 'string' ? sellerInput.name.trim() : '';
         const condition =
-          sellerInput?.condition === 'frip' ? 'Friperie / Pièce unique' : 'Neuf';
+          sellerInput?.condition === 'frip'
+            ? 'Friperie / Pièce unique'
+            : 'Neuf';
         const segment =
-          typeof sellerInput?.segment === 'string' ? sellerInput.segment.trim() : 'Femme';
+          typeof sellerInput?.segment === 'string'
+            ? sellerInput.segment.trim()
+            : 'Femme';
         const material =
-          typeof sellerInput?.material === 'string' ? sellerInput.material.trim() : '';
+          typeof sellerInput?.material === 'string'
+            ? sellerInput.material.trim()
+            : '';
         const geoCity =
-          typeof sellerInput?.geoCity === 'string' ? sellerInput.geoCity.trim() : 'Cotonou';
+          typeof sellerInput?.geoCity === 'string'
+            ? sellerInput.geoCity.trim()
+            : 'Cotonou';
         const priceFcfa = Number(sellerInput?.priceFcfa) || 5000;
 
         if (name.length < 2) {
           res.status(400).json({
-            error: 'Indiquez d’abord le nom de l’article pour rédiger l’annonce par IA.',
+            error:
+              'Indiquez d’abord le nom de l’article pour rédiger l’annonce par IA.',
           });
           return;
         }
@@ -149,7 +403,8 @@ async function startServer() {
               properties: {
                 optimizedTitle: {
                   type: Type.STRING,
-                  description: 'Titre produit éditorial précis (max 65 caractères).',
+                  description:
+                    'Titre produit éditorial précis (max 65 caractères).',
                 },
                 seoDescription: {
                   type: Type.STRING,
@@ -201,21 +456,11 @@ async function startServer() {
 
   const publicPath = path.resolve(__dirname, 'public');
 
-  // Dynamic SEO files serving actual request host (no hardcoded domain)
+  // Dynamic SEO files serving actual request host & full 32-product catalog
   app.get('/sitemap.xml', (req, res) => {
-    const filePath = path.join(publicPath, 'sitemap.xml');
-    if (fs.existsSync(filePath)) {
-      let content = fs.readFileSync(filePath, 'utf-8');
-      const baseUrl = getBaseUrl(req);
-      content = content.replace(/https:\/\/[^\s<>"]+/g, (match) => {
-        if (match.includes('sitemaps.org') || match.includes('schema.org')) return match;
-        return baseUrl;
-      });
-      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-      res.send(content);
-    } else {
-      res.status(404).send('Not found');
-    }
+    const baseUrl = getBaseUrl(req);
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.send(buildDynamicSitemapXml(baseUrl));
   });
 
   app.get('/robots.txt', (req, res) => {
@@ -224,7 +469,8 @@ async function startServer() {
       let content = fs.readFileSync(filePath, 'utf-8');
       const baseUrl = getBaseUrl(req);
       content = content.replace(/https:\/\/[^\s<>"]+/g, (match) => {
-        if (match.includes('sitemaps.org') || match.includes('schema.org')) return match;
+        if (match.includes('sitemaps.org') || match.includes('schema.org'))
+          return match;
         return baseUrl;
       });
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -333,11 +579,17 @@ async function startServer() {
       try {
         const indexPath = path.resolve(__dirname, 'index.html');
         const rawTemplate = fs.readFileSync(indexPath, 'utf-8');
-        const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
+        const transformed = await vite.transformIndexHtml(
+          req.originalUrl,
+          rawTemplate,
+        );
         const baseUrl = getBaseUrl(req);
         const meta = resolveOgMeta({ requestPath: req.originalUrl, baseUrl });
         const finalHtml = injectOgIntoHtml(transformed, meta, baseUrl);
-        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(finalHtml);
+        res
+          .status(200)
+          .set({ 'Content-Type': 'text/html; charset=utf-8' })
+          .end(finalHtml);
       } catch (err) {
         next(err);
       }
@@ -353,12 +605,17 @@ async function startServer() {
       const baseUrl = getBaseUrl(req);
       const meta = resolveOgMeta({ requestPath: req.originalUrl, baseUrl });
       const finalHtml = injectOgIntoHtml(rawHtml, meta, baseUrl);
-      res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(finalHtml);
+      res
+        .status(200)
+        .set({ 'Content-Type': 'text/html; charset=utf-8' })
+        .send(finalHtml);
     });
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Serveur Goma — Delano Collection démarré sur http://0.0.0.0:${PORT}`);
+    console.log(
+      `Serveur Goma — Delano Collection démarré sur http://0.0.0.0:${PORT}`,
+    );
   });
 }
 

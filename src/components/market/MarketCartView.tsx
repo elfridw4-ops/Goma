@@ -1,16 +1,22 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AlertCircle,
   CheckCircle2,
+  ExternalLink,
+  Loader2,
+  MapPin,
   Minus,
   Plus,
   ShoppingBag,
   Trash2,
+  Truck,
   X,
 } from 'lucide-react';
 import type {
   CartItem,
   CheckoutFormValues,
+  DeliveryMode,
   OrderConfirmation,
   PaymentMethod,
   UserSession,
@@ -18,6 +24,7 @@ import type {
 import {
   BENIN_CITIES,
   PAYMENT_METHOD_LABELS,
+  PICKUP_POINTS,
   calculateCartTotals,
   formatPriceFcfa,
   validateCheckoutForm,
@@ -30,15 +37,23 @@ import {
 import { PaymentMethodIcon } from '../icons/BrandIcons';
 import { ResilientImage } from '../ResilientImage';
 
+export interface CompleteOrderResult {
+  order: OrderConfirmation;
+  paymentRedirectUrl?: string;
+  paymentNote?: string;
+}
+
 interface MarketCartViewProps {
   cart: CartItem[];
   session: UserSession | null;
   lastOrder: OrderConfirmation | null;
+  lastPaymentNotice?: { redirectUrl?: string; note?: string } | null;
   onUpdateQuantity: (productId: string, size: string, delta: number) => void;
   onRemoveItem: (productId: string, size: string) => void;
   onGoCatalogue: () => void;
+  onGoOrders?: () => void;
   onRequireAuth: () => void;
-  onCompleteOrder: (values: CheckoutFormValues) => void;
+  onCompleteOrder: (values: CheckoutFormValues) => Promise<CompleteOrderResult>;
   onClearReceipt: () => void;
 }
 
@@ -53,15 +68,19 @@ export function MarketCartView({
   cart,
   session,
   lastOrder,
+  lastPaymentNotice,
   onUpdateQuantity,
   onRemoveItem,
   onGoCatalogue,
+  onGoOrders,
   onRequireAuth,
   onCompleteOrder,
   onClearReceipt,
 }: MarketCartViewProps) {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const authCloseBtnRef = useRef<HTMLButtonElement>(null);
 
   const closeAuthModal = useCallback(() => {
@@ -74,15 +93,33 @@ export function MarketCartView({
   const [form, setForm] = useState<CheckoutFormValues>({
     fullName: session?.fullName || '',
     phone: session?.phone || '',
-    city: 'Cotonou',
-    address: '',
+    city: session?.city || 'Cotonou',
+    address: session?.address || '',
+    deliveryMode: 'delivery',
     paymentMethod: 'mtn_money',
   });
   const [errors, setErrors] = useState<
     Partial<Record<keyof CheckoutFormValues, string>>
   >({});
 
-  const totals = calculateCartTotals(cart, form.city);
+  const totals = calculateCartTotals(cart, form.city, form.deliveryMode);
+
+  const handleModeChange = (mode: DeliveryMode) => {
+    soundFx.playClick();
+    setForm((prev) => ({
+      ...prev,
+      deliveryMode: mode,
+      address:
+        mode === 'pickup'
+          ? PICKUP_POINTS.includes(prev.address as (typeof PICKUP_POINTS)[number])
+            ? prev.address
+            : PICKUP_POINTS[0]
+          : PICKUP_POINTS.includes(prev.address as (typeof PICKUP_POINTS)[number])
+            ? ''
+            : prev.address,
+    }));
+    setErrors({});
+  };
 
   const handleCheckoutTrigger = () => {
     soundFx.playClick();
@@ -94,12 +131,17 @@ export function MarketCartView({
       ...prev,
       fullName: prev.fullName || session.fullName,
       phone: prev.phone || session.phone,
+      city: prev.city || session.city || 'Cotonou',
+      address: prev.address || session.address || '',
     }));
     setCheckoutOpen(true);
   };
 
-  const handleOrderSubmit = (e: FormEvent) => {
+  const handleOrderSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitError(null);
+
     const validationErrors = validateCheckoutForm(form);
     if (Object.keys(validationErrors).length > 0) {
       soundFx.playError();
@@ -112,10 +154,23 @@ export function MarketCartView({
       ]);
       return;
     }
-    soundFx.playSuccess();
+
     setErrors({});
-    onCompleteOrder(form);
-    setCheckoutOpen(false);
+    setSubmitting(true);
+    try {
+      await onCompleteOrder(form);
+      soundFx.playSuccess();
+      setCheckoutOpen(false);
+    } catch (err) {
+      soundFx.playError();
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : 'Impossible d’enregistrer la commande. Vérifiez le stock ou votre connexion.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -142,25 +197,40 @@ export function MarketCartView({
             />
             <div>
               <p className="font-mono-tabular text-xs font-semibold text-[#8A5A36]">
-                Commande {lastOrder.orderNumber} confirmée
+                Commande {lastOrder.orderNumber} enregistrée
               </p>
               <h2 className="font-display text-xl font-bold text-[#201F1C] mt-1">
-                Commande enregistrée pour {lastOrder.customerName}.
+                Merci {lastOrder.customerName}, votre commande est suivie en temps réel.
               </h2>
             </div>
           </div>
 
           <div className="rounded-xl bg-[#F5F3EF] p-4 space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-[#78716C]">Livraison prévue</span>
-              <span className="font-display font-semibold text-[#201F1C]">
-                {lastOrder.city} · {lastOrder.estimatedDelivery}
+            <div className="flex justify-between gap-4">
+              <span className="text-[#78716C]">Mode</span>
+              <span className="font-display font-semibold text-[#201F1C] text-right">
+                {lastOrder.deliveryMode === 'pickup'
+                  ? `Retrait gratuit · ${lastOrder.address}`
+                  : `Livraison ${lastOrder.city} · ${lastOrder.estimatedDelivery}`}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#78716C]">Paiement choisi</span>
+            <div className="flex justify-between gap-4">
+              <span className="text-[#78716C]">Paiement</span>
               <span className="font-display font-semibold text-[#201F1C]">
-                {PAYMENT_METHOD_LABELS[lastOrder.paymentMethod]}
+                {PAYMENT_METHOD_LABELS[lastOrder.paymentMethod]} ·{' '}
+                {lastOrder.paymentStatus === 'paid'
+                  ? 'Payé'
+                  : lastOrder.paymentStatus === 'cod_confirmed'
+                    ? 'À régler à la remise'
+                    : 'En attente de règlement'}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-[#78716C]">Frais de livraison</span>
+              <span className="font-mono-tabular font-semibold text-[#201F1C]">
+                {lastOrder.shippingFcfa === 0
+                  ? 'Offerte (0 F)'
+                  : formatPriceFcfa(lastOrder.shippingFcfa)}
               </span>
             </div>
             <div className="flex justify-between pt-2 border-t border-[#E7E2D9]">
@@ -173,7 +243,36 @@ export function MarketCartView({
             </div>
           </div>
 
+          {lastPaymentNotice?.note && (
+            <div className="rounded-xl border border-[#C08A2E]/40 bg-[#F2E9DA]/60 px-4 py-3 text-xs font-body text-[#2B211B]">
+              {lastPaymentNotice.note}
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-3">
+            {lastPaymentNotice?.redirectUrl && (
+              <a
+                href={lastPaymentNotice.redirectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-[10px] bg-[#2B211B] px-5 py-3 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C]"
+              >
+                <span>Régler sur FedaPay</span>
+                <ExternalLink className="w-4 h-4" aria-hidden="true" />
+              </a>
+            )}
+            {onGoOrders && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClearReceipt();
+                  onGoOrders();
+                }}
+                className="rounded-[10px] border border-[#E7E2D9] bg-white px-5 py-3 text-sm font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer"
+              >
+                Suivre ma commande
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -306,6 +405,35 @@ export function MarketCartView({
                 Récapitulatif de commande
               </h2>
 
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  aria-pressed={form.deliveryMode === 'delivery'}
+                  onClick={() => handleModeChange('delivery')}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-display font-semibold cursor-pointer ${
+                    form.deliveryMode === 'delivery'
+                      ? 'border-[#C08A2E] bg-[#F2E9DA] text-[#2B211B]'
+                      : 'border-[#E7E2D9] bg-white text-[#44403C]'
+                  }`}
+                >
+                  <Truck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Livraison</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={form.deliveryMode === 'pickup'}
+                  onClick={() => handleModeChange('pickup')}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-display font-semibold cursor-pointer ${
+                    form.deliveryMode === 'pickup'
+                      ? 'border-[#C08A2E] bg-[#F2E9DA] text-[#2B211B]'
+                      : 'border-[#E7E2D9] bg-white text-[#44403C]'
+                  }`}
+                >
+                  <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Retrait boutique (0 F)</span>
+                </button>
+              </div>
+
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-[#44403C]">
@@ -317,34 +445,35 @@ export function MarketCartView({
                   </span>
                 </div>
 
-                {checkoutOpen && (
-                  <div className="flex justify-between">
-                    <span className="text-[#44403C]">
-                      Livraison ({form.city})
-                    </span>
-                    <span className="font-mono-tabular font-semibold text-[#201F1C]">
-                      {totals.shippingFcfa === 0
-                        ? 'Offerte'
-                        : formatPriceFcfa(totals.shippingFcfa)}
-                    </span>
-                  </div>
-                )}
+                <div className="flex justify-between">
+                  <span className="text-[#44403C]">
+                    {form.deliveryMode === 'pickup'
+                      ? 'Retrait en boutique'
+                      : `Livraison (${form.city})`}
+                  </span>
+                  <span className="font-mono-tabular font-semibold text-[#201F1C]">
+                    {totals.shippingFcfa === 0
+                      ? 'Offerte (0 F)'
+                      : formatPriceFcfa(totals.shippingFcfa)}
+                  </span>
+                </div>
+
+                {form.deliveryMode === 'delivery' &&
+                  totals.freeShippingRemainingFcfa > 0 && (
+                    <p className="font-body text-[11px] text-[#8A5A36]">
+                      Ajoutez {formatPriceFcfa(totals.freeShippingRemainingFcfa)} pour bénéficier de la livraison offerte dès 25 000 F (Cotonou/Calavi) ou choisissez le retrait gratuit.
+                    </p>
+                  )}
 
                 <div className="flex items-baseline justify-between pt-3 border-t border-[#E7E2D9]">
                   <span className="font-display text-sm font-bold uppercase text-[#201F1C]">
                     Total à payer
                   </span>
                   <span className="font-mono-tabular text-2xl font-extrabold text-[#C08A2E]">
-                    {formatPriceFcfa(
-                      checkoutOpen ? totals.totalFcfa : totals.subtotalFcfa,
-                    )}
+                    {formatPriceFcfa(totals.totalFcfa)}
                   </span>
                 </div>
               </div>
-
-              <p className="font-body text-xs text-[#78716C]">
-                Taxes incluses · Livraison calculée selon votre ville au Bénin
-              </p>
 
               {!checkoutOpen && (
                 <div className="space-y-2.5 pt-1">
@@ -369,6 +498,41 @@ export function MarketCartView({
                   noValidate
                   className="space-y-3.5 pt-3 border-t border-[#E7E2D9]"
                 >
+                  {/* Mode de remise */}
+                  <div>
+                    <p className="block text-xs font-display font-semibold text-[#201F1C] mb-1.5">
+                      Mode de remise
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        aria-pressed={form.deliveryMode === 'delivery'}
+                        onClick={() => handleModeChange('delivery')}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-display font-semibold cursor-pointer ${
+                          form.deliveryMode === 'delivery'
+                            ? 'border-[#C08A2E] bg-[#F2E9DA] text-[#2B211B]'
+                            : 'border-[#E7E2D9] bg-white text-[#44403C]'
+                        }`}
+                      >
+                        <Truck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Livraison</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={form.deliveryMode === 'pickup'}
+                        onClick={() => handleModeChange('pickup')}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-display font-semibold cursor-pointer ${
+                          form.deliveryMode === 'pickup'
+                            ? 'border-[#C08A2E] bg-[#F2E9DA] text-[#2B211B]'
+                            : 'border-[#E7E2D9] bg-white text-[#44403C]'
+                        }`}
+                      >
+                        <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Retrait (0 F)</span>
+                      </button>
+                    </div>
+                  </div>
+
                   <div>
                     <label
                       htmlFor="co-name"
@@ -434,73 +598,106 @@ export function MarketCartView({
                     )}
                   </div>
 
-                  <div>
-                    <label
-                      htmlFor="co-city"
-                      className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
-                    >
-                      Ville de livraison
-                    </label>
-                    <select
-                      id="co-city"
-                      value={form.city}
-                      onChange={(e) =>
-                        setForm({ ...form, city: e.target.value })
-                      }
-                      aria-invalid={Boolean(errors.city)}
-                      aria-describedby={errors.city ? 'co-city-error' : undefined}
-                      className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
-                    >
-                      {BENIN_CITIES.filter((c) => c !== 'Autre ville').map(
-                        (city) => (
-                          <option key={city} value={city}>
-                            {city}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                    {errors.city && (
-                      <p
-                        id="co-city-error"
-                        aria-live="polite"
-                        className="mt-1 text-xs text-[#991B1B]"
-                      >
-                        {errors.city}
-                      </p>
-                    )}
-                  </div>
+                  {form.deliveryMode === 'delivery' ? (
+                    <>
+                      <div>
+                        <label
+                          htmlFor="co-city"
+                          className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                        >
+                          Ville de livraison
+                        </label>
+                        <select
+                          id="co-city"
+                          value={form.city}
+                          onChange={(e) =>
+                            setForm({ ...form, city: e.target.value })
+                          }
+                          aria-invalid={Boolean(errors.city)}
+                          aria-describedby={errors.city ? 'co-city-error' : undefined}
+                          className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                        >
+                          {BENIN_CITIES.filter((c) => c !== 'Autre ville').map(
+                            (city) => (
+                              <option key={city} value={city}>
+                                {city}
+                              </option>
+                            ),
+                          )}
+                        </select>
+                        {errors.city && (
+                          <p
+                            id="co-city-error"
+                            aria-live="polite"
+                            className="mt-1 text-xs text-[#991B1B]"
+                          >
+                            {errors.city}
+                          </p>
+                        )}
+                      </div>
 
-                  <div>
-                    <label
-                      htmlFor="co-address"
-                      className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
-                    >
-                      Quartier &amp; repère exact
-                    </label>
-                    <input
-                      id="co-address"
-                      name="street-address"
-                      type="text"
-                      autoComplete="street-address"
-                      value={form.address}
-                      onChange={(e) =>
-                        setForm({ ...form, address: e.target.value })
-                      }
-                      aria-invalid={Boolean(errors.address)}
-                      aria-describedby={errors.address ? 'co-address-error' : undefined}
-                      placeholder="Haie Vive, près de la pharmacie"
-                      className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
-                    />
-                    {errors.address && (
-                      <p
-                        id="co-address-error"
-                        aria-live="polite"
-                        className="mt-1 text-xs text-[#991B1B]"
+                      <div>
+                        <label
+                          htmlFor="co-address"
+                          className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                        >
+                          Quartier &amp; repère exact
+                        </label>
+                        <input
+                          id="co-address"
+                          name="street-address"
+                          type="text"
+                          autoComplete="street-address"
+                          value={form.address}
+                          onChange={(e) =>
+                            setForm({ ...form, address: e.target.value })
+                          }
+                          aria-invalid={Boolean(errors.address)}
+                          aria-describedby={errors.address ? 'co-address-error' : undefined}
+                          placeholder="Haie Vive, près de la pharmacie"
+                          className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                        />
+                        {errors.address && (
+                          <p
+                            id="co-address-error"
+                            aria-live="polite"
+                            className="mt-1 text-xs text-[#991B1B]"
+                          >
+                            {errors.address}
+                          </p>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div>
+                      <label
+                        htmlFor="co-address"
+                        className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
                       >
-                        {errors.address}
-                      </p>
-                    )}
-                  </div>
+                        Point de retrait gratuit
+                      </label>
+                      <select
+                        id="co-address"
+                        value={form.address}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            address: e.target.value,
+                            city: e.target.value.includes('Calavi')
+                              ? 'Abomey-Calavi'
+                              : 'Cotonou',
+                          })
+                        }
+                        className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                      >
+                        {PICKUP_POINTS.map((point) => (
+                          <option key={point} value={point}>
+                            {point}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div>
                     <p className="block text-xs font-display font-semibold text-[#201F1C] mb-1.5">
@@ -537,12 +734,29 @@ export function MarketCartView({
                     </div>
                   </div>
 
+                  {submitError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-[#991B1B]/30 bg-[#FEF2F2] px-3.5 py-2.5 flex items-start gap-2 text-xs text-[#991B1B]"
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
                   <button
                     type="submit"
-                    className="w-full rounded-[10px] bg-[#8A5A36] px-5 py-3.5 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#74492A] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
+                    disabled={submitting}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#8A5A36] px-5 py-3.5 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#74492A] active:scale-[0.98] disabled:opacity-60 transition-[background-color,transform] duration-150 cursor-pointer"
                   >
-                    Confirmer la commande ·{' '}
-                    {formatPriceFcfa(totals.totalFcfa)}
+                    {submitting && (
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    )}
+                    <span>
+                      {submitting
+                        ? 'Enregistrement sécurisé…'
+                        : `Confirmer la commande · ${formatPriceFcfa(totals.totalFcfa)}`}
+                    </span>
                   </button>
                 </form>
               )}
@@ -551,7 +765,7 @@ export function MarketCartView({
         </div>
       )}
 
-      {/* Auth Gate Modal / Bottom Sheet rendered via Portal so #app-shell can be marked inert */}
+      {/* Auth Gate Modal */}
       {authModalOpen &&
         createPortal(
           <div
@@ -583,8 +797,7 @@ export function MarketCartView({
                   Connectez-vous pour commander
                 </h2>
                 <p className="font-body text-sm text-[#44403C]">
-                  Vos pièces restent dans votre panier. Une fois connecté, vous
-                  finalisez votre commande en quelques secondes.
+                  Vos pièces restent dans votre panier. Une fois connecté via Google Firebase Auth, vous finalisez votre commande et votre stock est réservé instantanément.
                 </p>
               </div>
 
@@ -597,17 +810,7 @@ export function MarketCartView({
                   }}
                   className="w-full rounded-[10px] bg-[#C08A2E] px-5 py-3.5 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
-                  Se connecter
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthModalOpen(false);
-                    onRequireAuth();
-                  }}
-                  className="font-display text-xs font-semibold text-[#201F1C] underline underline-offset-4 cursor-pointer"
-                >
-                  Pas encore de compte ? Créer un compte
+                  Se connecter avec Google
                 </button>
               </div>
             </div>

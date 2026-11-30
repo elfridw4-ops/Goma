@@ -32,7 +32,10 @@ export function MarketBottomNav({
       id: 'market-catalogue',
       label: 'Catalogue',
       icon: LayoutGrid,
-      active: activeView === 'market-catalogue' || activeView === 'market-assistant',
+      active:
+        activeView === 'market-catalogue' ||
+        activeView === 'market-assistant' ||
+        activeView === 'market-bestsellers',
       onClick: onGoCatalogue,
       badge: 0,
     },
@@ -48,7 +51,11 @@ export function MarketBottomNav({
       id: 'market-account',
       label: 'Compte',
       icon: User,
-      active: activeView === 'market-account' || activeView === 'market-login',
+      active:
+        activeView === 'market-account' ||
+        activeView === 'market-login' ||
+        activeView === 'market-vendor' ||
+        activeView === 'admin',
       onClick: onGoAccount,
       badge: wishlistCount,
     },

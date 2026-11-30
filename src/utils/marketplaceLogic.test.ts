@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { INITIAL_PRODUCTS } from '../data/catalog';
 import {
   addToCart,
+  buildUrlWithSearchState,
   calculateCartTotals,
   checkDeliveryByCity,
   createProductFromDraft,
   filterAndSortProducts,
   formatPriceFcfa,
   mergeWishlistOnAuth,
+  parseUrlSearchState,
   removeFromCart,
   toggleWishlistItem,
   updateCartQuantity,
@@ -16,6 +18,11 @@ import {
   validateLoginForm,
   validateSellerDraft,
 } from './marketplaceLogic';
+import {
+  applyOrderStockDecrement,
+  computeBestSellers,
+  isProductNewArrival,
+} from './catalogHelpers';
 
 test('formatPriceFcfa formats amounts cleanly in FCFA', () => {
   assert.equal(formatPriceFcfa(500), '500 F');
@@ -23,11 +30,19 @@ test('formatPriceFcfa formats amounts cleanly in FCFA', () => {
   assert.equal(formatPriceFcfa(25000), '25 000 F');
 });
 
-test('checkDeliveryByCity validates Cotonou, Calavi, Porto-Novo, Parakou and unsupported cities', () => {
-  const cotonou = checkDeliveryByCity('Cotonou', 5000);
-  assert.equal(cotonou.deliverable, true);
-  assert.equal(cotonou.feeFcfa, 0);
-  assert.equal(cotonou.payOnDelivery, true);
+test('checkDeliveryByCity enforces 25 000 F free threshold for Cotonou/Calavi and 0 F for pickup', () => {
+  const cotonouSmall = checkDeliveryByCity('Cotonou', 5000, 'delivery');
+  assert.equal(cotonouSmall.deliverable, true);
+  assert.equal(cotonouSmall.feeFcfa, 1000);
+  assert.equal(cotonouSmall.payOnDelivery, true);
+
+  const cotonouFree = checkDeliveryByCity('Cotonou', 25000, 'delivery');
+  assert.equal(cotonouFree.deliverable, true);
+  assert.equal(cotonouFree.feeFcfa, 0);
+
+  const pickup = checkDeliveryByCity('Parakou', 5000, 'pickup');
+  assert.equal(pickup.deliverable, true);
+  assert.equal(pickup.feeFcfa, 0);
 
   const portoNovo = checkDeliveryByCity('Porto-Novo', 5000);
   assert.equal(portoNovo.deliverable, true);
@@ -80,13 +95,11 @@ test('cart enforces unique piece max quantity = 1 and prevents adding out-of-sto
   assert.equal(cart.length, 1);
   assert.equal(cart[0].quantity, 1);
 
-  // Attempting to add a unique piece again keeps quantity at 1
   cart = addToCart(cart, uniqueDress, 'M');
   assert.equal(cart[0].quantity, 1);
   cart = updateCartQuantity(cart, uniqueDress.id, 'M', 1);
   assert.equal(cart[0].quantity, 1);
 
-  // Multi-stock Neuf piece increments properly
   cart = addToCart(cart, newJacket, 'L');
   cart = addToCart(cart, newJacket, 'L');
   assert.equal(cart[1].quantity, 2);
@@ -95,11 +108,14 @@ test('cart enforces unique piece max quantity = 1 and prevents adding out-of-sto
   assert.equal(totals.itemCount, 3);
   assert.equal(totals.shippingFcfa, 0);
 
+  const pickupTotals = calculateCartTotals([cart[0]], 'Cotonou', 'pickup');
+  assert.equal(pickupTotals.shippingFcfa, 0);
+
   cart = removeFromCart(cart, uniqueDress.id, 'M');
   assert.equal(cart.length, 1);
 });
 
-test('validateLoginForm, validateCheckoutForm and validateSellerDraft validate properly', () => {
+test('validateLoginForm, validateCheckoutForm and validateSellerDraft validate properly including real images & stock', () => {
   const badLogin = validateLoginForm({
     phone: '123',
     password: 'abc',
@@ -120,6 +136,7 @@ test('validateLoginForm, validateCheckoutForm and validateSellerDraft validate p
     phone: '12',
     city: 'Autre ville',
     address: 'Rue',
+    deliveryMode: 'delivery',
     paymentMethod: 'mtn_money',
   });
   assert.ok(badCheckout.fullName);
@@ -132,26 +149,39 @@ test('validateLoginForm, validateCheckoutForm and validateSellerDraft validate p
     phone: '+229 97 45 21 10',
     city: 'Cotonou',
     address: 'Haie Vive, Rue 312',
+    deliveryMode: 'delivery',
     paymentMethod: 'mtn_money',
   });
   assert.deepEqual(validCheckout, {});
 
-  const draft = {
+  const invalidDraftNoImage = {
     name: 'Jean Vintage Délavé',
     condition: 'frip' as const,
     segment: 'Homme' as const,
     priceFcfa: '1770',
+    stockCount: '1',
     material: 'Denim 100% coton',
     sizesInput: 'M',
     geoCity: 'Abomey-Calavi',
     description: 'Jean coupe droite premier choix en excellent état, vérifié en atelier.',
+    images: [],
     isUniquePiece: true,
   };
+  assert.ok(validateSellerDraft(invalidDraftNoImage).images);
+
+  const draft = {
+    ...invalidDraftNoImage,
+    images: ['/src/assets/images/product_jean_vintage_1795346535535.jpg'],
+  };
   assert.deepEqual(validateSellerDraft(draft), {});
-  const created = createProductFromDraft(draft, 1, 'Chic Frip');
+  const created = createProductFromDraft(draft, 1, 'Chic Frip', {
+    shopId: 'shop-chic-frip',
+    ownerUid: 'uid-1',
+  });
   assert.equal(created.priceFcfa, 1770);
   assert.equal(created.isUniquePiece, true);
   assert.equal(created.stockCount, 1);
+  assert.equal(created.status, 'published');
 });
 
 test('wishlist supports local toggling and deduplicated account synchronization on login', () => {
@@ -179,27 +209,26 @@ test('wishlist supports local toggling and deduplicated account synchronization 
   ]);
 });
 
-import {
-  buildUrlWithSearchState,
-  parseUrlSearchState,
-} from './marketplaceLogic';
-
-test('URL search state serializes and parses filters and assistant tab safely', () => {
+test('URL search state serializes and parses filters, nouveautes, and assistant tab safely', () => {
   const url = buildUrlWithSearchState('/market/catalogue', {
     etat: 'neuf',
     segment: 'Femme',
+    filter: 'nouveautes',
     q: 'lin',
     sort: 'price-asc',
   });
   assert.equal(
     url,
-    '/market/catalogue?etat=neuf&segment=Femme&q=lin&sort=price-asc',
+    '/market/catalogue?etat=neuf&segment=Femme&filter=nouveautes&q=lin&sort=price-asc',
   );
 
-  const parsed = parseUrlSearchState('?etat=neuf&segment=Femme&q=lin&sort=price-asc');
+  const parsed = parseUrlSearchState(
+    '?etat=neuf&segment=Femme&filter=nouveautes&q=lin&sort=price-asc',
+  );
   assert.deepEqual(parsed, {
     etat: 'neuf',
     segment: 'Femme',
+    filter: 'nouveautes',
     q: 'lin',
     sort: 'price-asc',
   });
@@ -212,11 +241,123 @@ test('URL search state serializes and parses filters and assistant tab safely', 
   });
   assert.equal(cleanDefaultUrl, '/market/catalogue');
 
-  // Invalid params are safely ignored
   assert.deepEqual(
     parseUrlSearchState('?etat=invalid&segment=Unknown&tab=seller'),
     { tab: 'seller' },
   );
+});
+
+test('isProductNewArrival strictly honors publishedAt < 14 days and ignores updatedAt', () => {
+  const nowMs = Date.parse('2026-11-23T12:00:00.000Z');
+  const recentProd = {
+    ...INITIAL_PRODUCTS[0],
+    status: 'published' as const,
+    publishedAt: '2026-11-15T10:00:00.000Z',
+    updatedAt: '2026-11-23T10:00:00.000Z',
+  };
+  const oldEditedProd = {
+    ...INITIAL_PRODUCTS[0],
+    status: 'published' as const,
+    publishedAt: '2026-10-01T10:00:00.000Z',
+    updatedAt: '2026-11-23T10:00:00.000Z',
+  };
+  const archivedRecentProd = {
+    ...recentProd,
+    status: 'archived' as const,
+  };
+
+  assert.equal(isProductNewArrival(recentProd, nowMs), true);
+  assert.equal(isProductNewArrival(oldEditedProd, nowMs), false);
+  assert.equal(isProductNewArrival(archivedRecentProd, nowMs), false);
+});
+
+test('computeBestSellers aggregates real valid orders, excludes cancelled/refunded, computes delta and Top 50', () => {
+  const nowMs = Date.parse('2026-11-23T12:00:00.000Z');
+  const prodA = INITIAL_PRODUCTS.find((p) => p.id === 'neuf-robe-lin-moutarde')!;
+  const prodB = INITIAL_PRODUCTS.find((p) => p.id === 'neuf-chemise-lin-argile')!;
+
+  const orders = [
+    {
+      orderNumber: '#DLN-1',
+      customerName: 'A',
+      phone: '97000001',
+      city: 'Cotonou',
+      address: 'Haie Vive',
+      paymentMethod: 'mtn_money' as const,
+      paymentStatus: 'paid' as const,
+      fulfillmentStatus: 'delivered' as const,
+      subtotalFcfa: prodA.priceFcfa * 3,
+      shippingFcfa: 0,
+      totalFcfa: prodA.priceFcfa * 3,
+      itemCount: 3,
+      estimatedDelivery: '48h',
+      createdAt: '2026-11-21T10:00:00.000Z',
+      items: [
+        {
+          productId: prodA.id,
+          name: prodA.name,
+          priceFcfa: prodA.priceFcfa,
+          imageUrl: prodA.images[0],
+          selectedSize: 'M',
+          quantity: 3,
+          isUniquePiece: false,
+          shopName: prodA.shopName,
+          maxStock: 9,
+        },
+      ],
+    },
+    {
+      orderNumber: '#DLN-2',
+      customerName: 'B',
+      phone: '97000002',
+      city: 'Cotonou',
+      address: 'Cadjèhoun',
+      paymentMethod: 'cod' as const,
+      paymentStatus: 'cod_confirmed' as const,
+      fulfillmentStatus: 'cancelled' as const,
+      subtotalFcfa: prodB.priceFcfa * 10,
+      shippingFcfa: 0,
+      totalFcfa: prodB.priceFcfa * 10,
+      itemCount: 10,
+      estimatedDelivery: '48h',
+      createdAt: '2026-11-21T11:00:00.000Z',
+      items: [
+        {
+          productId: prodB.id,
+          name: prodB.name,
+          priceFcfa: prodB.priceFcfa,
+          imageUrl: prodB.images[0],
+          selectedSize: 'L',
+          quantity: 10,
+          isUniquePiece: false,
+          shopName: prodB.shopName,
+          maxStock: 11,
+        },
+      ],
+    },
+  ];
+
+  const res = computeBestSellers({
+    products: INITIAL_PRODUCTS,
+    orders,
+    period: '7d',
+    metric: 'quantity',
+    referenceNowMs: nowMs,
+  });
+
+  assert.equal(res.entries.length, 1);
+  assert.equal(res.entries[0].product.id, prodA.id);
+  assert.equal(res.entries[0].quantitySold, 3);
+  assert.equal(res.totalRevenueFcfa, prodA.priceFcfa * 3);
+});
+
+test('applyOrderStockDecrement decrements stock accurately down to zero', () => {
+  const updated = applyOrderStockDecrement(INITIAL_PRODUCTS, [
+    { productId: 'frip-robe-taille-m', quantity: 1 },
+  ]);
+  const dress = updated.find((p) => p.id === 'frip-robe-taille-m')!;
+  assert.equal(dress.stockCount, 0);
+  assert.equal(dress.featuredNote, 'Rupture de stock');
 });
 
 test('INITIAL_PRODUCTS has 32 doubled entries with strictly unique images, new ranges, and valid FCFA prices', () => {
