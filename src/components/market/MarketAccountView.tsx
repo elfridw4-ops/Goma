@@ -1,45 +1,70 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import QRCode from 'qrcode';
 import {
   AlertTriangle,
+  BellRing,
+  Check,
   CheckCircle2,
+  Clock,
+  FileText,
   Heart,
   Loader2,
   LogOut,
+  MapPin,
   Package,
+  QrCode,
+  Ruler,
   Shield,
   Smartphone,
-  Sparkles,
   Store,
   User,
 } from 'lucide-react';
 import { AUTH_LOOKBOOK_IMAGE } from '../../data/catalog';
 import type {
+  DressingProfile,
   FulfillmentStatus,
   OrderConfirmation,
   Product,
   Shop,
   UserSession,
 } from '../../types/marketplace';
+import { BENIN_DISTRICTS } from '../../utils/geoDistance';
 import {
   BENIN_CITIES,
   PAYMENT_METHOD_LABELS,
   formatPriceFcfa,
 } from '../../utils/marketplaceLogic';
+import { downloadOrderInvoicePdf } from '../../utils/pdfInvoice';
+import { useUnsavedChangesWarning } from '../../utils/uiHelpers';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { ResilientImage } from '../ResilientImage';
 import { ProductCard } from './ProductCard';
+
+export type DressingTab =
+  | 'favorites'
+  | 'sizes'
+  | 'orders'
+  | 'profile'
+  | 'become_vendor';
 
 interface MarketAccountViewProps {
   session: UserSession | null;
   orders: OrderConfirmation[];
   shops: Shop[];
   wishlistedProducts: Product[];
+  recentlyViewedProducts: Product[];
+  watchedRestockProducts: Product[];
+  restockedProductIds: string[];
   wishlistIds: string[];
+  dressingProfile: DressingProfile;
+  initialTab?: DressingTab;
   onToggleWishlist: (productId: string) => void;
+  onToggleRestockAlert: (productId: string) => void;
+  onUpdateDressingProfile: (next: Partial<DressingProfile>) => void;
   onGoLogin: () => void;
   onSignOut: () => Promise<void>;
   onSelectProduct: (product: Product) => void;
-  onGoAssistant: (tab: 'buyer' | 'seller') => void;
+  onGoCatalogue: () => void;
   onGoVendor: () => void;
   onGoAdmin: () => void;
   onUpdateProfile: (profile: {
@@ -70,26 +95,39 @@ const FULFILLMENT_LABELS: Record<FulfillmentStatus, string> = {
   disputed: 'Litige ouvert',
 };
 
+const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL'];
+const SHOE_SIZES = ['37', '38', '39', '40', '41', '42', '43', '44'];
+const OTHER_SIZES = ['4 ans', '6 ans', '8 ans', '10 ans', 'Unique'];
+
 export function MarketAccountView({
   session,
   orders,
   shops,
   wishlistedProducts,
+  recentlyViewedProducts,
+  watchedRestockProducts,
+  restockedProductIds,
   wishlistIds,
+  dressingProfile,
+  initialTab = 'favorites',
   onToggleWishlist,
+  onToggleRestockAlert,
+  onUpdateDressingProfile,
   onGoLogin,
   onSignOut,
   onSelectProduct,
-  onGoAssistant,
+  onGoCatalogue,
   onGoVendor,
   onGoAdmin,
   onUpdateProfile,
   onBuyerOrderAction,
   onApplyVendor,
 }: MarketAccountViewProps) {
-  const [activeTab, setActiveTab] = useState<
-    'profile' | 'favorites' | 'orders' | 'become_vendor'
-  >('favorites');
+  const [activeTab, setActiveTab] = useState<DressingTab>(initialTab);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   // Profile state
   const [fullName, setFullName] = useState(session?.fullName || '');
@@ -98,9 +136,21 @@ export function MarketAccountView({
   const [address, setAddress] = useState(session?.address || '');
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
+  const [sizesSavedFeedback, setSizesSavedFeedback] = useState<string | null>(
+    null,
+  );
 
-  // Order action loading state
+  // Order QR modal/inline state
+  const [expandedQrOrderKey, setExpandedQrOrderKey] = useState<string | null>(
+    null,
+  );
+  const [qrMap, setQrMap] = useState<Record<string, string>>({});
+
+  // Order action loading state & inline confirmation
   const [orderBusyId, setOrderBusyId] = useState<string | null>(null);
+  const [confirmCancelOrderId, setConfirmCancelOrderId] = useState<string | null>(
+    null,
+  );
   const [orderFeedback, setOrderFeedback] = useState<string | null>(null);
 
   // Become vendor form state
@@ -114,6 +164,23 @@ export function MarketAccountView({
   const [vendorApplying, setVendorApplying] = useState(false);
   const [vendorFeedback, setVendorFeedback] = useState<string | null>(null);
   const [vendorError, setVendorError] = useState<string | null>(null);
+
+  const isProfileDirty =
+    Boolean(session) &&
+    activeTab === 'profile' &&
+    !profileSaving &&
+    (fullName !== (session?.fullName || '') ||
+      phone !== (session?.phone || '') ||
+      city !== (session?.city || 'Cotonou') ||
+      address !== (session?.address || ''));
+
+  const isVendorFormDirty =
+    Boolean(session) &&
+    activeTab === 'become_vendor' &&
+    !vendorApplying &&
+    (shopName.trim() !== '' || shopDescription.trim() !== '');
+
+  useUnsavedChangesWarning(isProfileDirty || isVendorFormDirty);
 
   useEffect(() => {
     if (session) {
@@ -137,6 +204,41 @@ export function MarketAccountView({
       session.role === 'super_admin');
   const isAdmin =
     session && (session.role === 'admin' || session.role === 'super_admin');
+
+  const togglePreferredSize = (size: string) => {
+    const exists = dressingProfile.preferredSizes.includes(size);
+    const nextSizes = exists
+      ? dressingProfile.preferredSizes.filter((s) => s !== size)
+      : [...dressingProfile.preferredSizes, size];
+    onUpdateDressingProfile({ preferredSizes: nextSizes });
+    setSizesSavedFeedback(
+      exists
+        ? `Taille ${size} retirée de Mon Dressing.`
+        : `Taille ${size} sauvegardée pour filtrer le catalogue en 1 clic.`,
+    );
+  };
+
+  const handleToggleOrderQr = async (order: OrderConfirmation) => {
+    const key = order.id || order.orderNumber;
+    if (expandedQrOrderKey === key) {
+      setExpandedQrOrderKey(null);
+      return;
+    }
+    setExpandedQrOrderKey(key);
+    if (!qrMap[key]) {
+      const token = order.qrToken || `GOMA-QR-${order.orderNumber}`;
+      try {
+        const url = await QRCode.toDataURL(token, {
+          width: 160,
+          margin: 1,
+          color: { dark: '#1E1A16', light: '#FFFFFF' },
+        });
+        setQrMap((prev) => ({ ...prev, [key]: url }));
+      } catch {
+        // Ignore QR generation fallback
+      }
+    }
+  };
 
   const handleProfileSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -172,6 +274,7 @@ export function MarketAccountView({
   ) => {
     if (!orderId || orderBusyId) return;
     setOrderBusyId(orderId);
+    setConfirmCancelOrderId(null);
     setOrderFeedback(null);
     try {
       await onBuyerOrderAction(orderId, status);
@@ -229,9 +332,44 @@ export function MarketAccountView({
     }
   };
 
+  const tabs: Array<{ id: DressingTab; label: string }> = session
+    ? [
+        {
+          id: 'favorites',
+          label: `Favoris & Alertes (${wishlistedProducts.length})`,
+        },
+        {
+          id: 'sizes',
+          label: `Mes tailles (${dressingProfile.preferredSizes.length})`,
+        },
+        {
+          id: 'orders',
+          label: `Historique (${orders.length})`,
+        },
+        { id: 'profile', label: 'Mon profil' },
+        {
+          id: 'become_vendor',
+          label: isVendorOrAdmin ? 'Ma boutique' : 'Devenir vendeur',
+        },
+      ]
+    : [
+        {
+          id: 'favorites',
+          label: `Favoris & Alertes (${wishlistedProducts.length})`,
+        },
+        {
+          id: 'sizes',
+          label: `Mes tailles (${dressingProfile.preferredSizes.length})`,
+        },
+        {
+          id: 'orders',
+          label: `Consultées (${recentlyViewedProducts.length})`,
+        },
+      ];
+
   return (
     <div className="mx-auto max-w-[1080px] px-4 sm:px-6 py-6 sm:py-10 space-y-8 pb-24 md:pb-14">
-      {/* Editorial Account Banner */}
+      {/* Mon Dressing Header Banner */}
       {session ? (
         <div className="relative overflow-hidden rounded-2xl border border-[#E7E2D9] bg-[#2B211B] text-[#FDFCFB] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex items-center gap-4">
@@ -242,7 +380,7 @@ export function MarketAccountView({
               <p className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#D4973B] mb-0.5 whitespace-nowrap">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>
-                  Compte vérifié · Rôle{' '}
+                  Mon Dressing ·{' '}
                   {session.role === 'super_admin'
                     ? 'Super Admin'
                     : session.role === 'admin'
@@ -307,16 +445,10 @@ export function MarketAccountView({
             </div>
             <div className="space-y-1">
               <h1 className="font-display text-xl sm:text-2xl font-bold">
-                Espace Client &amp; Favoris locaux
+                Mon Dressing &amp; Favoris
               </h1>
               <p className="font-body text-sm text-[#F2E9DA]/90 max-w-xl">
-                {wishlistedProducts.length > 0
-                  ? `Connectez-vous avec Google pour finaliser vos commandes et synchroniser vos ${wishlistedProducts.length} ${
-                      wishlistedProducts.length > 1
-                        ? 'favoris locaux'
-                        : 'favori local'
-                    } sur tous vos appareils.`
-                  : 'Connectez-vous avec Google pour finaliser vos commandes, suivre vos colis et demander l’ouverture d’une boutique vendeur.'}
+                Sauvegardez vos tailles préférées, vos alertes de réapprovisionnement et vos coups de cœur. Connectez-vous pour retrouver vos factures PDF et synchroniser votre dressing.
               </p>
             </div>
           </div>
@@ -331,202 +463,536 @@ export function MarketAccountView({
         </div>
       )}
 
-      {/* Signed-in Tabs Navigation */}
-      {session && (
-        <div
-          role="tablist"
-          aria-label="Sections de votre compte"
-          className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#E7E2D9]"
-        >
-          {(
-            [
-              { id: 'favorites', label: `Mes favoris (${wishlistedProducts.length})` },
-              { id: 'orders', label: `Mes commandes (${orders.length})` },
-              { id: 'profile', label: 'Mon profil' },
-              {
-                id: 'become_vendor',
-                label: isVendorOrAdmin ? 'Ma boutique' : 'Devenir vendeur',
-              },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-display font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                activeTab === tab.id
-                  ? 'bg-[#2B211B] text-[#FDFCFB]'
-                  : 'text-[#44403C] hover:text-[#201F1C]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      {/* Mon Dressing Tabs Navigation */}
+      <div
+        role="tablist"
+        aria-label="Sections de Mon Dressing"
+        className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#E7E2D9]"
+      >
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-t-xl text-xs sm:text-sm font-display font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+              activeTab === tab.id
+                ? 'bg-[#2B211B] text-[#FDFCFB]'
+                : 'text-[#44403C] hover:text-[#201F1C]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab 1: Favoris & Alertes de réapprovisionnement */}
+      {activeTab === 'favorites' && (
+        <div className="space-y-8">
+          <section aria-labelledby="account-wishlist-heading" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Heart className="w-4 h-4 text-[#8A5A36] fill-[#8A5A36]" aria-hidden="true" />
+                <h2
+                  id="account-wishlist-heading"
+                  className="font-display text-lg font-bold text-[#201F1C]"
+                >
+                  Mes favoris ({wishlistedProducts.length})
+                </h2>
+              </div>
+
+              <span className="font-mono-tabular text-xs text-[#78716C]">
+                {session
+                  ? 'Synchronisés dans le cloud Firebase'
+                  : 'Sauvegarde locale · Connexion requise pour synchroniser'}
+              </span>
+            </div>
+
+            {!session && wishlistedProducts.length > 0 && (
+              <div className="rounded-xl border border-[#C08A2E]/35 bg-[#F2E9DA]/60 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="font-body text-xs text-[#2B211B]">
+                  Ces pièces sont enregistrées sur cet appareil. Connectez-vous pour les conserver sur votre compte Goma.
+                </p>
+                <button
+                  type="button"
+                  onClick={onGoLogin}
+                  className="rounded-lg bg-[#2B211B] px-3.5 py-2 text-xs font-display font-semibold text-[#FDFCFB] hover:bg-[#201F1C] shrink-0 cursor-pointer"
+                >
+                  Synchroniser maintenant
+                </button>
+              </div>
+            )}
+
+            {wishlistedProducts.length === 0 ? (
+              <p className="font-body text-sm text-[#78716C] border-t border-[#E7E2D9] pt-4">
+                Ajoutez vos pièces coup de cœur en cliquant sur le cœur depuis le catalogue ou une fiche produit.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 contain-grid">
+                {wishlistedProducts.map((item) => (
+                  <div key={item.id} className="space-y-1.5">
+                    <ProductCard
+                      product={item}
+                      isWishlisted={wishlistIds.includes(item.id)}
+                      onToggleWishlist={onToggleWishlist}
+                      onSelect={onSelectProduct}
+                    />
+                    {restockedProductIds.includes(item.id) && (
+                      <p className="rounded-md bg-[#F2E9DA] px-2 py-1 text-[11px] font-display font-bold text-[#8A5A36] text-center">
+                        De retour en stock !
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Alertes de réapprovisionnement suivies */}
+          <section
+            aria-labelledby="restock-alerts-heading"
+            className="rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF]/80 p-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BellRing className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+                <h2
+                  id="restock-alerts-heading"
+                  className="font-display text-base font-bold text-[#201F1C]"
+                >
+                  Alertes de réapprovisionnement ({watchedRestockProducts.length})
+                </h2>
+              </div>
+            </div>
+
+            {watchedRestockProducts.length === 0 ? (
+              <p className="font-body text-xs text-[#5C4433]">
+                Sur une fiche produit épuisée ou favorite, cliquez sur « Me prévenir du réapprovisionnement » pour recevoir une alerte dès le retour en stock.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {watchedRestockProducts.map((item) => {
+                  const isRestocked =
+                    restockedProductIds.includes(item.id) || item.stockCount > 0;
+                  return (
+                    <div
+                      key={`alert-${item.id}`}
+                      className="rounded-xl border border-[#E7E2D9] bg-white p-3.5 flex items-center justify-between gap-3"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelectProduct(item)}
+                        className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
+                      >
+                        <div className="w-12 h-12 rounded-lg overflow-hidden bg-[#F5F3EF] shrink-0">
+                          <ResilientImage
+                            src={item.images[0]}
+                            sizes="48px"
+                            alt={item.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-display text-sm font-bold text-[#201F1C] truncate">
+                            {item.name}
+                          </p>
+                          <p className="font-mono-tabular text-[11px] text-[#78716C]">
+                            {isRestocked
+                              ? `Disponible (${item.stockCount} en stock)`
+                              : 'En attente de réapprovisionnement'}
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onToggleRestockAlert(item.id)}
+                        className="rounded-lg border border-[#E7E2D9] px-2.5 py-1.5 min-h-[38px] sm:min-h-0 text-[11px] font-display font-semibold text-[#44403C] hover:border-[#991B1B] hover:text-[#991B1B] shrink-0 cursor-pointer"
+                      >
+                        Désactiver
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
       )}
 
-      {/* Wishlist (always visible for guests or when favorites tab is active) */}
-      {(!session || activeTab === 'favorites') && (
-        <section aria-labelledby="account-wishlist-heading" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Heart className="w-4 h-4 text-[#8A5A36] fill-[#8A5A36]" aria-hidden="true" />
+      {/* Tab 2: Mes tailles & Quartier favori */}
+      {activeTab === 'sizes' && (
+        <section
+          aria-labelledby="dressing-sizes-heading"
+          data-testid="dressing-sizes-panel"
+          className="rounded-2xl border border-[#E7E2D9] bg-white p-5 sm:p-6 space-y-6"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-[#8A5A36] mb-1">
+                <Ruler className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+                <span>Mensurations &amp; Proximité</span>
+              </div>
               <h2
-                id="account-wishlist-heading"
+                id="dressing-sizes-heading"
                 className="font-display text-lg font-bold text-[#201F1C]"
               >
-                Mes favoris ({wishlistedProducts.length})
+                Mes tailles préférées
               </h2>
+              <p className="font-body text-xs text-[#78716C] mt-0.5">
+                Utilisées pour filtrer le catalogue en un tap via le bouton « Mes tailles ».
+              </p>
             </div>
 
-            <span className="font-mono-tabular text-xs text-[#78716C]">
-              {session
-                ? 'Synchronisés dans le cloud Firebase'
-                : 'Sauvegarde locale · Connexion requise pour synchroniser'}
-            </span>
-          </div>
-
-          {!session && wishlistedProducts.length > 0 && (
-            <div className="rounded-xl border border-[#C08A2E]/35 bg-[#F2E9DA]/60 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p className="font-body text-xs text-[#2B211B]">
-                Ces pièces sont enregistrées sur cet appareil. Connectez-vous pour les conserver sur votre compte Goma.
-              </p>
+            {dressingProfile.preferredSizes.length > 0 && (
               <button
                 type="button"
-                onClick={onGoLogin}
-                className="rounded-lg bg-[#2B211B] px-3.5 py-2 text-xs font-display font-semibold text-[#FDFCFB] hover:bg-[#201F1C] shrink-0 cursor-pointer"
+                onClick={onGoCatalogue}
+                className="rounded-[10px] bg-[#C08A2E] px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
               >
-                Synchroniser maintenant
+                Voir le catalogue à mes tailles
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
-          {wishlistedProducts.length === 0 ? (
-            <p className="font-body text-sm text-[#78716C] border-t border-[#E7E2D9] pt-4">
-              Ajoutez vos pièces coup de cœur en cliquant sur le cœur depuis le catalogue ou une fiche produit.
-            </p>
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 contain-grid">
-              {wishlistedProducts.map((item) => (
-                <ProductCard
-                  key={item.id}
-                  product={item}
-                  isWishlisted={wishlistIds.includes(item.id)}
-                  onToggleWishlist={onToggleWishlist}
-                  onSelect={onSelectProduct}
-                />
-              ))}
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <p className="font-mono-tabular text-[11px] font-semibold uppercase text-[#5C4433]">
+                Vêtements (Haut, Robes, Vestes)
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {CLOTHING_SIZES.map((size) => {
+                  const selected = dressingProfile.preferredSizes.includes(size);
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => togglePreferredSize(size)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-mono-tabular font-bold cursor-pointer transition-colors ${
+                        selected
+                          ? 'border-[#2B211B] bg-[#2B211B] text-[#FDFCFB]'
+                          : 'border-[#E7E2D9] bg-[#FDFCFB] text-[#201F1C] hover:border-[#8A5A36]'
+                      }`}
+                    >
+                      {selected && <Check className="w-3.5 h-3.5 text-[#D4973B]" aria-hidden="true" />}
+                      <span>{size}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          )}
+
+            <div className="space-y-2">
+              <p className="font-mono-tabular text-[11px] font-semibold uppercase text-[#5C4433]">
+                Pointures chaussures (EU)
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {SHOE_SIZES.map((size) => {
+                  const selected = dressingProfile.preferredSizes.includes(size);
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => togglePreferredSize(size)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-mono-tabular font-bold cursor-pointer transition-colors ${
+                        selected
+                          ? 'border-[#2B211B] bg-[#2B211B] text-[#FDFCFB]'
+                          : 'border-[#E7E2D9] bg-[#FDFCFB] text-[#201F1C] hover:border-[#8A5A36]'
+                      }`}
+                    >
+                      {selected && <Check className="w-3.5 h-3.5 text-[#D4973B]" aria-hidden="true" />}
+                      <span>{size}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="font-mono-tabular text-[11px] font-semibold uppercase text-[#5C4433]">
+                Enfant &amp; Accessoires
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {OTHER_SIZES.map((size) => {
+                  const selected = dressingProfile.preferredSizes.includes(size);
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => togglePreferredSize(size)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-mono-tabular font-bold cursor-pointer transition-colors ${
+                        selected
+                          ? 'border-[#2B211B] bg-[#2B211B] text-[#FDFCFB]'
+                          : 'border-[#E7E2D9] bg-[#FDFCFB] text-[#201F1C] hover:border-[#8A5A36]'
+                      }`}
+                    >
+                      {selected && <Check className="w-3.5 h-3.5 text-[#D4973B]" aria-hidden="true" />}
+                      <span>{size}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-[#E7E2D9] max-w-md space-y-1.5">
+              <label
+                htmlFor="dressing-neighborhood-select"
+                className="block text-xs font-display font-semibold text-[#201F1C]"
+              >
+                Quartier favori au Bénin (calcul des distances)
+              </label>
+              <select
+                id="dressing-neighborhood-select"
+                value={dressingProfile.preferredNeighborhoodId || 'haie-vive'}
+                onChange={(e) => {
+                  onUpdateDressingProfile({
+                    preferredNeighborhoodId: e.target.value,
+                  });
+                  setSizesSavedFeedback('Quartier favori mis à jour.');
+                }}
+                className="w-full rounded-[10px] border border-[#E7E2D9] bg-[#FDFCFB] px-3 py-2 text-base sm:text-sm text-[#201F1C] cursor-pointer"
+              >
+                {BENIN_DISTRICTS.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {sizesSavedFeedback && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-xs font-body text-[#8A5A36]"
+              >
+                {sizesSavedFeedback}
+              </p>
+            )}
+          </div>
         </section>
       )}
 
-      {/* Orders Tab (Signed-in only) */}
-      {session && activeTab === 'orders' && (
-        <section aria-labelledby="account-orders-heading" className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
+      {/* Tab 3: Historique commandes, Factures PDF & Pièces consultées récemment */}
+      {activeTab === 'orders' && (
+        <div className="space-y-8">
+          {session && (
+            <section aria-labelledby="account-orders-heading" className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Package className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
+                  <h2
+                    id="account-orders-heading"
+                    className="font-display text-lg font-bold text-[#201F1C]"
+                  >
+                    Mes commandes &amp; Factures PDF ({orders.length})
+                  </h2>
+                </div>
+              </div>
+
+              {orderFeedback && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="rounded-xl border border-[#C08A2E]/40 bg-[#F2E9DA]/60 px-4 py-2.5 text-xs font-body text-[#2B211B]"
+                >
+                  {orderFeedback}
+                </p>
+              )}
+
+              {orders.length === 0 ? (
+                <p className="font-body text-sm text-[#78716C] border-t border-[#E7E2D9] pt-4">
+                  Aucune commande enregistrée sur votre compte pour le moment.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {orders.map((order) => {
+                    const orderKey = order.id || order.orderNumber;
+                    const status = order.fulfillmentStatus ?? 'pending';
+                    const canCancel = status === 'pending';
+                    const canDispute =
+                      status === 'shipped' || status === 'delivered';
+                    const isConfirmingCancel = confirmCancelOrderId === order.id;
+                    const isQrOpen = expandedQrOrderKey === orderKey;
+                    return (
+                      <div
+                        key={orderKey}
+                        className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5 space-y-3"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <p className="font-mono-tabular text-xs font-bold text-[#8A5A36]">
+                              {order.orderNumber} · {order.city} ·{' '}
+                              {order.deliveryMode === 'pickup'
+                                ? 'Retrait boutique'
+                                : 'Livraison'}
+                            </p>
+                            <p className="font-body text-sm text-[#201F1C] mt-0.5">
+                              {order.itemCount}{' '}
+                              {order.itemCount > 1 ? 'pièces' : 'pièce'} ·{' '}
+                              {PAYMENT_METHOD_LABELS[order.paymentMethod]} (
+                              {order.paymentStatus === 'paid'
+                                ? 'Payé'
+                                : order.paymentStatus === 'cod_confirmed'
+                                  ? 'À la remise'
+                                  : order.paymentStatus === 'refunded'
+                                    ? 'Remboursée'
+                                    : 'En attente'}
+                              )
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            <span className="rounded-md bg-[#F5F3EF] border border-[#E7E2D9] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[#2B211B]">
+                              {FULFILLMENT_LABELS[status]}
+                            </span>
+                            <span className="font-mono-tabular text-sm font-bold text-[#C08A2E] whitespace-nowrap">
+                              {formatPriceFcfa(order.totalFcfa)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E7E2D9]">
+                          <button
+                            type="button"
+                            onClick={() => downloadOrderInvoicePdf(order)}
+                            className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 rounded-lg border border-[#2B211B] bg-[#2B211B] px-3 py-1.5 text-xs font-display font-semibold text-[#FDFCFB] hover:bg-[#201F1C] cursor-pointer"
+                          >
+                            <FileText className="w-3.5 h-3.5 text-[#D4973B]" aria-hidden="true" />
+                            <span>Facture PDF</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            aria-expanded={isQrOpen}
+                            onClick={() => void handleToggleOrderQr(order)}
+                            className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 rounded-lg border border-[#E7E2D9] bg-[#F5F3EF] px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer"
+                          >
+                            <QrCode className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
+                            <span>{isQrOpen ? 'Masquer QR' : 'Afficher QR'}</span>
+                          </button>
+
+                          {canCancel && order.id && !isConfirmingCancel && (
+                            <button
+                              type="button"
+                              disabled={orderBusyId === order.id}
+                              onClick={() => setConfirmCancelOrderId(order.id!)}
+                              className="min-h-[40px] sm:min-h-0 rounded-lg border border-[#991B1B]/30 px-3 py-1.5 text-xs font-display font-semibold text-[#991B1B] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
+                            >
+                              Annuler…
+                            </button>
+                          )}
+
+                          {canCancel && order.id && isConfirmingCancel && (
+                            <div className="inline-flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={orderBusyId === order.id}
+                                aria-busy={orderBusyId === order.id}
+                                onClick={() =>
+                                  void handleOrderMutation(order.id, 'cancelled')
+                                }
+                                className="min-h-[40px] sm:min-h-0 rounded-lg bg-[#991B1B] px-3 py-1.5 text-xs font-display font-bold text-white hover:bg-[#7F1D1D] disabled:opacity-50 cursor-pointer"
+                              >
+                                {orderBusyId === order.id
+                                  ? 'Annulation…'
+                                  : 'Confirmer l’annulation'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmCancelOrderId(null)}
+                                className="min-h-[40px] sm:min-h-0 rounded-lg border border-[#E7E2D9] px-3 py-1.5 text-xs font-display font-semibold text-[#44403C] hover:border-[#8A5A36] cursor-pointer"
+                              >
+                                Garder
+                              </button>
+                            </div>
+                          )}
+
+                          {canDispute && order.id && (
+                            <button
+                              type="button"
+                              disabled={orderBusyId === order.id}
+                              aria-busy={orderBusyId === order.id}
+                              onClick={() =>
+                                void handleOrderMutation(order.id, 'disputed')
+                              }
+                              className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-0 rounded-lg border border-[#E7E2D9] px-3 py-1.5 text-xs font-display font-semibold text-[#44403C] hover:border-[#8A5A36] disabled:opacity-50 cursor-pointer"
+                            >
+                              <AlertTriangle className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
+                              <span>Signaler un litige</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {isQrOpen && (
+                          <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-3 flex items-center gap-4">
+                            {qrMap[orderKey] ? (
+                              <img
+                                src={qrMap[orderKey]}
+                                alt={`QR code ${order.orderNumber}`}
+                                className="w-24 h-24 rounded-lg bg-white p-1 border border-[#E7E2D9]"
+                              />
+                            ) : (
+                              <div className="w-24 h-24 rounded-lg bg-white flex items-center justify-center text-[#8A5A36]">
+                                <QrCode className="w-8 h-8" aria-hidden="true" />
+                              </div>
+                            )}
+                            <div className="space-y-1 text-xs">
+                              <p className="font-mono-tabular font-bold text-[#201F1C]">
+                                {order.qrToken || `GOMA-QR-${order.orderNumber}`}
+                              </p>
+                              <p className="font-body text-[#44403C]">
+                                Code à présenter au point relais ou au livreur lors de la remise.
+                              </p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Historique de navigation : Pièces consultées récemment */}
+          <section
+            aria-labelledby="recently-viewed-heading"
+            className="space-y-4 pt-2 border-t border-[#E7E2D9]"
+          >
             <div className="flex items-center gap-2">
-              <Package className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
+              <Clock className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
               <h2
-                id="account-orders-heading"
+                id="recently-viewed-heading"
                 className="font-display text-lg font-bold text-[#201F1C]"
               >
-                Mes commandes ({orders.length})
+                Pièces consultées récemment ({recentlyViewedProducts.length})
               </h2>
             </div>
-          </div>
 
-          {orderFeedback && (
-            <p className="rounded-xl border border-[#C08A2E]/40 bg-[#F2E9DA]/60 px-4 py-2.5 text-xs font-body text-[#2B211B]">
-              {orderFeedback}
-            </p>
-          )}
-
-          {orders.length === 0 ? (
-            <p className="font-body text-sm text-[#78716C] border-t border-[#E7E2D9] pt-4">
-              Aucune commande enregistrée sur votre compte pour le moment.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {orders.map((order) => {
-                const status = order.fulfillmentStatus ?? 'pending';
-                const canCancel = status === 'pending';
-                const canDispute = status === 'shipped' || status === 'delivered';
-                return (
-                  <div
-                    key={order.id || order.orderNumber}
-                    className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5 space-y-3"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <p className="font-mono-tabular text-xs font-bold text-[#8A5A36]">
-                          {order.orderNumber} · {order.city} ·{' '}
-                          {order.deliveryMode === 'pickup'
-                            ? 'Retrait boutique'
-                            : 'Livraison'}
-                        </p>
-                        <p className="font-body text-sm text-[#201F1C] mt-0.5">
-                          {order.itemCount}{' '}
-                          {order.itemCount > 1 ? 'pièces' : 'pièce'} ·{' '}
-                          {PAYMENT_METHOD_LABELS[order.paymentMethod]} (
-                          {order.paymentStatus === 'paid'
-                            ? 'Payé'
-                            : order.paymentStatus === 'cod_confirmed'
-                              ? 'À la remise'
-                              : order.paymentStatus === 'refunded'
-                                ? 'Remboursée'
-                                : 'En attente'}
-                          )
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <span className="rounded-md bg-[#F5F3EF] border border-[#E7E2D9] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[#2B211B]">
-                          {FULFILLMENT_LABELS[status]}
-                        </span>
-                        <span className="font-mono-tabular text-sm font-bold text-[#C08A2E]">
-                          {formatPriceFcfa(order.totalFcfa)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {(canCancel || canDispute) && order.id && (
-                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E7E2D9]">
-                        {canCancel && (
-                          <button
-                            type="button"
-                            disabled={orderBusyId === order.id}
-                            onClick={() =>
-                              void handleOrderMutation(order.id, 'cancelled')
-                            }
-                            className="rounded-lg border border-[#991B1B]/30 px-3 py-1.5 text-xs font-display font-semibold text-[#991B1B] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
-                          >
-                            Annuler la commande
-                          </button>
-                        )}
-                        {canDispute && (
-                          <button
-                            type="button"
-                            disabled={orderBusyId === order.id}
-                            onClick={() =>
-                              void handleOrderMutation(order.id, 'disputed')
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#E7E2D9] px-3 py-1.5 text-xs font-display font-semibold text-[#44403C] hover:border-[#8A5A36] disabled:opacity-50 cursor-pointer"
-                          >
-                            <AlertTriangle className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
-                            <span>Signaler un litige</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+            {recentlyViewedProducts.length === 0 ? (
+              <p className="font-body text-sm text-[#78716C]">
+                Les pièces que vous ouvrez dans le catalogue apparaissent ici pour un accès rapide.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 contain-grid">
+                {recentlyViewedProducts.map((item) => (
+                  <ProductCard
+                    key={`recent-${item.id}`}
+                    product={item}
+                    isWishlisted={wishlistIds.includes(item.id)}
+                    onToggleWishlist={onToggleWishlist}
+                    onSelect={onSelectProduct}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       )}
 
       {/* Profile Tab */}
@@ -551,10 +1017,12 @@ export function MarketAccountView({
               </label>
               <input
                 id="prof-name"
+                name="name"
                 type="text"
+                autoComplete="name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-sm text-[#201F1C]"
+                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
               />
             </div>
             <div>
@@ -566,11 +1034,15 @@ export function MarketAccountView({
               </label>
               <input
                 id="prof-phone"
+                name="tel"
                 type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                spellCheck={false}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+229 97 00 00 00"
-                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-sm font-mono-tabular text-[#201F1C]"
+                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm font-mono-tabular text-[#201F1C]"
               />
             </div>
             <div>
@@ -582,9 +1054,11 @@ export function MarketAccountView({
               </label>
               <select
                 id="prof-city"
+                name="city"
+                autoComplete="address-level2"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-sm text-[#201F1C]"
+                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
               >
                 {BENIN_CITIES.filter((c) => c !== 'Autre ville').map((c) => (
                   <option key={c} value={c}>
@@ -602,26 +1076,31 @@ export function MarketAccountView({
               </label>
               <input
                 id="prof-address"
+                name="street-address"
                 type="text"
+                autoComplete="street-address"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Haie Vive, Akpakpa, Calavi…"
-                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-sm text-[#201F1C]"
+                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
               />
             </div>
             <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
               <button
                 type="submit"
                 disabled={profileSaving}
-                className="inline-flex items-center gap-2 rounded-[10px] bg-[#2B211B] px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] disabled:opacity-60 cursor-pointer"
+                aria-busy={profileSaving}
+                className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-[10px] bg-[#2B211B] px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] disabled:opacity-60 cursor-pointer"
               >
                 {profileSaving && (
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                 )}
-                <span>Enregistrer mon profil</span>
+                <span>
+                  {profileSaving ? 'Enregistrement…' : 'Enregistrer mon profil'}
+                </span>
               </button>
               {profileFeedback && (
-                <p className="text-xs font-body text-[#8A5A36]">
+                <p role="status" aria-live="polite" className="text-xs font-body text-[#8A5A36]">
                   {profileFeedback}
                 </p>
               )}
@@ -637,7 +1116,7 @@ export function MarketAccountView({
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-lg font-bold text-[#201F1C]">
-                  Boutique : {userShop.name}
+                  Boutique : <span translate="no">{userShop.name}</span>
                 </h2>
                 <span className="rounded-md bg-[#F2E9DA] px-2.5 py-1 font-mono-tabular text-xs font-semibold text-[#8A5A36]">
                   {userShop.status === 'active'
@@ -659,7 +1138,7 @@ export function MarketAccountView({
                 <button
                   type="button"
                   onClick={onGoVendor}
-                  className="rounded-[10px] bg-[#C08A2E] px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
+                  className="min-h-[44px] sm:min-h-0 rounded-[10px] bg-[#C08A2E] px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
                 >
                   Ouvrir mon Tableau de Bord Vendeur
                 </button>
@@ -669,10 +1148,10 @@ export function MarketAccountView({
             <>
               <div>
                 <h2 className="font-display text-lg font-bold text-[#201F1C]">
-                  Ouvrir une boutique vendeur sur Goma
+                  Ouvrir une boutique vendeur sur <span translate="no">Goma</span>
                 </h2>
                 <p className="font-body text-xs text-[#78716C]">
-                  Votre demande est examinée par la modération Goma avant activation du droit de publication.
+                  Votre demande est examinée par la modération <span translate="no">Goma</span> avant activation du droit de publication.
                 </p>
               </div>
 
@@ -686,11 +1165,13 @@ export function MarketAccountView({
                   </label>
                   <input
                     id="bv-name"
+                    name="shopName"
                     type="text"
+                    autoComplete="organization"
                     value={shopName}
                     onChange={(e) => setShopName(e.target.value)}
                     placeholder="Atelier Zongo Couture"
-                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-sm text-[#201F1C]"
+                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
                   />
                 </div>
                 <div>
@@ -702,9 +1183,11 @@ export function MarketAccountView({
                   </label>
                   <select
                     id="bv-city"
+                    name="shopCity"
+                    autoComplete="address-level2"
                     value={shopCity}
                     onChange={(e) => setShopCity(e.target.value)}
-                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-sm text-[#201F1C]"
+                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
                   >
                     {BENIN_CITIES.filter((c) => c !== 'Autre ville').map((c) => (
                       <option key={c} value={c}>
@@ -722,10 +1205,11 @@ export function MarketAccountView({
                   </label>
                   <input
                     id="bv-specialty"
+                    name="shopSpecialty"
                     type="text"
                     value={shopSpecialty}
                     onChange={(e) => setShopSpecialty(e.target.value)}
-                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-sm text-[#201F1C]"
+                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
                   />
                 </div>
                 <div>
@@ -737,11 +1221,15 @@ export function MarketAccountView({
                   </label>
                   <input
                     id="bv-phone"
+                    name="shopPhone"
                     type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    spellCheck={false}
                     value={shopPhone}
                     onChange={(e) => setShopPhone(e.target.value)}
                     placeholder="+229 97 00 00 00"
-                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-sm font-mono-tabular text-[#201F1C]"
+                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm font-mono-tabular text-[#201F1C]"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -753,20 +1241,21 @@ export function MarketAccountView({
                   </label>
                   <textarea
                     id="bv-desc"
+                    name="shopDescription"
                     rows={3}
                     value={shopDescription}
                     onChange={(e) => setShopDescription(e.target.value)}
                     placeholder="Décrivez votre univers (neuf, friperie premier choix, maroquinerie…) et votre rythme d’expédition."
-                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-sm text-[#201F1C]"
+                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
                   />
                 </div>
                 {vendorError && (
-                  <p className="sm:col-span-2 text-xs text-[#991B1B]" role="alert">
+                  <p className="sm:col-span-2 text-xs text-[#991B1B]" role="alert" aria-live="polite">
                     {vendorError}
                   </p>
                 )}
                 {vendorFeedback && (
-                  <p className="sm:col-span-2 text-xs text-[#8A5A36]" role="status">
+                  <p className="sm:col-span-2 text-xs text-[#8A5A36]" role="status" aria-live="polite">
                     {vendorFeedback}
                   </p>
                 )}
@@ -774,12 +1263,17 @@ export function MarketAccountView({
                   <button
                     type="submit"
                     disabled={vendorApplying}
-                    className="inline-flex items-center gap-2 rounded-[10px] bg-[#C08A2E] px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] disabled:opacity-60 cursor-pointer"
+                    aria-busy={vendorApplying}
+                    className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-[10px] bg-[#C08A2E] px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] disabled:opacity-60 cursor-pointer"
                   >
                     {vendorApplying && (
                       <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                     )}
-                    <span>Soumettre ma demande vendeur</span>
+                    <span>
+                      {vendorApplying
+                        ? 'Envoi en cours…'
+                        : 'Soumettre ma demande vendeur'}
+                    </span>
                   </button>
                 </div>
               </form>
@@ -788,28 +1282,28 @@ export function MarketAccountView({
         </section>
       )}
 
-      {/* AI & Seller Shortcuts */}
+      {/* Catalogue & Seller Shortcuts (Zero AI in V1) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <button
           type="button"
-          onClick={() => onGoAssistant('buyer')}
+          onClick={onGoCatalogue}
           className="text-left rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF] p-5 space-y-1.5 hover:border-[#C08A2E] transition-colors cursor-pointer"
         >
           <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-[#8A5A36]">
-            <Sparkles className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
-            <span>Assistant Acheteur</span>
+            <MapPin className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+            <span>Catalogue &amp; Proximité</span>
           </div>
           <p className="font-display text-base font-bold text-[#201F1C]">
-            Conseiller Style IA
+            Explorer avec mes tailles
           </p>
           <p className="font-body text-xs text-[#44403C]">
-            Composer une tenue en FCFA sur les pièces disponibles.
+            Filtrez par taille, couleur, budget FCFA et distance réelle autour de vous.
           </p>
         </button>
 
         <button
           type="button"
-          onClick={() => (isVendorOrAdmin ? onGoVendor() : onGoAssistant('seller'))}
+          onClick={() => (isVendorOrAdmin ? onGoVendor() : setActiveTab('become_vendor'))}
           className="text-left rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF] p-5 space-y-1.5 hover:border-[#C08A2E] transition-colors cursor-pointer"
         >
           <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-[#8A5A36]">
@@ -823,7 +1317,7 @@ export function MarketAccountView({
           </p>
           <p className="font-body text-xs text-[#44403C]">
             {isVendorOrAdmin
-              ? 'Publiez vos photos, suivez vos commandes et demandez vos retraits.'
+              ? 'Publiez vos photos WebP, suivez vos commandes et demandez vos retraits.'
               : 'Réservé aux vendeurs vérifiés Goma (demande activable ci-dessus).'}
           </p>
         </button>

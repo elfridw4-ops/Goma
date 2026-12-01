@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Goma — Delano Collection",
   "short_name": "Goma",
-  "description": "Marketplace de vêtements et accessoires au Bénin : pièces neuves d’atelier, friperie 1er choix et conseiller IA en FCFA.",
+  "description": "Marketplace de vêtements et accessoires au Bénin : pièces neuves d’atelier, friperie 1er choix et points relais en FCFA.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -40,10 +40,10 @@
       "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Conseiller IA",
-      "short_name": "IA Style",
-      "description": "Conseiller style et mise en vente IA",
-      "url": "/market/assistant",
+      "name": "Mon Dressing",
+      "short_name": "Dressing",
+      "description": "Favoris, tailles préférées et alertes stock",
+      "url": "/market/account",
       "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
     },
     {

@@ -4,7 +4,6 @@ import {
   Search,
   Shield,
   ShoppingBag,
-  Sparkles,
   Store,
   User,
 } from 'lucide-react';
@@ -26,7 +25,6 @@ interface MarketHeaderProps {
   onGoBestSellers: () => void;
   onSearchClick: () => void;
   onWishlistClick: () => void;
-  onGoAssistant: () => void;
   onGoCart: () => void;
   onGoAccount: () => void;
   onGoVendor: () => void;
@@ -47,7 +45,6 @@ export function MarketHeader({
   onGoBestSellers,
   onSearchClick,
   onWishlistClick,
-  onGoAssistant,
   onGoCart,
   onGoAccount,
   onGoVendor,
@@ -149,18 +146,6 @@ export function MarketHeader({
               <Flame className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
               <span>Meilleures ventes</span>
             </button>
-            <button
-              type="button"
-              onClick={onGoAssistant}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                activeView === 'market-assistant'
-                  ? 'text-[#201F1C] font-semibold'
-                  : 'hover:text-[#201F1C]'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
-              <span>Assistant IA</span>
-            </button>
             {canVendor && (
               <button
                 type="button"
@@ -206,7 +191,7 @@ export function MarketHeader({
               type="button"
               onClick={onSearchClick}
               aria-label="Rechercher dans le catalogue"
-              className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-[10px] text-[#2B211B] hover:bg-[#FDFCFB]/60 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-[10px] text-[#2B211B] hover:bg-[#FDFCFB]/60 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
             >
               <Search className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
             </button>
@@ -215,7 +200,7 @@ export function MarketHeader({
               type="button"
               onClick={onWishlistClick}
               aria-label={`Favoris (${wishlistCount})`}
-              className="relative hidden sm:inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-[10px] text-[#2B211B] hover:bg-[#FDFCFB]/60 transition-colors cursor-pointer"
+              className="relative hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-[10px] text-[#2B211B] hover:bg-[#FDFCFB]/60 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
             >
               <Heart
                 className={`w-[18px] h-[18px] ${
@@ -225,6 +210,7 @@ export function MarketHeader({
               />
               {wishlistCount > 0 && (
                 <span
+                  aria-hidden="true"
                   data-testid="market-wishlist-count"
                   className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#2B211B] text-[#F2E9DA] font-mono-tabular text-[10px] font-bold flex items-center justify-center"
                 >
@@ -236,8 +222,8 @@ export function MarketHeader({
             <button
               type="button"
               onClick={onGoAccount}
-              aria-label={session ? `Compte ${session.fullName}` : 'Mon espace et connexion'}
-              className="inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-2 sm:px-3 rounded-[10px] text-[#2B211B] hover:bg-[#FDFCFB]/60 transition-colors cursor-pointer"
+              aria-label={session ? `Mon Dressing (${session.fullName})` : 'Mon Dressing et connexion'}
+              className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-10 px-2 sm:px-3 rounded-[10px] text-[#2B211B] hover:bg-[#FDFCFB]/60 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
             >
               <User className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
               {session && (
@@ -251,13 +237,14 @@ export function MarketHeader({
               type="button"
               onClick={onGoCart}
               aria-label={`Ouvrir le panier (${cartItemCount} articles)`}
-              className="relative inline-flex items-center gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-[10px] bg-[#2B211B] text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
+              className="relative inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-10 px-3 sm:px-3.5 rounded-[10px] bg-[#2B211B] text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4 text-[#D4973B]" aria-hidden="true" />
               <span className="hidden sm:inline font-display text-xs font-semibold">
                 Panier
               </span>
               <span
+                aria-hidden="true"
                 data-testid="market-cart-count"
                 className="font-mono-tabular text-xs font-semibold text-[#D4973B]"
               >
@@ -269,10 +256,10 @@ export function MarketHeader({
       </header>
 
       {showInfoBanner && (
-        <div className="glass-surface-toast border-b border-[#F2E9DA]/10 py-1.5 px-4 text-center">
-          <p className="font-body text-[11px] sm:text-xs text-[#F2E9DA] truncate">
-            Livraison offerte dès 25 000 F à Cotonou &amp; Calavi (sinon 1 000 F) · Retrait gratuit en boutique ·{' '}
-            <span translate="no">MTN</span>, <span translate="no">Moov</span> ou livraison
+        <div className="glass-surface-toast border-b border-[#F2E9DA]/10 py-1.5 px-3 sm:px-4 text-center">
+          <p className="font-body text-[11px] sm:text-xs leading-snug text-[#F2E9DA]">
+            Livraison offerte dès 25{'\u00A0'}000{'\u00A0'}F à Cotonou &amp; Calavi · Retrait 0{'\u00A0'}F ·{' '}
+            <span translate="no">MTN</span>, <span translate="no">Moov</span> ou espèces
           </p>
         </div>
       )}

@@ -1,13 +1,17 @@
-import { useCallback, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import QRCode from 'qrcode';
 import {
   AlertCircle,
   CheckCircle2,
   ExternalLink,
+  FileText,
   Loader2,
   MapPin,
+  MessageSquare,
   Minus,
   Plus,
+  QrCode,
   ShoppingBag,
   Trash2,
   Truck,
@@ -29,7 +33,9 @@ import {
   formatPriceFcfa,
   validateCheckoutForm,
 } from '../../utils/marketplaceLogic';
+import { downloadOrderInvoicePdf } from '../../utils/pdfInvoice';
 import { soundFx } from '../../utils/soundService';
+import { useUnsavedChangesWarning } from '../../utils/uiHelpers';
 import {
   focusFirstInvalidField,
   useModalAccessibility,
@@ -81,6 +87,7 @@ export function MarketCartView({
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const authCloseBtnRef = useRef<HTMLButtonElement>(null);
 
   const closeAuthModal = useCallback(() => {
@@ -89,6 +96,27 @@ export function MarketCartView({
   }, []);
 
   useModalAccessibility(authModalOpen, closeAuthModal, authCloseBtnRef);
+
+  useEffect(() => {
+    if (!lastOrder) {
+      setQrDataUrl('');
+      return;
+    }
+    const token = lastOrder.qrToken || `GOMA-QR-${lastOrder.orderNumber}`;
+    let cancelled = false;
+    void QRCode.toDataURL(token, {
+      width: 200,
+      margin: 1,
+      color: { dark: '#1E1A16', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [lastOrder]);
 
   const [form, setForm] = useState<CheckoutFormValues>({
     fullName: session?.fullName || '',
@@ -102,7 +130,15 @@ export function MarketCartView({
     Partial<Record<keyof CheckoutFormValues, string>>
   >({});
 
+  const isCheckoutDirty =
+    checkoutOpen &&
+    !submitting &&
+    (form.phone.trim() !== (session?.phone || '') ||
+      form.address.trim() !== (session?.address || ''));
+  useUnsavedChangesWarning(isCheckoutDirty);
+
   const totals = calculateCartTotals(cart, form.city, form.deliveryMode);
+  const activeStep = lastOrder ? 3 : checkoutOpen ? 2 : 1;
 
   const handleModeChange = (mode: DeliveryMode) => {
     soundFx.playClick();
@@ -157,8 +193,13 @@ export function MarketCartView({
 
     setErrors({});
     setSubmitting(true);
+    const startedAt = Date.now();
     try {
       await onCompleteOrder(form);
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 320) {
+        await new Promise((r) => window.setTimeout(r, 320 - elapsed));
+      }
       soundFx.playSuccess();
       setCheckoutOpen(false);
     } catch (err) {
@@ -175,14 +216,52 @@ export function MarketCartView({
 
   return (
     <div className="mx-auto max-w-[960px] px-4 sm:px-6 py-6 sm:py-10 pb-28 md:pb-14">
-      <div className="mb-6">
-        <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#C08A2E] mb-1">
-          Panier · {totals.itemCount}{' '}
-          {totals.itemCount > 1 ? 'pièces' : 'pièce'}
-        </p>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C]">
-          Votre panier
-        </h1>
+      <div className="mb-6 space-y-4">
+        <div>
+          <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#C08A2E] mb-1">
+            Tunnel 3 taps · {totals.itemCount}{' '}
+            {totals.itemCount > 1 ? 'pièces' : 'pièce'}
+          </p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C]">
+            {lastOrder
+              ? 'Commande confirmée'
+              : checkoutOpen
+                ? 'Paiement Mobile Money'
+                : 'Votre panier'}
+          </h1>
+        </div>
+
+        {(cart.length > 0 || lastOrder) && (
+          <ol
+            aria-label="Étapes de commande en 3 taps"
+            data-testid="checkout-3tap-stepper"
+            className="grid grid-cols-3 gap-2"
+          >
+            {[
+              { step: 1, label: '1. Panier' },
+              { step: 2, label: '2. Mobile Money' },
+              { step: 3, label: '3. SMS + QR Code' },
+            ].map((item) => {
+              const isCurrent = activeStep === item.step;
+              const isDone = activeStep > item.step;
+              return (
+                <li
+                  key={item.step}
+                  aria-current={isCurrent ? 'step' : undefined}
+                  className={`rounded-xl border px-3 py-2 text-xs font-display font-semibold text-center transition-colors ${
+                    isCurrent
+                      ? 'border-[#C08A2E] bg-[#F2E9DA] text-[#2B211B]'
+                      : isDone
+                        ? 'border-[#8A5A36]/40 bg-[#F5F3EF] text-[#8A5A36]'
+                        : 'border-[#E7E2D9] bg-white text-[#78716C]'
+                  }`}
+                >
+                  {item.label}
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </div>
 
       {lastOrder ? (
@@ -249,15 +328,72 @@ export function MarketCartView({
             </div>
           )}
 
+          {/* Tap 3 : Confirmation SMS + QR Code Retrait / Livraison */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center rounded-xl border border-[#E7E2D9] bg-[#FDFCFB] p-4">
+            <div className="sm:col-span-4 flex flex-col items-center text-center gap-2">
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt={`QR code de vérification pour la commande ${lastOrder.orderNumber}`}
+                  data-testid="order-qr-image"
+                  className="w-36 h-36 rounded-xl border border-[#E7E2D9] bg-white p-1.5"
+                />
+              ) : (
+                <div className="w-36 h-36 rounded-xl border border-[#E7E2D9] bg-white flex items-center justify-center text-[#8A5A36]">
+                  <QrCode className="w-12 h-12" aria-hidden="true" />
+                </div>
+              )}
+              <p className="font-mono-tabular text-[11px] font-bold text-[#201F1C]">
+                {lastOrder.qrToken || `GOMA-QR-${lastOrder.orderNumber}`}
+              </p>
+            </div>
+
+            <div className="sm:col-span-8 space-y-2.5">
+              <div className="inline-flex items-center gap-1.5 rounded-md bg-[#F2E9DA] px-2.5 py-1 text-xs font-display font-semibold text-[#2B211B]">
+                <MessageSquare className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
+                <span>
+                  {lastOrder.smsSent
+                    ? `SMS envoyé au ${lastOrder.phone}`
+                    : `Confirmation SMS prête (${lastOrder.phone})`}
+                </span>
+              </div>
+              <p
+                data-testid="order-sms-preview"
+                className="font-mono-tabular text-xs leading-relaxed text-[#44403C] bg-[#F5F3EF] rounded-lg p-3 border border-[#E7E2D9]"
+              >
+                {lastOrder.smsPreview ||
+                  `Goma : Commande ${lastOrder.orderNumber} confirmée (${formatPriceFcfa(lastOrder.totalFcfa)}). Présentez le code ${lastOrder.qrToken || `GOMA-QR-${lastOrder.orderNumber}`} au retrait ou à la livraison.`}
+              </p>
+              <p className="font-body text-[11px] text-[#78716C]">
+                Présentez ce QR code au point relais ou au livreur lors de la remise.
+              </p>
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              data-testid="download-invoice-pdf-btn"
+              onClick={() => {
+                soundFx.playClick();
+                downloadOrderInvoicePdf(lastOrder);
+              }}
+              className="inline-flex items-center gap-2 rounded-[10px] border border-[#2B211B] bg-[#2B211B] px-5 py-3 min-h-[44px] sm:min-h-0 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.98] transition-[background-color,transform] cursor-pointer"
+            >
+              <FileText className="w-4 h-4 text-[#D4973B]" aria-hidden="true" />
+              <span>Télécharger la facture PDF</span>
+            </button>
+
             {lastPaymentNotice?.redirectUrl && (
               <a
                 href={lastPaymentNotice.redirectUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-[10px] bg-[#2B211B] px-5 py-3 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C]"
+                className="inline-flex items-center gap-2 rounded-[10px] bg-[#2B211B] px-5 py-3 min-h-[44px] sm:min-h-0 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C]"
               >
-                <span>Régler sur FedaPay</span>
+                <span>
+                  Régler sur <span translate="no">FedaPay</span>
+                </span>
                 <ExternalLink className="w-4 h-4" aria-hidden="true" />
               </a>
             )}
@@ -268,9 +404,9 @@ export function MarketCartView({
                   onClearReceipt();
                   onGoOrders();
                 }}
-                className="rounded-[10px] border border-[#E7E2D9] bg-white px-5 py-3 text-sm font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer"
+                className="rounded-[10px] border border-[#E7E2D9] bg-white px-5 py-3 min-h-[44px] sm:min-h-0 text-sm font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer"
               >
-                Suivre ma commande
+                Suivre dans Mon Dressing
               </button>
             )}
             <button
@@ -279,7 +415,7 @@ export function MarketCartView({
                 onClearReceipt();
                 onGoCatalogue();
               }}
-              className="rounded-[10px] bg-[#C08A2E] px-5 py-3 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
+              className="rounded-[10px] bg-[#C08A2E] px-5 py-3 min-h-[44px] sm:min-h-0 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
             >
               Continuer mes achats
             </button>
@@ -330,11 +466,12 @@ export function MarketCartView({
                         {item.name}
                       </h2>
                       <p className="font-body text-xs text-[#78716C]">
-                        Taille {item.selectedSize} · {item.shopName}
+                        Taille {item.selectedSize} ·{' '}
+                        <span translate="no">{item.shopName}</span>
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="font-mono-tabular text-sm font-bold text-[#C08A2E]">
+                      <p className="font-mono-tabular text-sm font-bold text-[#C08A2E] whitespace-nowrap">
                         {formatPriceFcfa(item.priceFcfa * item.quantity)}
                       </p>
                       {item.isUniquePiece && (
@@ -353,7 +490,7 @@ export function MarketCartView({
                         onRemoveItem(item.productId, item.selectedSize);
                       }}
                       aria-label={`Retirer ${item.name} du panier`}
-                      className="inline-flex items-center gap-1 text-xs font-body text-[#78716C] hover:text-[#991B1B] underline underline-offset-2 cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-2 sm:px-0 -mx-2 sm:mx-0 text-xs font-body text-[#78716C] hover:text-[#991B1B] underline underline-offset-2 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Retirer</span>
@@ -372,7 +509,7 @@ export function MarketCartView({
                             onUpdateQuantity(item.productId, item.selectedSize, -1);
                           }}
                           aria-label={`Diminuer la quantité de ${item.name}`}
-                          className="w-8 h-8 rounded flex items-center justify-center hover:bg-white active:scale-[0.95] transition-transform cursor-pointer"
+                          className="w-11 h-11 sm:w-8 sm:h-8 rounded flex items-center justify-center hover:bg-white active:scale-[0.95] transition-transform cursor-pointer"
                         >
                           <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -387,7 +524,7 @@ export function MarketCartView({
                           }}
                           disabled={item.quantity >= item.maxStock}
                           aria-label={`Augmenter la quantité de ${item.name}`}
-                          className="w-8 h-8 rounded flex items-center justify-center hover:bg-white disabled:opacity-40 active:scale-[0.95] transition-transform cursor-pointer"
+                          className="w-11 h-11 sm:w-8 sm:h-8 rounded flex items-center justify-center hover:bg-white disabled:opacity-40 active:scale-[0.95] transition-transform cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -480,14 +617,15 @@ export function MarketCartView({
                 <div className="space-y-2.5 pt-1">
                   <button
                     type="button"
+                    data-testid="cart-step-next-btn"
                     onClick={handleCheckoutTrigger}
-                    className="w-full rounded-[10px] bg-[#C08A2E] px-5 py-3.5 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
+                    className="w-full rounded-[10px] bg-[#C08A2E] px-5 py-3.5 min-h-[44px] text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
                   >
-                    Passer la commande
+                    Étape 2 · Paiement Mobile Money →
                   </button>
                   {!session && (
                     <p className="text-center font-body text-xs text-[#78716C]">
-                      Connectez-vous pour finaliser votre commande.
+                      Connectez-vous pour finaliser votre commande en 3 taps.
                     </p>
                   )}
                 </div>
@@ -610,6 +748,8 @@ export function MarketCartView({
                         </label>
                         <select
                           id="co-city"
+                          name="city"
+                          autoComplete="address-level2"
                           value={form.city}
                           onChange={(e) =>
                             setForm({ ...form, city: e.target.value })
@@ -679,6 +819,7 @@ export function MarketCartView({
                       </label>
                       <select
                         id="co-address"
+                        name="pickupPoint"
                         value={form.address}
                         onChange={(e) =>
                           setForm({
@@ -738,6 +879,7 @@ export function MarketCartView({
                   {submitError && (
                     <div
                       role="alert"
+                      aria-live="polite"
                       className="rounded-xl border border-[#991B1B]/30 bg-[#FEF2F2] px-3.5 py-2.5 flex items-start gap-2 text-xs text-[#991B1B]"
                     >
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -748,15 +890,16 @@ export function MarketCartView({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#8A5A36] px-5 py-3.5 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#74492A] active:scale-[0.98] disabled:opacity-60 transition-[background-color,transform] duration-150 cursor-pointer"
+                    aria-busy={submitting}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#8A5A36] px-5 py-3.5 min-h-[44px] text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#74492A] active:scale-[0.98] disabled:opacity-60 transition-[background-color,transform] duration-150 cursor-pointer"
                   >
                     {submitting && (
                       <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                     )}
                     <span>
                       {submitting
-                        ? 'Enregistrement sécurisé…'
-                        : `Confirmer la commande · ${formatPriceFcfa(totals.totalFcfa)}`}
+                        ? 'Validation SMS & QR…'
+                        : `Confirmer · ${formatPriceFcfa(totals.totalFcfa)} →`}
                     </span>
                   </button>
                 </form>

@@ -7,32 +7,35 @@ import type {
   AppRoute,
   CartItem,
   CheckoutFormValues,
+  DressingProfile,
   FulfillmentStatus,
+  GeoCoordinates,
   MarketSegment,
   OrderConfirmation,
   PayoutRequest,
   Product,
+  ProductColor,
   ProductCondition,
   ProductReview,
-  SellerDraft,
   Shop,
   SortOption,
   UserSession,
 } from './types/marketplace';
 import { normalizeProduct } from './utils/catalogHelpers';
+import { BENIN_DISTRICTS } from './utils/geoDistance';
 import {
   addToCart,
   buildUrlWithSearchState,
   calculateCartTotals,
-  createProductFromDraft,
   filterAndSortProducts,
   parseUrlSearchState,
   removeFromCart,
   toggleWishlistItem,
   updateCartQuantity,
 } from './utils/marketplaceLogic';
-import { resolveOgMeta } from './utils/ogMeta';
+import { buildRouteJsonLd, resolveOgMeta } from './utils/ogMeta';
 import { soundFx } from './utils/soundService';
+import { registerGomaWebMcpTools } from './utils/webMcp';
 import { VitrineHeader } from './components/vitrine/VitrineHeader';
 import { HeroSection } from './components/HeroSection';
 import { VitrineUniversSection } from './components/vitrine/VitrineUniversSection';
@@ -49,10 +52,12 @@ import {
   type CompleteOrderResult,
 } from './components/market/MarketCartView';
 import { MarketLoginView } from './components/market/MarketLoginView';
-import { MarketAccountView } from './components/market/MarketAccountView';
+import {
+  MarketAccountView,
+  type DressingTab,
+} from './components/market/MarketAccountView';
 import { MarketVendorView } from './components/market/MarketVendorView';
 import { MarketAdminView } from './components/market/MarketAdminView';
-import { MarketAiView } from './components/market/MarketAiView';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 
 function parsePathToRoute(pathname: string, search = ''): AppRoute {
@@ -100,7 +105,7 @@ function parsePathToRoute(pathname: string, search = ''): AppRoute {
     return { view: 'admin' };
   }
   if (pathname === '/market/assistant') {
-    return { view: 'market-assistant', tab: qState.tab ?? 'buyer' };
+    return { view: 'market-home' };
   }
   return { view: 'vitrine' };
 }
@@ -129,8 +134,6 @@ function routeToPath(route: AppRoute): string {
       return '/market/vendor';
     case 'admin':
       return '/admin';
-    case 'market-assistant':
-      return '/market/assistant';
   }
 }
 
@@ -175,7 +178,34 @@ export default function App() {
   const [sortBy, setSortBy] = useState<SortOption>(
     () => initialQueryState.sort ?? 'featured',
   );
+  const [selectedSizeFilter, setSelectedSizeFilter] = useState(
+    () => initialQueryState.size ?? '',
+  );
+  const [useMySizes, setUseMySizes] = useState(false);
+  const [selectedColorFilter, setSelectedColorFilter] = useState<
+    ProductColor | 'all'
+  >(() => initialQueryState.color ?? 'all');
+  const [minPriceFcfa, setMinPriceFcfa] = useState<number | undefined>(
+    () => initialQueryState.pmin,
+  );
+  const [maxPriceFcfa, setMaxPriceFcfa] = useState<number | undefined>(
+    () => initialQueryState.pmax,
+  );
+  const [inStockOnly, setInStockOnly] = useState(
+    () => Boolean(initialQueryState.stock),
+  );
+  const [nearDistrictId, setNearDistrictId] = useState(
+    () => initialQueryState.near ?? '',
+  );
+  const [maxDistanceKm, setMaxDistanceKm] = useState<number | undefined>(
+    () => initialQueryState.dist,
+  );
+  const [gpsCoords, setGpsCoords] = useState<GeoCoordinates | null>(null);
+  const [geoPending, setGeoPending] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
   const [autoFocusSearchTick, setAutoFocusSearchTick] = useState(0);
+  const [accountInitialTab, setAccountInitialTab] =
+    useState<DressingTab>('favorites');
 
   const [cart, setCart] = useState<CartItem[]>(() =>
     marketplaceRepository.getCart(),
@@ -194,6 +224,13 @@ export default function App() {
   guestWishlistRef.current = guestWishlist;
   const syncedUidRef = useRef<string | null>(null);
 
+  const [dressingProfile, setDressingProfile] = useState<DressingProfile>(() =>
+    marketplaceRepository.getDressingProfile(),
+  );
+  const dressingRef = useRef<DressingProfile>(dressingProfile);
+  dressingRef.current = dressingProfile;
+  const [restockedIds, setRestockedIds] = useState<string[]>([]);
+
   const activeWishlist = session ? accountWishlist : guestWishlist;
 
   const [lastOrder, setLastOrder] = useState<OrderConfirmation | null>(null);
@@ -202,13 +239,11 @@ export default function App() {
     note?: string;
   } | null>(null);
 
-  const [aiTab, setAiTab] = useState<'buyer' | 'seller'>(
-    () => initialQueryState.tab ?? 'buyer',
-  );
-  const [prefilledBuyerPrompt, setPrefilledBuyerPrompt] = useState('');
   const [toast, setToast] = useState<ToastState | null>(null);
   const [toastPaused, setToastPaused] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
+  const productsRef = useRef<Product[]>(products);
+  productsRef.current = products;
 
   const showToast = (nextToast: ToastState) => {
     if (toastTimerRef.current) {
@@ -242,7 +277,7 @@ export default function App() {
     };
   }, []);
 
-  // Subscribe to Firebase Auth state & synchronize wishlist / orders
+  // Subscribe to Firebase Auth state & synchronize wishlist / dressing / orders
   useEffect(() => {
     const unsubAuth = firebaseMarketplaceService.subscribeAuth(
       (nextSession) => {
@@ -275,6 +310,14 @@ export default function App() {
                   } sur votre compte`,
                 });
               }
+            })
+            .catch(() => {});
+
+          void firebaseMarketplaceService
+            .syncDressingOnLogin(nextSession.id, dressingRef.current)
+            .then((mergedDressing) => {
+              setDressingProfile(mergedDressing);
+              marketplaceRepository.saveDressingProfile(mergedDressing);
             })
             .catch(() => {});
 
@@ -383,12 +426,17 @@ export default function App() {
         setSelectedSegment(qState.segment ?? 'Tous');
         setSearchQuery(qState.q ?? '');
         setSortBy(qState.sort ?? 'featured');
+        setSelectedSizeFilter(qState.size ?? '');
+        setSelectedColorFilter(qState.color ?? 'all');
+        setMinPriceFcfa(qState.pmin);
+        setMaxPriceFcfa(qState.pmax);
+        setInStockOnly(Boolean(qState.stock));
+        setNearDistrictId(qState.near ?? '');
+        setMaxDistanceKm(qState.dist);
       } else if (nextRoute.view === 'market-home') {
         if (qState.etat === 'neuf' || qState.etat === 'frip') {
           setCondition(qState.etat);
         }
-      } else if (nextRoute.view === 'market-assistant' && qState.tab) {
-        setAiTab(qState.tab);
       }
     };
     window.addEventListener('popstate', onPopState);
@@ -403,6 +451,63 @@ export default function App() {
     marketplaceRepository.saveGuestWishlist(guestWishlist);
   }, [guestWishlist]);
 
+  useEffect(() => {
+    marketplaceRepository.saveDressingProfile(dressingProfile);
+  }, [dressingProfile]);
+
+  // Track recently viewed products in Mon Dressing
+  useEffect(() => {
+    if (route.view !== 'market-product') return;
+    const found = products.find((p) => p.id === route.productId);
+    if (!found) return;
+    if (dressingRef.current.recentlyViewedIds[0] === found.id) return;
+
+    const nextRecent = [
+      found.id,
+      ...dressingRef.current.recentlyViewedIds.filter((id) => id !== found.id),
+    ].slice(0, 40);
+    const nextDressing: DressingProfile = {
+      ...dressingRef.current,
+      recentlyViewedIds: nextRecent,
+      updatedAt: new Date().toISOString(),
+    };
+    setDressingProfile(nextDressing);
+    if (session) {
+      void firebaseMarketplaceService
+        .saveDressingProfile(session.id, nextDressing)
+        .catch(() => {});
+    }
+  }, [route, products, session]);
+
+  // Detect restocked watched products
+  useEffect(() => {
+    const prevOos = new Set(marketplaceRepository.getKnownOutOfStockIds());
+    const currentOos = products
+      .filter((p) => p.stockCount <= 0)
+      .map((p) => p.id);
+    marketplaceRepository.saveKnownOutOfStockIds(currentOos);
+
+    const watchedSet = new Set(dressingRef.current.restockAlertProductIds);
+    if (watchedSet.size === 0 || prevOos.size === 0) return;
+
+    const backInStock = products.filter(
+      (p) => p.stockCount > 0 && prevOos.has(p.id) && watchedSet.has(p.id),
+    );
+    if (backInStock.length > 0) {
+      setRestockedIds((prev) =>
+        Array.from(new Set([...prev, ...backInStock.map((p) => p.id)])),
+      );
+      const first = backInStock[0];
+      showToast({
+        message: `Réapprovisionnement : « ${first.name} » est de nouveau en stock !`,
+        actionLabel: 'Voir l’article',
+        onAction: () =>
+          navigate({ view: 'market-product', productId: first.id }),
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products]);
+
   // Synchronize filter/tab state in URL
   useEffect(() => {
     if (route.view === 'market-catalogue') {
@@ -413,17 +518,19 @@ export default function App() {
         filter: catalogueFilterMode,
         q: searchQuery,
         sort: sortBy,
+        size: selectedSizeFilter || undefined,
+        color: selectedColorFilter === 'all' ? undefined : selectedColorFilter,
+        pmin: minPriceFcfa,
+        pmax: maxPriceFcfa,
+        stock: inStockOnly || undefined,
+        near: nearDistrictId && nearDistrictId !== 'gps' ? nearDistrictId : undefined,
+        dist: maxDistanceKm,
       });
       if (window.location.pathname + window.location.search !== nextUrl) {
         window.history.replaceState(window.history.state, '', nextUrl);
       }
     } else if (route.view === 'market-home') {
       const nextUrl = buildUrlWithSearchState('/market', { etat: condition });
-      if (window.location.pathname + window.location.search !== nextUrl) {
-        window.history.replaceState(window.history.state, '', nextUrl);
-      }
-    } else if (route.view === 'market-assistant') {
-      const nextUrl = buildUrlWithSearchState('/market/assistant', { tab: aiTab });
       if (window.location.pathname + window.location.search !== nextUrl) {
         window.history.replaceState(window.history.state, '', nextUrl);
       }
@@ -436,7 +543,13 @@ export default function App() {
     selectedSegment,
     searchQuery,
     sortBy,
-    aiTab,
+    selectedSizeFilter,
+    selectedColorFilter,
+    minPriceFcfa,
+    maxPriceFcfa,
+    inStockOnly,
+    nearDistrictId,
+    maxDistanceKm,
   ]);
 
   // Dynamic metadata & OpenGraph / Twitter preview tags updater
@@ -482,7 +595,51 @@ export default function App() {
       document.head.appendChild(canon);
     }
     canon.setAttribute('href', window.location.href);
-  }, [route, condition, selectedSegment, catalogueFilterMode, aiTab, products]);
+
+    let jsonLdScript = document.getElementById('goma-dynamic-jsonld');
+    if (!jsonLdScript) {
+      jsonLdScript = document.createElement('script');
+      jsonLdScript.id = 'goma-dynamic-jsonld';
+      jsonLdScript.setAttribute('type', 'application/ld+json');
+      document.head.appendChild(jsonLdScript);
+    }
+    jsonLdScript.textContent = JSON.stringify(
+      buildRouteJsonLd({
+        requestPath: window.location.pathname + window.location.search,
+        baseUrl: window.location.origin,
+        products,
+        shops,
+      }),
+    );
+  }, [route, condition, selectedSegment, catalogueFilterMode, products, shops]);
+
+  // Register WebMCP agentic tools if navigator.modelContext is supported
+  useEffect(() => {
+    return registerGomaWebMcpTools({
+      getProducts: () => productsRef.current,
+      onNavigateCatalogue: ({
+        query,
+        segment,
+        condition: cond,
+        size,
+        color,
+        maxPriceFcfa: pmax,
+        inStockOnly: stock,
+      }) => {
+        setSearchQuery(query);
+        setSelectedSegment(segment);
+        setCatalogueConditionFilter(cond);
+        setCatalogueFilterMode('all');
+        setSelectedSizeFilter(size ?? '');
+        setUseMySizes(false);
+        setSelectedColorFilter(color ?? 'all');
+        setMaxPriceFcfa(pmax);
+        setInStockOnly(Boolean(stock));
+        navigate({ view: 'market-catalogue', segment, filter: 'all' });
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Load Firestore reviews when viewing a product
   useEffect(() => {
@@ -530,10 +687,13 @@ export default function App() {
         filter: nextRoute.filter ?? catalogueFilterMode,
         q: searchQuery,
         sort: sortBy,
-      });
-    } else if (nextRoute.view === 'market-assistant') {
-      targetUrl = buildUrlWithSearchState(basePath, {
-        tab: nextRoute.tab ?? aiTab,
+        size: selectedSizeFilter || undefined,
+        color: selectedColorFilter === 'all' ? undefined : selectedColorFilter,
+        pmin: minPriceFcfa,
+        pmax: maxPriceFcfa,
+        stock: inStockOnly || undefined,
+        near: nearDistrictId && nearDistrictId !== 'gps' ? nearDistrictId : undefined,
+        dist: maxDistanceKm,
       });
     } else if (nextRoute.view === 'market-home') {
       targetUrl = buildUrlWithSearchState(basePath, { etat: condition });
@@ -550,6 +710,28 @@ export default function App() {
   };
 
   const cartTotals = useMemo(() => calculateCartTotals(cart), [cart]);
+
+  const activeUserCoords = useMemo<GeoCoordinates | null>(() => {
+    if (nearDistrictId === 'gps' && gpsCoords) {
+      return gpsCoords;
+    }
+    if (nearDistrictId) {
+      const d = BENIN_DISTRICTS.find((item) => item.id === nearDistrictId);
+      if (d) return { lat: d.lat, lng: d.lng };
+    }
+    return null;
+  }, [nearDistrictId, gpsCoords]);
+
+  const detailOriginId =
+    nearDistrictId || dressingProfile.preferredNeighborhoodId || 'haie-vive';
+  const detailOriginCoords = useMemo<GeoCoordinates>(() => {
+    if (detailOriginId === 'gps' && gpsCoords) {
+      return gpsCoords;
+    }
+    const found = BENIN_DISTRICTS.find((d) => d.id === detailOriginId);
+    const fallback = found ?? BENIN_DISTRICTS[0];
+    return { lat: fallback.lat, lng: fallback.lng };
+  }, [detailOriginId, gpsCoords]);
 
   const activeShopId =
     route.view === 'market-catalogue' ? route.shopId : undefined;
@@ -569,6 +751,18 @@ export default function App() {
         filter: catalogueFilterMode,
         query: searchQuery,
         shopId: activeShopId,
+        sizes: useMySizes
+          ? dressingProfile.preferredSizes
+          : selectedSizeFilter
+            ? [selectedSizeFilter]
+            : undefined,
+        color: selectedColorFilter,
+        minPriceFcfa,
+        maxPriceFcfa,
+        inStockOnly,
+        maxDistanceKm,
+        userCoords: activeUserCoords,
+        shops,
         sortBy,
       }),
     [
@@ -579,6 +773,16 @@ export default function App() {
       selectedSegment,
       searchQuery,
       activeShopId,
+      useMySizes,
+      dressingProfile.preferredSizes,
+      selectedSizeFilter,
+      selectedColorFilter,
+      minPriceFcfa,
+      maxPriceFcfa,
+      inStockOnly,
+      maxDistanceKm,
+      activeUserCoords,
+      shops,
       sortBy,
     ],
   );
@@ -650,6 +854,68 @@ export default function App() {
     }
   };
 
+  const handleUpdateDressingProfile = (patch: Partial<DressingProfile>) => {
+    const next: DressingProfile = {
+      ...dressingRef.current,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    setDressingProfile(next);
+    if (session) {
+      void firebaseMarketplaceService
+        .saveDressingProfile(session.id, next)
+        .catch(() => {});
+    }
+  };
+
+  const handleToggleRestockAlert = (productId: string) => {
+    soundFx.playClick();
+    const current = dressingRef.current.restockAlertProductIds;
+    const exists = current.includes(productId);
+    const nextIds = exists
+      ? current.filter((id) => id !== productId)
+      : [productId, ...current].slice(0, 100);
+    handleUpdateDressingProfile({ restockAlertProductIds: nextIds });
+    showToast({
+      message: exists
+        ? 'Alerte de réapprovisionnement désactivée.'
+        : 'Alerte activée · Vous serez prévenu dès le retour en stock.',
+    });
+  };
+
+  const handleUseGeolocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGeoError(
+        'Géolocalisation non prise en charge par ce navigateur. Choisissez votre quartier ci-dessous.',
+      );
+      return;
+    }
+    setGeoPending(true);
+    setGeoError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords: GeoCoordinates = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        };
+        setGpsCoords(coords);
+        setNearDistrictId('gps');
+        setGeoPending(false);
+        setGeoError(null);
+        showToast({
+          message: 'Position GPS détectée · Distances calculées en temps réel.',
+        });
+      },
+      () => {
+        setGeoPending(false);
+        setGeoError(
+          'Accès GPS refusé ou indisponible. Sélectionnez votre quartier (Haie Vive, Akpakpa, Calavi…).',
+        );
+      },
+      { enableHighAccuracy: false, timeout: 7000, maximumAge: 180000 },
+    );
+  };
+
   const handleLoginGoogle = async (rememberMe: boolean) => {
     const user = await firebaseMarketplaceService.signInWithGoogle(rememberMe);
     soundFx.playSuccess();
@@ -658,11 +924,18 @@ export default function App() {
         user.id,
         guestWishlistRef.current,
       );
+    const syncedDressing =
+      await firebaseMarketplaceService.syncDressingOnLogin(
+        user.id,
+        dressingRef.current,
+      );
     syncedUidRef.current = user.id;
     setSession(user);
     setAccountWishlist(accountIds);
     setGuestWishlist([]);
     marketplaceRepository.clearGuestWishlist();
+    setDressingProfile(syncedDressing);
+    marketplaceRepository.saveDressingProfile(syncedDressing);
 
     if (syncedCount > 0) {
       showToast({
@@ -681,8 +954,6 @@ export default function App() {
       navigate({ view: 'market-vendor' });
     } else if (redirect === 'admin') {
       navigate({ view: 'admin' });
-    } else if (redirect === 'assistant') {
-      navigate({ view: 'market-assistant', tab: aiTab });
     } else {
       navigate({ view: 'market-account' });
     }
@@ -757,7 +1028,48 @@ export default function App() {
       }).catch(() => {});
     }
 
-    setLastOrder(confirmedOrder);
+    // Confirmation SMS + QR code token
+    let smsPreview = `Goma Bénin : Commande ${confirmedOrder.orderNumber} confirmée (${confirmedOrder.totalFcfa} F). Code retrait : ${confirmedOrder.qrToken || `GOMA-QR-${confirmedOrder.orderNumber}`}.`;
+    let smsSent = false;
+    if (token) {
+      try {
+        const smsRes = await fetch('/api/notifications/order-sms', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            orderNumber: confirmedOrder.orderNumber,
+            customerName: confirmedOrder.customerName,
+            phone: confirmedOrder.phone,
+            totalFcfa: confirmedOrder.totalFcfa,
+            deliveryMode: confirmedOrder.deliveryMode,
+            address: confirmedOrder.address,
+            qrToken:
+              confirmedOrder.qrToken || `GOMA-QR-${confirmedOrder.orderNumber}`,
+          }),
+        });
+        if (smsRes.ok) {
+          const smsData = (await smsRes.json()) as {
+            sent?: boolean;
+            smsPreview?: string;
+          };
+          if (smsData.smsPreview) smsPreview = smsData.smsPreview;
+          smsSent = Boolean(smsData.sent);
+        }
+      } catch {
+        // Fallback local SMS preview
+      }
+    }
+
+    const enrichedOrder: OrderConfirmation = {
+      ...confirmedOrder,
+      smsPreview,
+      smsSent,
+    };
+
+    setLastOrder(enrichedOrder);
     setLastPaymentNotice(
       paymentRedirectUrl || paymentNote
         ? { redirectUrl: paymentRedirectUrl, note: paymentNote }
@@ -766,34 +1078,10 @@ export default function App() {
     setCart([]);
 
     return {
-      order: confirmedOrder,
+      order: enrichedOrder,
       paymentRedirectUrl,
       paymentNote,
     };
-  };
-
-  const handlePublishProductFromAi = async (
-    draft: SellerDraft,
-  ): Promise<Product> => {
-    if (!session) {
-      throw new Error('Connexion requise.');
-    }
-    const vendorShop =
-      shops.find((s) => s.ownerUid === session.id || s.id === session.shopId) ??
-      shops[0];
-    const created = createProductFromDraft(
-      draft,
-      products.length + 1,
-      vendorShop?.name || `Atelier ${session.fullName}`,
-      {
-        shopId: vendorShop?.id || session.shopId || 'shop-delano-cotonou',
-        ownerUid: session.id,
-      },
-    );
-    await firebaseMarketplaceService.saveVendorProduct(created, false);
-    soundFx.playSuccess();
-    setCondition(created.condition);
-    return created;
   };
 
   const handleEnterMarketplace = () => {
@@ -816,6 +1104,7 @@ export default function App() {
   };
 
   const handleHeaderWishlistClick = () => {
+    setAccountInitialTab('favorites');
     navigate({ view: 'market-account' });
     window.requestAnimationFrame(() => {
       document
@@ -892,6 +1181,12 @@ export default function App() {
   const wishlistedProducts = products.filter((p) =>
     activeWishlist.includes(p.id),
   );
+  const recentlyViewedProducts = dressingProfile.recentlyViewedIds
+    .map((id) => products.find((p) => p.id === id))
+    .filter((p): p is Product => Boolean(p));
+  const watchedRestockProducts = dressingProfile.restockAlertProductIds
+    .map((id) => products.find((p) => p.id === id))
+    .filter((p): p is Product => Boolean(p));
 
   return (
     <div className="min-h-screen bg-[#FDFCFB] text-[#201F1C] relative">
@@ -934,12 +1229,11 @@ export default function App() {
           onGoBestSellers={() => navigate({ view: 'market-bestsellers' })}
           onSearchClick={handleHeaderSearchClick}
           onWishlistClick={handleHeaderWishlistClick}
-          onGoAssistant={() => {
-            setAiTab('buyer');
-            navigate({ view: 'market-assistant', tab: 'buyer' });
-          }}
           onGoCart={() => navigate({ view: 'market-cart' })}
-          onGoAccount={() => navigate({ view: 'market-account' })}
+          onGoAccount={() => {
+            setAccountInitialTab('favorites');
+            navigate({ view: 'market-account' });
+          }}
           onGoVendor={() => navigate({ view: 'market-vendor' })}
           onGoAdmin={() => navigate({ view: 'admin' })}
         />
@@ -994,9 +1288,9 @@ export default function App() {
                 });
               }}
               onGoBestSellers={() => navigate({ view: 'market-bestsellers' })}
-              onGoAssistant={(tab) => {
-                setAiTab(tab);
-                navigate({ view: 'market-assistant', tab });
+              onGoAccount={() => {
+                setAccountInitialTab('favorites');
+                navigate({ view: 'market-account' });
               }}
             />
           )}
@@ -1004,10 +1298,22 @@ export default function App() {
           {route.view === 'market-catalogue' && (
             <MarketCatalogueView
               products={catalogueProducts}
+              shops={shops}
               conditionFilter={catalogueConditionFilter}
               filterMode={catalogueFilterMode}
               selectedSegment={selectedSegment}
               searchQuery={searchQuery}
+              selectedSizeFilter={selectedSizeFilter}
+              useMySizes={useMySizes}
+              preferredSizes={dressingProfile.preferredSizes}
+              selectedColorFilter={selectedColorFilter}
+              minPriceFcfa={minPriceFcfa}
+              maxPriceFcfa={maxPriceFcfa}
+              inStockOnly={inStockOnly}
+              nearDistrictId={nearDistrictId}
+              maxDistanceKm={maxDistanceKm}
+              userCoords={activeUserCoords}
+              geoPending={geoPending}
               sortBy={sortBy}
               activeShop={activeShop}
               wishlistIds={activeWishlist}
@@ -1017,6 +1323,32 @@ export default function App() {
               onChangeFilterMode={setCatalogueFilterMode}
               onSelectSegment={setSelectedSegment}
               onSearchChange={setSearchQuery}
+              onSelectSizeFilter={(size) => {
+                setUseMySizes(false);
+                setSelectedSizeFilter(size);
+              }}
+              onToggleUseMySizes={() => {
+                setUseMySizes((prev) => !prev);
+                setSelectedSizeFilter('');
+              }}
+              onGoDressingSizes={() => {
+                setAccountInitialTab('sizes');
+                navigate({ view: 'market-account' });
+              }}
+              onSelectColorFilter={setSelectedColorFilter}
+              onChangePriceRange={(min, max) => {
+                setMinPriceFcfa(min);
+                setMaxPriceFcfa(max);
+              }}
+              onToggleInStockOnly={() => setInStockOnly((prev) => !prev)}
+              onSelectNearDistrict={(districtId) => {
+                setNearDistrictId(districtId);
+                if (!districtId && sortBy === 'distance') {
+                  setSortBy('featured');
+                }
+              }}
+              onChangeMaxDistanceKm={setMaxDistanceKm}
+              onUseGeolocation={handleUseGeolocation}
               onSortChange={setSortBy}
               onClearShop={() => navigate({ view: 'market-catalogue' })}
               onResetFilters={() => {
@@ -1024,6 +1356,14 @@ export default function App() {
                 setCatalogueFilterMode('all');
                 setSelectedSegment('Tous');
                 setSearchQuery('');
+                setSelectedSizeFilter('');
+                setUseMySizes(false);
+                setSelectedColorFilter('all');
+                setMinPriceFcfa(undefined);
+                setMaxPriceFcfa(undefined);
+                setInStockOnly(false);
+                setNearDistrictId('');
+                setMaxDistanceKm(undefined);
                 setSortBy('featured');
                 if (activeShopId) {
                   navigate({ view: 'market-catalogue' });
@@ -1054,13 +1394,30 @@ export default function App() {
             <ProductDetailView
               product={currentProduct}
               shop={currentProductShop}
+              shops={shops}
               session={session}
               similarProducts={similarProducts}
               prevProduct={prevProduct}
               nextProduct={nextProduct}
               isWishlisted={activeWishlist.includes(currentProduct.id)}
+              hasRestockAlert={dressingProfile.restockAlertProductIds.includes(
+                currentProduct.id,
+              )}
               wishlistIds={activeWishlist}
               liveReviews={productReviews}
+              selectedOriginId={detailOriginId}
+              userCoords={detailOriginCoords}
+              geoPending={geoPending}
+              geoError={geoError}
+              onSelectOrigin={(neighborhoodId) => {
+                setNearDistrictId(neighborhoodId);
+                if (neighborhoodId && neighborhoodId !== 'gps') {
+                  handleUpdateDressingProfile({
+                    preferredNeighborhoodId: neighborhoodId,
+                  });
+                }
+              }}
+              onUseGeolocation={handleUseGeolocation}
               onBack={() => {
                 if (window.history.length > 1) {
                   window.history.back();
@@ -1072,6 +1429,7 @@ export default function App() {
                 navigate({ view: 'market-product', productId: product.id })
               }
               onToggleWishlist={handleToggleWishlist}
+              onToggleRestockAlert={handleToggleRestockAlert}
               onViewShop={(shopId) => {
                 setSelectedSegment('Tous');
                 setSearchQuery('');
@@ -1079,13 +1437,7 @@ export default function App() {
               }}
               onAddToCart={handleAddToCart}
               onBuyNow={handleBuyNow}
-              onAskAiAboutProduct={(product) => {
-                setAiTab('buyer');
-                setPrefilledBuyerPrompt(
-                  `Comment porter et associer « ${product.name} » (${product.material}) ?`,
-                );
-                navigate({ view: 'market-assistant', tab: 'buyer' });
-              }}
+              onToast={(msg) => showToast({ message: msg })}
               onSubmitReview={async ({ productId, rating, comment }) => {
                 if (!session) throw new Error('Connexion requise.');
                 return firebaseMarketplaceService.submitProductReview({
@@ -1150,9 +1502,29 @@ export default function App() {
               onUpdateQuantity={(productId, size, delta) =>
                 setCart((prev) => updateCartQuantity(prev, productId, size, delta))
               }
-              onRemoveItem={(productId, size) =>
-                setCart((prev) => removeFromCart(prev, productId, size))
-              }
+              onRemoveItem={(productId, size) => {
+                const removed = cart.find(
+                  (c) => c.productId === productId && c.selectedSize === size,
+                );
+                setCart((prev) => removeFromCart(prev, productId, size));
+                if (removed) {
+                  showToast({
+                    message: `${removed.name} retiré du panier`,
+                    actionLabel: 'Annuler',
+                    onAction: () => {
+                      setCart((prev) => {
+                        const exists = prev.some(
+                          (c) =>
+                            c.productId === removed.productId &&
+                            c.selectedSize === removed.selectedSize,
+                        );
+                        return exists ? prev : [...prev, removed];
+                      });
+                      setToast(null);
+                    },
+                  });
+                }
+              }}
               onGoCatalogue={() => {
                 setCatalogueConditionFilter('all');
                 setCatalogueFilterMode('all');
@@ -1184,8 +1556,15 @@ export default function App() {
               orders={buyerOrders}
               shops={shops}
               wishlistedProducts={wishlistedProducts}
+              recentlyViewedProducts={recentlyViewedProducts}
+              watchedRestockProducts={watchedRestockProducts}
+              restockedProductIds={restockedIds}
               wishlistIds={activeWishlist}
+              dressingProfile={dressingProfile}
+              initialTab={accountInitialTab}
               onToggleWishlist={handleToggleWishlist}
+              onToggleRestockAlert={handleToggleRestockAlert}
+              onUpdateDressingProfile={handleUpdateDressingProfile}
               onGoLogin={() => navigate({ view: 'market-login', redirectTo: 'account' })}
               onSignOut={async () => {
                 await firebaseMarketplaceService.signOut();
@@ -1195,9 +1574,10 @@ export default function App() {
               onSelectProduct={(product) =>
                 navigate({ view: 'market-product', productId: product.id })
               }
-              onGoAssistant={(tab) => {
-                setAiTab(tab);
-                navigate({ view: 'market-assistant', tab });
+              onGoCatalogue={() => {
+                setCatalogueConditionFilter('all');
+                setCatalogueFilterMode('all');
+                navigate({ view: 'market-catalogue', filter: 'all' });
               }}
               onGoVendor={() => navigate({ view: 'market-vendor' })}
               onGoAdmin={() => navigate({ view: 'admin' })}
@@ -1284,29 +1664,6 @@ export default function App() {
               onGoMarketHome={() => navigate({ view: 'market-home' })}
             />
           )}
-
-          {route.view === 'market-assistant' && (
-            <MarketAiView
-              products={products}
-              session={session}
-              activeTab={aiTab}
-              prefilledBuyerPrompt={prefilledBuyerPrompt}
-              onTabChange={setAiTab}
-              onSelectProduct={(product) =>
-                navigate({ view: 'market-product', productId: product.id })
-              }
-              onPublishProduct={handlePublishProductFromAi}
-              onGoCatalogue={() => {
-                setCatalogueConditionFilter('all');
-                setCatalogueFilterMode('all');
-                navigate({ view: 'market-catalogue' });
-              }}
-              onGoLogin={() =>
-                navigate({ view: 'market-login', redirectTo: 'assistant' })
-              }
-              onGoAccount={() => navigate({ view: 'market-account' })}
-            />
-          )}
         </main>
 
         {/* Mobile fixed 4-tab bottom bar (Compte always opens /market/account so guest wishlist works) */}
@@ -1322,7 +1679,10 @@ export default function App() {
               navigate({ view: 'market-catalogue' });
             }}
             onGoCart={() => navigate({ view: 'market-cart' })}
-            onGoAccount={() => navigate({ view: 'market-account' })}
+            onGoAccount={() => {
+              setAccountInitialTab('favorites');
+              navigate({ view: 'market-account' });
+            }}
           />
         )}
       </div>

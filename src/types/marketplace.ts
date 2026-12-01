@@ -12,12 +12,11 @@ export type AppRoute =
   | { view: 'market-cart' }
   | {
       view: 'market-login';
-      redirectTo?: 'cart' | 'account' | 'assistant' | 'vendor' | 'admin';
+      redirectTo?: 'cart' | 'account' | 'vendor' | 'admin';
     }
   | { view: 'market-account' }
   | { view: 'market-vendor' }
-  | { view: 'admin' }
-  | { view: 'market-assistant'; tab?: 'buyer' | 'seller' };
+  | { view: 'admin' };
 
 export type ProductCondition = 'neuf' | 'frip';
 
@@ -31,7 +30,22 @@ export type MarketSegment =
   | 'Enfant'
   | 'Accessoires';
 
-export type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'recent';
+export type ProductColor =
+  | 'Noir'
+  | 'Ivoire'
+  | 'Sable'
+  | 'Moutarde'
+  | 'Argile'
+  | 'Indigo'
+  | 'Cognac'
+  | 'Olive';
+
+export type SortOption =
+  | 'featured'
+  | 'price-asc'
+  | 'price-desc'
+  | 'recent'
+  | 'distance';
 
 export type PaymentMethod = 'mtn_money' | 'moov_money' | 'cod' | 'card';
 
@@ -77,6 +91,41 @@ export type BestSellerPeriod =
 
 export type BestSellerMetric = 'quantity' | 'revenue';
 
+export interface GeoCoordinates {
+  lat: number;
+  lng: number;
+}
+
+export interface BeninNeighborhood {
+  id: string;
+  label: string;
+  city: string;
+  lat: number;
+  lng: number;
+}
+
+export interface RelayPoint {
+  id: string;
+  shopId: string;
+  name: string;
+  city: string;
+  neighborhood: string;
+  address: string;
+  hours: string;
+  phone: string;
+  lat: number;
+  lng: number;
+}
+
+export interface DressingProfile {
+  uid: string;
+  preferredSizes: string[];
+  preferredNeighborhoodId?: string;
+  recentlyViewedIds: string[];
+  restockAlertProductIds: string[];
+  updatedAt?: string;
+}
+
 export interface ProductReview {
   id: string;
   productId?: string;
@@ -101,6 +150,10 @@ export interface Shop {
   phone?: string;
   verified: boolean;
   status?: ShopStatus;
+  lat?: number;
+  lng?: number;
+  pickupAddress?: string;
+  pickupHours?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -115,6 +168,7 @@ export interface Product {
   ownerUid?: string;
   condition: ProductCondition;
   segment: Exclude<MarketSegment, 'Tous'>;
+  color?: ProductColor;
   priceFcfa: number;
   material: string;
   origin: string;
@@ -128,6 +182,9 @@ export interface Product {
   imageBlurMap?: Record<string, string>;
   description: string;
   geoCity: string;
+  pickupPointId?: string;
+  lat?: number;
+  lng?: number;
   paymentMethods: PaymentMethod[];
   reviews: ProductReview[];
   featuredNote?: string;
@@ -189,6 +246,9 @@ export interface OrderConfirmation {
   paymentStatus?: PaymentStatus;
   fulfillmentStatus?: FulfillmentStatus;
   fedapayTransactionId?: string;
+  qrToken?: string;
+  smsPreview?: string;
+  smsSent?: boolean;
   subtotalFcfa: number;
   shippingFcfa: number;
   totalFcfa: number;
@@ -237,6 +297,7 @@ export interface SellerDraft {
   name: string;
   condition: ProductCondition;
   segment: Exclude<MarketSegment, 'Tous'>;
+  color: ProductColor;
   priceFcfa: string;
   stockCount: string;
   material: string;
@@ -246,20 +307,6 @@ export interface SellerDraft {
   images: string[];
   imageBlurMap?: Record<string, string>;
   isUniquePiece: boolean;
-}
-
-export interface AiBuyerResponse {
-  advice: string;
-  recommendedIds: string[];
-  stylingNotes: string;
-}
-
-export interface AiSellerResponse {
-  optimizedTitle: string;
-  seoDescription: string;
-  geoSummary: string;
-  keywords: string[];
-  suggestedPriceFcfa: number;
 }
 
 export interface BestSellerEntry {

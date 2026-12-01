@@ -4,10 +4,65 @@ import type {
   BestSellerPeriod,
   OrderConfirmation,
   Product,
+  ProductColor,
 } from '../types/marketplace';
 
 export const NEW_ARRIVAL_WINDOW_DAYS = 14;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+export const PRODUCT_COLORS: readonly ProductColor[] = [
+  'Noir',
+  'Ivoire',
+  'Sable',
+  'Moutarde',
+  'Argile',
+  'Indigo',
+  'Cognac',
+  'Olive',
+] as const;
+
+export const COLOR_HEX_MAP: Record<ProductColor, string> = {
+  Noir: '#1E1A16',
+  Ivoire: '#F3EEE4',
+  Sable: '#D6C5AA',
+  Moutarde: '#C78A22',
+  Argile: '#B4533C',
+  Indigo: '#2B4467',
+  Cognac: '#7E4526',
+  Olive: '#5E6B47',
+};
+
+const COLOR_KEYWORDS: Array<{ color: ProductColor; pattern: RegExp }> = [
+  { color: 'Noir', pattern: /\b(noir|noire|ébène)\b/i },
+  { color: 'Ivoire', pattern: /\b(ivoire|écru|ecru|blanc|blanche|crème)\b/i },
+  { color: 'Sable', pattern: /\b(sable|beige|raphia)\b/i },
+  { color: 'Moutarde', pattern: /\b(moutarde|doré|dorée|laiton|ambre|ocre)\b/i },
+  { color: 'Argile', pattern: /\b(argile|terre|terracotta|cuivre)\b/i },
+  { color: 'Indigo', pattern: /\b(indigo|jean|denim|selvedge|bleu)\b/i },
+  { color: 'Cognac', pattern: /\b(cognac|marron|cuir|chocolat)\b/i },
+  { color: 'Olive', pattern: /\b(olive|kaki|sauge|vert)\b/i },
+];
+
+export function deriveProductColor(
+  product: Pick<Product, 'color' | 'name' | 'material' | 'description'>,
+): ProductColor {
+  if (product.color && PRODUCT_COLORS.includes(product.color)) {
+    return product.color;
+  }
+  const haystack = `${product.name} ${product.material} ${product.description}`;
+  for (const entry of COLOR_KEYWORDS) {
+    if (entry.pattern.test(haystack)) {
+      return entry.color;
+    }
+  }
+  return 'Sable';
+}
+
+export function derivePickupPointId(shopId: string): string {
+  if (shopId === 'shop-chic-frip') return 'relay-chic-frip-akpakpa';
+  if (shopId === 'shop-atelier-calavi') return 'relay-atelier-calavi';
+  return 'relay-delano-haie-vive';
+}
 
 // Deterministic baseline timestamps relative to the catalog release epoch so built-in
 // products preserve clean new-arrival (<14d) vs archive-age (>14d) filtering even before seeding.
@@ -25,6 +80,8 @@ export function normalizeProduct(product: Product): Product {
 
   return {
     ...product,
+    color: deriveProductColor(product),
+    pickupPointId: product.pickupPointId ?? derivePickupPointId(product.shopId),
     status,
     publishedAt,
     updatedAt,

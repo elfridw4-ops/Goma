@@ -1,21 +1,53 @@
-import { useEffect, useRef } from 'react';
-import { Search, Sparkles, Star, Store, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Check,
+  Compass,
+  Loader2,
+  MapPin,
+  Ruler,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  Store,
+  X,
+} from 'lucide-react';
 import type {
+  GeoCoordinates,
   MarketSegment,
   Product,
+  ProductColor,
   ProductCondition,
   Shop,
   SortOption,
 } from '../../types/marketplace';
+import { COLOR_HEX_MAP, PRODUCT_COLORS } from '../../utils/catalogHelpers';
+import {
+  BENIN_DISTRICTS,
+  computeProductDistanceKm,
+} from '../../utils/geoDistance';
+import { formatPriceFcfa } from '../../utils/marketplaceLogic';
 import { SegmentIcon } from '../icons/BrandIcons';
 import { ProductCard } from './ProductCard';
 
 interface MarketCatalogueViewProps {
   products: Product[];
+  shops: Shop[];
   conditionFilter: ProductCondition | 'all';
   filterMode: 'all' | 'nouveautes';
   selectedSegment: MarketSegment;
   searchQuery: string;
+  selectedSizeFilter: string;
+  useMySizes: boolean;
+  preferredSizes: string[];
+  selectedColorFilter: ProductColor | 'all';
+  minPriceFcfa?: number;
+  maxPriceFcfa?: number;
+  inStockOnly: boolean;
+  nearDistrictId: string;
+  maxDistanceKm?: number;
+  userCoords: GeoCoordinates | null;
+  geoPending?: boolean;
   sortBy: SortOption;
   activeShop: Shop | null;
   wishlistIds: string[];
@@ -25,6 +57,15 @@ interface MarketCatalogueViewProps {
   onChangeFilterMode: (f: 'all' | 'nouveautes') => void;
   onSelectSegment: (segment: MarketSegment) => void;
   onSearchChange: (q: string) => void;
+  onSelectSizeFilter: (size: string) => void;
+  onToggleUseMySizes: () => void;
+  onGoDressingSizes: () => void;
+  onSelectColorFilter: (color: ProductColor | 'all') => void;
+  onChangePriceRange: (min?: number, max?: number) => void;
+  onToggleInStockOnly: () => void;
+  onSelectNearDistrict: (districtId: string) => void;
+  onChangeMaxDistanceKm: (km?: number) => void;
+  onUseGeolocation: () => void;
   onSortChange: (sort: SortOption) => void;
   onClearShop: () => void;
   onResetFilters: () => void;
@@ -42,12 +83,33 @@ const SEGMENTS: MarketSegment[] = [
   'Accessoires',
 ];
 
+const QUICK_SIZES = ['XS', 'S', 'M', 'L', 'XL', '38', '40', '42', '43', 'Unique'];
+
+const PRICE_PRESETS: Array<{ label: string; max?: number }> = [
+  { label: 'Tout prix', max: undefined },
+  { label: '≤ 2 500 F', max: 2500 },
+  { label: '≤ 10 000 F', max: 10000 },
+  { label: '≤ 25 000 F', max: 25000 },
+];
+
 export function MarketCatalogueView({
   products,
+  shops,
   conditionFilter,
   filterMode,
   selectedSegment,
   searchQuery,
+  selectedSizeFilter,
+  useMySizes,
+  preferredSizes,
+  selectedColorFilter,
+  minPriceFcfa,
+  maxPriceFcfa,
+  inStockOnly,
+  nearDistrictId,
+  maxDistanceKm,
+  userCoords,
+  geoPending = false,
   sortBy,
   activeShop,
   wishlistIds,
@@ -57,12 +119,22 @@ export function MarketCatalogueView({
   onChangeFilterMode,
   onSelectSegment,
   onSearchChange,
+  onSelectSizeFilter,
+  onToggleUseMySizes,
+  onGoDressingSizes,
+  onSelectColorFilter,
+  onChangePriceRange,
+  onToggleInStockOnly,
+  onSelectNearDistrict,
+  onChangeMaxDistanceKm,
+  onUseGeolocation,
   onSortChange,
   onClearShop,
   onResetFilters,
   onSelectProduct,
 }: MarketCatalogueViewProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [filtersExpanded, setFiltersExpanded] = useState(true);
 
   useEffect(() => {
     if (autoFocusSearchTick <= 0) return;
@@ -72,8 +144,27 @@ export function MarketCatalogueView({
     return () => window.cancelAnimationFrame(raf);
   }, [autoFocusSearchTick]);
 
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (selectedSizeFilter || useMySizes) count += 1;
+    if (selectedColorFilter !== 'all') count += 1;
+    if (minPriceFcfa || maxPriceFcfa) count += 1;
+    if (inStockOnly) count += 1;
+    if (nearDistrictId || maxDistanceKm) count += 1;
+    return count;
+  }, [
+    selectedSizeFilter,
+    useMySizes,
+    selectedColorFilter,
+    minPriceFcfa,
+    maxPriceFcfa,
+    inStockOnly,
+    nearDistrictId,
+    maxDistanceKm,
+  ]);
+
   return (
-    <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-6 sm:py-10 space-y-7 pb-24 md:pb-14">
+    <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-6 sm:py-10 space-y-6 pb-24 md:pb-14">
       {activeShop ? (
         <div className="rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -81,7 +172,7 @@ export function MarketCatalogueView({
               <Store className="w-4 h-4" aria-hidden="true" />
               <span>Boutique vérifiée · {activeShop.city}</span>
             </div>
-            <h1 className="font-display text-2xl font-bold text-[#201F1C]">
+            <h1 translate="no" className="font-display text-2xl font-bold text-[#201F1C]">
               {activeShop.name}
             </h1>
             <p className="font-body text-sm text-[#44403C]">
@@ -97,7 +188,7 @@ export function MarketCatalogueView({
           <button
             type="button"
             onClick={onClearShop}
-            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] self-start sm:self-center cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 self-start sm:self-center cursor-pointer"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Voir tout le catalogue</span>
@@ -107,12 +198,12 @@ export function MarketCatalogueView({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <p className="font-mono-tabular text-xs font-semibold text-[#8A5A36] mb-1">
-              Marketplace Goma · Bénin
+              Marketplace <span translate="no">Goma</span> · Bénin
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C]">
               {filterMode === 'nouveautes'
                 ? 'Nouveautés (14 derniers jours)'
-                : 'Catalogue complet'}
+                : 'Catalogue filtrable'}
             </h1>
           </div>
 
@@ -125,7 +216,7 @@ export function MarketCatalogueView({
                   filterMode === 'nouveautes' ? 'all' : 'nouveautes',
                 )
               }
-              className={`inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-1.5 text-xs font-display font-semibold cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-1.5 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold cursor-pointer transition-colors ${
                 filterMode === 'nouveautes'
                   ? 'border-[#C08A2E] bg-[#F2E9DA] text-[#2B211B]'
                   : 'border-[#E7E2D9] bg-white text-[#44403C] hover:border-[#8A5A36]'
@@ -152,7 +243,7 @@ export function MarketCatalogueView({
                   type="button"
                   aria-pressed={conditionFilter === opt.value}
                   onClick={() => onChangeConditionFilter(opt.value)}
-                  className={`px-3 py-1.5 rounded-[8px] text-xs font-display font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-[8px] text-xs font-display font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                     conditionFilter === opt.value
                       ? 'bg-[#2B211B] text-[#FDFCFB]'
                       : 'text-[#44403C] hover:text-[#201F1C]'
@@ -181,7 +272,7 @@ export function MarketCatalogueView({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectSegment(segment)}
-                className={`relative inline-flex items-center gap-1.5 pb-2 text-sm font-display whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`relative inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 pb-2 text-sm font-display whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? 'font-bold text-[#201F1C]'
                     : 'font-medium text-[#78716C] hover:text-[#201F1C]'
@@ -203,8 +294,17 @@ export function MarketCatalogueView({
           })}
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            searchInputRef.current?.blur();
+          }}
+          toolname="goma_search_catalog"
+          tooldescription="Rechercher et trier les vêtements et accessoires (Neuf ou Friperie 1er choix) sur la marketplace Goma au Bénin."
+          className="flex flex-col sm:flex-row gap-3"
+        >
+          <div className="relative flex-1 rounded-[10px] focus-within:ring-2 focus-within:ring-[#8A5A36]/25">
             <Search
               className="w-4 h-4 text-[#78716C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
@@ -215,7 +315,10 @@ export function MarketCatalogueView({
             <input
               ref={searchInputRef}
               id="market-search"
+              name="q"
               type="search"
+              autoComplete="off"
+              toolparamdescription="Mot-clé de recherche (article, matière ou ville au Bénin)"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Robe, sneakers, sac, collier laiton, Cotonou…"
@@ -223,53 +326,369 @@ export function MarketCatalogueView({
             />
           </div>
 
-          <div>
-            <label htmlFor="market-sort" className="sr-only">
-              Trier les articles
-            </label>
-            <select
-              id="market-sort"
-              value={sortBy}
-              onChange={(e) => onSortChange(e.target.value as SortOption)}
-              className="w-full sm:w-auto rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2.5 text-base sm:text-sm font-display text-[#201F1C] focus:border-[#8A5A36] cursor-pointer"
+          <div className="flex gap-2">
+            <button
+              type="button"
+              aria-expanded={filtersExpanded}
+              onClick={() => setFiltersExpanded((prev) => !prev)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[#E7E2D9] bg-white px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer shrink-0"
             >
-              <option value="featured">Trier par pertinence</option>
-              <option value="recent">Plus récentes</option>
-              <option value="price-asc">Prix croissant</option>
-              <option value="price-desc">Prix décroissant</option>
-            </select>
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
+              <span>Filtres{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+            </button>
+
+            <div className="flex-1 sm:flex-none">
+              <label htmlFor="market-sort" className="sr-only">
+                Trier les articles
+              </label>
+              <select
+                id="market-sort"
+                name="sort"
+                toolparamdescription="Ordre de tri : featured, recent, price-asc, price-desc, distance"
+                value={sortBy}
+                onChange={(e) => onSortChange(e.target.value as SortOption)}
+                className="w-full sm:w-auto rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2.5 text-base sm:text-sm font-display text-[#201F1C] focus:border-[#8A5A36] cursor-pointer"
+              >
+                <option value="featured">Pertinence</option>
+                <option value="distance">Plus proche de moi</option>
+                <option value="recent">Plus récentes</option>
+                <option value="price-asc">Prix croissant</option>
+                <option value="price-desc">Prix décroissant</option>
+              </select>
+            </div>
           </div>
-        </div>
+        </form>
+
+        {/* Advanced Multi-Criteria Filter Panel */}
+        {filtersExpanded && (
+          <div
+            data-testid="catalogue-advanced-filters"
+            className="rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF]/75 p-4 space-y-4"
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              {/* Tailles & Mon Dressing */}
+              <div className="lg:col-span-6 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] font-semibold uppercase tracking-wide text-[#5C4433]">
+                    <Ruler className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
+                    <span>Tailles</span>
+                  </span>
+                  {preferredSizes.length > 0 ? (
+                    <button
+                      type="button"
+                      aria-pressed={useMySizes}
+                      onClick={onToggleUseMySizes}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-display font-semibold cursor-pointer transition-colors ${
+                        useMySizes
+                          ? 'border-[#C08A2E] bg-[#C08A2E] text-[#201F1C]'
+                          : 'border-[#E7E2D9] bg-white text-[#8A5A36] hover:border-[#8A5A36]'
+                      }`}
+                    >
+                      {useMySizes && <Check className="w-3 h-3" aria-hidden="true" />}
+                      <span>Mes tailles ({preferredSizes.join(', ')})</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onGoDressingSizes}
+                      className="text-[11px] font-display font-semibold text-[#8A5A36] underline underline-offset-2 cursor-pointer"
+                    >
+                      Configurer mes tailles…
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrer par taille">
+                  <button
+                    type="button"
+                    aria-pressed={!selectedSizeFilter && !useMySizes}
+                    onClick={() => onSelectSizeFilter('')}
+                    className={`rounded-lg border px-2.5 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-mono-tabular font-semibold cursor-pointer ${
+                      !selectedSizeFilter && !useMySizes
+                        ? 'border-[#2B211B] bg-[#2B211B] text-[#FDFCFB]'
+                        : 'border-[#E7E2D9] bg-white text-[#44403C] hover:border-[#8A5A36]'
+                    }`}
+                  >
+                    Toutes
+                  </button>
+                  {QUICK_SIZES.map((size) => {
+                    const active = !useMySizes && selectedSizeFilter === size;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          onSelectSizeFilter(active ? '' : size)
+                        }
+                        className={`rounded-lg border px-2.5 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-mono-tabular font-semibold cursor-pointer ${
+                          active
+                            ? 'border-[#C08A2E] bg-[#F2E9DA] text-[#2B211B]'
+                            : 'border-[#E7E2D9] bg-white text-[#44403C] hover:border-[#8A5A36]'
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Couleurs */}
+              <div className="lg:col-span-6 space-y-2">
+                <span className="block font-mono-tabular text-[11px] font-semibold uppercase tracking-wide text-[#5C4433]">
+                  Couleur
+                </span>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrer par couleur">
+                  <button
+                    type="button"
+                    aria-pressed={selectedColorFilter === 'all'}
+                    onClick={() => onSelectColorFilter('all')}
+                    className={`rounded-lg border px-2.5 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-display font-semibold cursor-pointer ${
+                      selectedColorFilter === 'all'
+                        ? 'border-[#2B211B] bg-[#2B211B] text-[#FDFCFB]'
+                        : 'border-[#E7E2D9] bg-white text-[#44403C] hover:border-[#8A5A36]'
+                    }`}
+                  >
+                    Toutes
+                  </button>
+                  {PRODUCT_COLORS.map((color) => {
+                    const active = selectedColorFilter === color;
+                    return (
+                      <button
+                        key={color}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          onSelectColorFilter(active ? 'all' : color)
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-display font-semibold cursor-pointer ${
+                          active
+                            ? 'border-[#C08A2E] bg-[#F2E9DA] text-[#2B211B]'
+                            : 'border-[#E7E2D9] bg-white text-[#44403C] hover:border-[#8A5A36]'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="w-3 h-3 rounded-full border border-[#201F1C]/25 shrink-0"
+                          style={{ backgroundColor: COLOR_HEX_MAP[color] }}
+                        />
+                        <span>{color}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-3 border-t border-[#E7E2D9]">
+              {/* Budget FCFA */}
+              <div className="lg:col-span-6 space-y-2">
+                <span className="block font-mono-tabular text-[11px] font-semibold uppercase tracking-wide text-[#5C4433]">
+                  Budget (FCFA)
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {PRICE_PRESETS.map((preset) => {
+                    const active =
+                      !minPriceFcfa &&
+                      ((preset.max === undefined && !maxPriceFcfa) ||
+                        preset.max === maxPriceFcfa);
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onChangePriceRange(undefined, preset.max)}
+                        className={`rounded-lg border px-2.5 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-mono-tabular font-semibold cursor-pointer ${
+                          active
+                            ? 'border-[#2B211B] bg-[#2B211B] text-[#FDFCFB]'
+                            : 'border-[#E7E2D9] bg-white text-[#44403C] hover:border-[#8A5A36]'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+
+                  <div className="flex items-center gap-1.5 ml-auto">
+                    <label htmlFor="cat-pmin" className="sr-only">
+                      Prix minimum FCFA
+                    </label>
+                    <input
+                      id="cat-pmin"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      placeholder="Min F"
+                      value={minPriceFcfa ?? ''}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        onChangePriceRange(
+                          e.target.value && Number.isFinite(val) && val > 0 ? val : undefined,
+                          maxPriceFcfa,
+                        );
+                      }}
+                      className="w-24 rounded-lg border border-[#E7E2D9] bg-white px-2.5 py-1.5 text-base sm:text-xs font-mono-tabular text-[#201F1C]"
+                    />
+                    <span className="text-xs text-[#78716C]">–</span>
+                    <label htmlFor="cat-pmax" className="sr-only">
+                      Prix maximum FCFA
+                    </label>
+                    <input
+                      id="cat-pmax"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      placeholder="Max F"
+                      value={maxPriceFcfa ?? ''}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        onChangePriceRange(
+                          minPriceFcfa,
+                          e.target.value && Number.isFinite(val) && val > 0 ? val : undefined,
+                        );
+                      }}
+                      className="w-24 rounded-lg border border-[#E7E2D9] bg-white px-2.5 py-1.5 text-base sm:text-xs font-mono-tabular text-[#201F1C]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Proximité « Près de chez moi » & Disponibilité */}
+              <div className="lg:col-span-6 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] font-semibold uppercase tracking-wide text-[#5C4433]">
+                    <MapPin className="w-3.5 h-3.5 text-[#B4533C]" aria-hidden="true" />
+                    <span>Près de chez moi &amp; stock</span>
+                  </span>
+
+                  <button
+                    type="button"
+                    aria-pressed={inStockOnly}
+                    onClick={onToggleInStockOnly}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-display font-semibold cursor-pointer ${
+                      inStockOnly
+                        ? 'border-[#C08A2E] bg-[#F2E9DA] text-[#2B211B]'
+                        : 'border-[#E7E2D9] bg-white text-[#44403C] hover:border-[#8A5A36]'
+                    }`}
+                  >
+                    {inStockOnly && <Check className="w-3 h-3" aria-hidden="true" />}
+                    <span>En stock uniquement</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                  <label htmlFor="cat-near-district" className="sr-only">
+                    Quartier de référence au Bénin
+                  </label>
+                  <select
+                    id="cat-near-district"
+                    name="near"
+                    value={nearDistrictId}
+                    onChange={(e) => onSelectNearDistrict(e.target.value)}
+                    className="flex-1 min-w-[160px] rounded-lg border border-[#E7E2D9] bg-white px-2.5 py-2 text-base sm:text-xs font-display text-[#201F1C] cursor-pointer"
+                  >
+                    <option value="">Choisir un quartier…</option>
+                    {nearDistrictId === 'gps' && (
+                      <option value="gps">Ma position GPS actuelle</option>
+                    )}
+                    {BENIN_DISTRICTS.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={onUseGeolocation}
+                    disabled={geoPending}
+                    className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#E7E2D9] bg-white px-3 py-2 min-h-[40px] sm:min-h-0 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer shrink-0"
+                  >
+                    {geoPending ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8A5A36]" aria-hidden="true" />
+                    ) : (
+                      <Compass className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
+                    )}
+                    <span>GPS</span>
+                  </button>
+
+                  <label htmlFor="cat-max-dist" className="sr-only">
+                    Rayon maximal en kilomètres
+                  </label>
+                  <select
+                    id="cat-max-dist"
+                    name="dist"
+                    disabled={!userCoords}
+                    value={maxDistanceKm ? String(maxDistanceKm) : ''}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      onChangeMaxDistanceKm(val > 0 ? val : undefined);
+                    }}
+                    className="rounded-lg border border-[#E7E2D9] bg-white px-2.5 py-2 text-base sm:text-xs font-mono-tabular text-[#201F1C] disabled:opacity-50 cursor-pointer"
+                  >
+                    <option value="">Tout rayon</option>
+                    <option value="5">≤ 5 km</option>
+                    <option value="10">≤ 10 km</option>
+                    <option value="25">≤ 25 km</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {activeFilterCount > 0 && (
+              <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                <p className="font-mono-tabular text-[#5C4433]">
+                  {products.length} {products.length > 1 ? 'pièces trouvées' : 'pièce trouvée'}
+                  {maxPriceFcfa ? ` · ≤ ${formatPriceFcfa(maxPriceFcfa)}` : ''}
+                </p>
+                <button
+                  type="button"
+                  onClick={onResetFilters}
+                  className="font-display font-semibold text-[#8A5A36] underline underline-offset-2 cursor-pointer"
+                >
+                  Tout réinitialiser
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {products.length === 0 ? (
         <div className="py-16 text-center space-y-3">
           <p className="font-display text-lg font-bold text-[#201F1C]">
-            Aucune pièce ne correspond à votre recherche.
+            Aucune pièce ne correspond à vos critères.
           </p>
           <p className="font-body text-sm text-[#78716C]">
-            Essayez de modifier les filtres Neuf / Frip, Nouveautés ou la ville recherchée.
+            Élargissez le rayon kilométrique, la taille, la couleur ou le budget FCFA.
           </p>
           <button
             type="button"
             onClick={onResetFilters}
-            className="rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2 text-sm font-display font-semibold text-[#8A5A36] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 cursor-pointer"
+            className="rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2 min-h-[44px] sm:min-h-0 text-sm font-display font-semibold text-[#8A5A36] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 cursor-pointer"
           >
             Réinitialiser les filtres
           </button>
         </div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 contain-grid">
-          {products.map((product, idx) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              priority={idx < 4}
-              isWishlisted={wishlistIds.includes(product.id)}
-              onToggleWishlist={onToggleWishlist}
-              onSelect={onSelectProduct}
-            />
-          ))}
+          {products.map((product, idx) => {
+            const distanceKm = userCoords
+              ? computeProductDistanceKm(product, userCoords, shops)
+              : null;
+            return (
+              <ProductCard
+                key={product.id}
+                product={product}
+                distanceKm={distanceKm}
+                priority={idx < 4}
+                isWishlisted={wishlistIds.includes(product.id)}
+                onToggleWishlist={onToggleWishlist}
+                onSelect={onSelectProduct}
+              />
+            );
+          })}
         </div>
       )}
     </div>

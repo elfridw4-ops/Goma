@@ -1,4 +1,5 @@
 import type { MarketSegment, Product, Shop } from '../types/marketplace';
+import { normalizeProduct } from '../utils/catalogHelpers';
 
 export const HERO_IMAGE_URL = '/src/assets/images/hero_delano_atelier_1795342523809.jpg';
 export const AUTH_LOOKBOOK_IMAGE = '/src/assets/images/auth_atelier_lookbook_1795348150312.jpg';
@@ -61,7 +62,7 @@ export const MARKET_BANNERS = [
     condition: 'neuf' as const,
     eyebrow: 'Showroom Haie Vive · Cotonou',
     title: 'Silhouettes Argile & Moutarde prêtes à porter.',
-    subtitle: 'Essayez le conseiller IA et synchronisez vos coups de cœur sur votre compte Goma.',
+    subtitle: 'Commandez en 3 étapes via Mobile Money et retirez gratuitement en point relais ou recevez chez vous sous 48h.',
     ctaLabel: 'Découvrir l’atelier',
     imageUrl: '/src/assets/images/auth_atelier_lookbook_1795348150312.jpg',
   },
@@ -77,7 +78,12 @@ export const INITIAL_SHOPS: Shop[] = [
     specialty: 'Friperie 1er choix & pièces uniques',
     description:
       'Sélection quotidienne de robes, hauts et denims triés à la main, lavés et prêts à porter à Cotonou.',
+    phone: '+229 01 96 44 20 10',
     verified: true,
+    lat: 6.3646,
+    lng: 2.4559,
+    pickupAddress: 'Carrefour Ciné Concorde, Voie Pavée, Akpakpa, Cotonou',
+    pickupHours: 'Lun–Sam · 08h30 – 19h30',
   },
   {
     id: 'shop-delano-cotonou',
@@ -87,8 +93,13 @@ export const INITIAL_SHOPS: Shop[] = [
     reviewCount: 41,
     specialty: 'Prêt-à-porter neuf & maroquinerie',
     description:
-      'Maison phare Delano Collection au Bénin : coupes structurées, lins légers, cuirs pleine fleur et conseils IA.',
+      'Maison phare Delano Collection au Bénin : coupes structurées, lins légers et cuirs pleine fleur disponibles en point relais.',
+    phone: '+229 01 97 00 11 22',
     verified: true,
+    lat: 6.3563,
+    lng: 2.3991,
+    pickupAddress: 'Rue 308, Résidence Les Cocotiers, Haie Vive, Cotonou',
+    pickupHours: 'Lun–Sam · 09h00 – 20h00',
   },
   {
     id: 'shop-atelier-calavi',
@@ -99,11 +110,16 @@ export const INITIAL_SHOPS: Shop[] = [
     specialty: 'Denim vintage, chaussures & enfant',
     description:
       'Boutique locale spécialisée dans les jeans selvedge seconde main, sneakers sable, mocassins cuir et ensembles enfant.',
+    phone: '+229 01 95 22 40 15',
     verified: true,
+    lat: 6.4479,
+    lng: 2.3549,
+    pickupAddress: 'Face Carrefour IITA / Campus UAC, Abomey-Calavi',
+    pickupHours: 'Lun–Sam · 09h00 – 19h00',
   },
 ];
 
-export const INITIAL_PRODUCTS: Product[] = [
+const RAW_INITIAL_PRODUCTS: Product[] = [
   {
     id: 'frip-robe-taille-m',
     reference: 'Robe',
@@ -963,6 +979,9 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
 ];
 
+export const INITIAL_PRODUCTS: Product[] =
+  RAW_INITIAL_PRODUCTS.map(normalizeProduct);
+
 export interface StoryChapter {
   index: string;
   eyebrow: string;
@@ -990,16 +1009,16 @@ export const STORY_CHAPTERS: StoryChapter[] = [
   },
   {
     index: '02',
-    eyebrow: 'Conseiller Style IA Personnel',
-    title: 'Composer une silhouette adaptée à votre taille et à votre budget.',
+    eyebrow: 'Mon Dressing & Proximité Bénin',
+    title: 'Filtrez par taille, couleur, budget et point relais le plus proche.',
     summary:
-      'Notre assistant IA analyse le stock réel de la marketplace — en neuf comme en friperie — pour vous orienter vers les bonnes coupes, matières légères et associations Argile & Moutarde.',
-    metricValue: 'Sur mesure',
-    metricLabel: 'Conseil instantané sur le stock disponible',
+      'Enregistrez vos tailles habituelles dans Mon Dressing, activez les alertes de réapprovisionnement sur vos favoris et localisez immédiatement le point relais avec le trajet à pied estimé.',
+    metricValue: '3 taps',
+    metricLabel: 'Tunnel d’achat express avec Mobile Money & QR code',
     highlights: [
-      'Recommandations adaptées au climat et aux usages locaux',
-      'Accès direct aux fiches produits et disponibilités par ville',
-      'Accompagnement vendeur pour rédiger et publier une annonce',
+      'Tri par distance réelle depuis votre quartier à Cotonou ou Calavi',
+      'Carte interactive des points relais et temps de trajet à pied',
+      'Facture PDF téléchargeable et confirmation SMS instantanée',
     ],
   },
   {
@@ -1047,7 +1066,7 @@ export const TESTIMONIALS: Testimonial[] = [
     cityFilter: 'Cotonou',
     beforeAfter: 'Friperie 1er choix · Pièces uniques',
     quote:
-      'Nos robes et hauts trouvent preneur en quelques heures grâce à la mise en ligne assistée et à la vérification immédiate des villes livrées.',
+      'Nos robes et hauts trouvent preneur en quelques heures grâce au tri par proximité à Akpakpa et au retrait rapide muni d’un QR code.',
   },
   {
     shopId: 'shop-atelier-calavi',

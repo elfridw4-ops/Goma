@@ -140,10 +140,11 @@ export function MarketBestSellersView({
               </label>
               <input
                 id="bs-start-date"
+                name="startDate"
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-xs font-mono-tabular text-[#201F1C]"
+                className="rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-base sm:text-xs font-mono-tabular text-[#201F1C]"
               />
             </div>
             <div>
@@ -155,10 +156,11 @@ export function MarketBestSellersView({
               </label>
               <input
                 id="bs-end-date"
+                name="endDate"
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-xs font-mono-tabular text-[#201F1C]"
+                className="rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-base sm:text-xs font-mono-tabular text-[#201F1C]"
               />
             </div>
           </div>
@@ -246,7 +248,7 @@ export function MarketBestSellersView({
                       {p.name}
                     </p>
                     <p className="font-body text-xs text-[#78716C] truncate">
-                      {p.segment} · {p.shopName} · Stock restant : {p.stockCount}
+                      {p.segment} · <span translate="no">{p.shopName}</span> · Stock restant : {p.stockCount}
                     </p>
                   </div>
                 </div>

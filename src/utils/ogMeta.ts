@@ -1,5 +1,5 @@
-import { INITIAL_PRODUCTS, SEGMENT_VISUALS } from '../data/catalog';
-import type { MarketSegment, Product } from '../types/marketplace';
+import { INITIAL_PRODUCTS, INITIAL_SHOPS, SEGMENT_VISUALS } from '../data/catalog';
+import type { MarketSegment, Product, Shop } from '../types/marketplace';
 import { formatPriceFcfa } from './marketplaceLogic';
 
 export interface ResolvedOgMeta {
@@ -13,6 +13,16 @@ export interface ResolvedOgMeta {
   imageHeight: string;
   imageAlt: string;
   ogType: 'website' | 'product';
+}
+
+export function clampSeoText(text: string, maxLength: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+  const sliced = clean.slice(0, Math.max(1, maxLength - 1)).trimEnd();
+  const lastSpace = sliced.lastIndexOf(' ');
+  const base =
+    lastSpace > Math.floor(maxLength * 0.55) ? sliced.slice(0, lastSpace) : sliced;
+  return `${base}…`;
 }
 
 export function toShareImagePath(rawImagePath: string): string {
@@ -39,11 +49,17 @@ export function toAbsoluteShareImageUrl(rawImagePath: string, baseUrl: string): 
   return `${cleanBase}${normalizedPath.startsWith('/') ? '' : '/'}${normalizedPath}`;
 }
 
-export function normalizeBaseUrl(protoHeader?: string | string[], hostHeader?: string | string[]): string {
+export function normalizeBaseUrl(
+  protoHeader?: string | string[],
+  hostHeader?: string | string[],
+): string {
   const rawHost = Array.isArray(hostHeader) ? hostHeader[0] : hostHeader;
   const rawProto = Array.isArray(protoHeader) ? protoHeader[0] : protoHeader;
   const host = (rawHost || 'localhost:3000').split(',')[0].trim();
-  const defaultProto = host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https';
+  const defaultProto =
+    host.startsWith('localhost') || host.startsWith('127.0.0.1')
+      ? 'http'
+      : 'https';
   const proto = (rawProto || defaultProto).split(',')[0].trim();
   return `${proto}://${host}`;
 }
@@ -71,10 +87,10 @@ export function resolveOgMeta(options: {
   const search = parsedUrl.searchParams;
   const fullUrl = `${cleanBase}${pathname}${parsedUrl.search}`;
 
-  // Default Site-level OG metadata
-  let title = 'Goma — Delano Collection | Marketplace & Assistance IA';
+  // Default Site-level OG metadata (Title <= 60 chars, Description <= 160 chars)
+  let title = 'Goma — Delano Collection | Mode Neuf & Friperie au Bénin';
   let description =
-    'DELANO COLLECTION, votre référence en vêtements et accessoires sur la marketplace Goma avec assistance IA personnalisée au Bénin.';
+    'DELANO COLLECTION, votre marketplace de vêtements et accessoires neufs et friperie 1er choix au Bénin avec retrait point relais et Mobile Money.';
   let imageUrl = `${cleanBase}/og-image.jpg`;
   const imageType: 'image/jpeg' | 'image/png' = 'image/jpeg';
   let imageWidth = '1200';
@@ -85,7 +101,7 @@ export function resolveOgMeta(options: {
   if (pathname === '/' || pathname === '') {
     title = 'Goma — Delano Collection · Vitrine éditoriale';
     description =
-      'Découvrez l’univers de la maison Goma, ses collections exclusives Delano Collection et la marketplace au Bénin.';
+      'Découvrez l’univers de la maison Goma, ses collections Delano Collection et la marketplace au Bénin.';
   } else if (pathname === '/market' || pathname === '/market/') {
     const etat = search.get('etat');
     title =
@@ -97,7 +113,7 @@ export function resolveOgMeta(options: {
   } else if (pathname === '/market/meilleures-ventes') {
     title = 'Meilleures ventes — Marketplace Goma';
     description =
-      'Classement officiel des meilleures ventes sur Goma Bénin : pièces plébiscitées par période, quantités et chiffre d’affaires FCFA.';
+      'Classement officiel des meilleures ventes sur Goma Bénin : pièces plébiscitées, quantités et chiffre d’affaires FCFA.';
   } else if (pathname === '/market/catalogue' || pathname.startsWith('/market/shop/')) {
     const segmentParam = search.get('segment') as Exclude<MarketSegment, 'Tous'> | null;
     if (segmentParam && segmentParam in SEGMENT_VISUALS) {
@@ -115,27 +131,19 @@ export function resolveOgMeta(options: {
     } else {
       title = 'Catalogue complet — Marketplace Goma';
       description =
-        'Parcourez notre sélection rigoureuse de pièces neuves et de friperie validées par nos boutiques partenaires à Cotonou et Calavi.';
+        'Parcourez notre sélection rigoureuse de pièces neuves et friperie validées à Cotonou et Abomey-Calavi.';
     }
-  } else if (pathname === '/market/assistant') {
-    const tab = search.get('tab');
-    title =
-      tab === 'seller'
-        ? 'Vendre une pièce — Marketplace Goma'
-        : 'Conseiller Acheteur IA — Marketplace Goma';
-    description =
-      'Discutez avec l’assistant IA Goma pour trouver la silhouette parfaite ou mettre en ligne votre pièce en 2 minutes.';
   } else if (pathname === '/market/vendor') {
     title = 'Espace Vendeur — Marketplace Goma';
     description =
-      'Gérez votre boutique partenaire, votre catalogue, vos expéditions et vos retraits Mobile Money sur Goma.';
+      'Gérez votre boutique partenaire, votre stock, vos expéditions et vos retraits Mobile Money sur Goma.';
   } else if (pathname === '/admin') {
     title = 'Administration — Marketplace Goma';
     description =
       'Pilotage marketplace Goma : validation des boutiques, modération, commandes et retraits.';
   } else if (pathname === '/market/account') {
-    title = 'Mon compte & favoris — Marketplace Goma';
-    description = 'Suivez vos commandes, favoris et profil acheteur sur Goma Bénin.';
+    title = 'Mon Dressing & Favoris — Marketplace Goma';
+    description = 'Suivez vos favoris, tailles préférées, alertes stock, factures PDF et commandes sur Goma Bénin.';
   } else if (pathname === '/market/login') {
     title = 'Connexion — Marketplace Goma';
     description = 'Connectez-vous à votre espace Goma — Delano Collection.';
@@ -150,7 +158,10 @@ export function resolveOgMeta(options: {
 
     if (product) {
       const activeImg = product.images[imgIdx] ?? product.images[0];
-      title = `${product.name} — ${formatPriceFcfa(product.priceFcfa)} | Goma`;
+      const suffix = ` — ${formatPriceFcfa(product.priceFcfa)} | Goma`;
+      const maxNameLen = Math.max(12, 60 - suffix.length);
+      const safeName = clampSeoText(product.name, maxNameLen);
+      title = `${safeName}${suffix}`;
       description = `${product.description} · ${product.material} · Tailles : ${product.sizes.join(', ')} · Livraison Bénin.`;
       imageUrl = toAbsoluteShareImageUrl(activeImg, cleanBase);
       imageWidth = '960';
@@ -161,7 +172,7 @@ export function resolveOgMeta(options: {
       const customTitle = search.get('title');
       const customImg = search.get('imgUrl');
       if (customTitle) {
-        title = `${customTitle.slice(0, 80)} | Goma`;
+        title = `${clampSeoText(customTitle, 52)} | Goma`;
       } else {
         title = 'Article introuvable — Marketplace Goma';
         description =
@@ -182,8 +193,8 @@ export function resolveOgMeta(options: {
   }
 
   return {
-    title,
-    description,
+    title: clampSeoText(title, 60),
+    description: clampSeoText(description, 160),
     url: fullUrl,
     canonicalUrl: fullUrl,
     imageUrl,
@@ -192,6 +203,119 @@ export function resolveOgMeta(options: {
     imageHeight,
     imageAlt,
     ogType,
+  };
+}
+
+export function buildRouteJsonLd(options: {
+  requestPath: string;
+  baseUrl: string;
+  products?: Product[];
+  shops?: Shop[];
+}): Record<string, unknown> {
+  const cleanBase = options.baseUrl.replace(/\/+$/, '');
+  const products = options.products ?? INITIAL_PRODUCTS;
+  const shops = options.shops ?? INITIAL_SHOPS;
+
+  let pathname = '/';
+  try {
+    const parsed = new URL(
+      options.requestPath.startsWith('http')
+        ? options.requestPath
+        : `${cleanBase}${options.requestPath.startsWith('/') ? '' : '/'}${options.requestPath}`,
+    );
+    pathname = parsed.pathname;
+  } catch {
+    pathname = '/';
+  }
+
+  const breadcrumbs: Array<{ name: string; item: string }> = [
+    { name: 'Accueil', item: `${cleanBase}/` },
+  ];
+
+  if (pathname !== '/' && pathname !== '') {
+    breadcrumbs.push({ name: 'Marketplace', item: `${cleanBase}/market` });
+  }
+
+  if (pathname === '/market/catalogue') {
+    breadcrumbs.push({ name: 'Catalogue', item: `${cleanBase}/market/catalogue` });
+  } else if (pathname.startsWith('/market/shop/')) {
+    const shopId = decodeURIComponent(pathname.slice('/market/shop/'.length));
+    const shop = shops.find((s) => s.id === shopId);
+    breadcrumbs.push({ name: 'Catalogue', item: `${cleanBase}/market/catalogue` });
+    breadcrumbs.push({
+      name: shop?.name || 'Boutique partenaire',
+      item: `${cleanBase}${pathname}`,
+    });
+  } else if (pathname === '/market/meilleures-ventes') {
+    breadcrumbs.push({
+      name: 'Meilleures ventes',
+      item: `${cleanBase}/market/meilleures-ventes`,
+    });
+  } else if (pathname === '/market/cart') {
+    breadcrumbs.push({ name: 'Panier', item: `${cleanBase}/market/cart` });
+  } else if (pathname === '/market/account') {
+    breadcrumbs.push({ name: 'Mon Dressing', item: `${cleanBase}/market/account` });
+  } else if (pathname === '/market/login') {
+    breadcrumbs.push({ name: 'Connexion', item: `${cleanBase}/market/login` });
+  } else if (pathname === '/market/vendor') {
+    breadcrumbs.push({ name: 'Espace Vendeur', item: `${cleanBase}/market/vendor` });
+  } else if (pathname === '/admin') {
+    breadcrumbs.push({ name: 'Administration', item: `${cleanBase}/admin` });
+  }
+
+  const graph: Array<Record<string, unknown>> = [];
+
+  if (pathname.startsWith('/market/product/')) {
+    const productId = decodeURIComponent(pathname.slice('/market/product/'.length));
+    const product = products.find((p) => p.id === productId);
+    breadcrumbs.push({ name: 'Catalogue', item: `${cleanBase}/market/catalogue` });
+    breadcrumbs.push({
+      name: product ? product.name : 'Article introuvable',
+      item: `${cleanBase}${pathname}`,
+    });
+
+    if (product) {
+      graph.push({
+        '@type': 'Product',
+        name: product.name,
+        description: product.description,
+        sku: product.reference,
+        image: product.images.map((img) => toAbsoluteShareImageUrl(img, cleanBase)),
+        brand: {
+          '@type': 'Brand',
+          name: product.brand || product.shopName,
+        },
+        offers: {
+          '@type': 'Offer',
+          url: `${cleanBase}${pathname}`,
+          priceCurrency: 'XOF',
+          price: product.priceFcfa,
+          availability:
+            product.stockCount > 0
+              ? 'https://schema.org/InStock'
+              : 'https://schema.org/OutOfStock',
+          itemCondition:
+            product.condition === 'neuf'
+              ? 'https://schema.org/NewCondition'
+              : 'https://schema.org/UsedCondition',
+        },
+      });
+    }
+  }
+
+  graph.unshift({
+    '@type': 'BreadcrumbList',
+    itemListElement: breadcrumbs.map((crumb, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: crumb.name,
+      item: crumb.item,
+    })),
+  });
+
+  return {
+    '@context': 'https://schema.org',
+    '@graph': graph,
   };
 }
 
@@ -221,11 +345,18 @@ function upsertMetaTag(
   return html.replace('</head>', `  ${replacement}\n  </head>`);
 }
 
-export function injectOgIntoHtml(html: string, meta: ResolvedOgMeta, baseUrl: string): string {
+export function injectOgIntoHtml(
+  html: string,
+  meta: ResolvedOgMeta,
+  baseUrl: string,
+): string {
   const cleanBase = baseUrl.replace(/\/+$/, '');
   let next = html.replace(/https:\/\/goma-nine\.vercel\.app/g, cleanBase);
 
-  next = next.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtmlAttr(meta.title)}</title>`);
+  next = next.replace(
+    /<title>[\s\S]*?<\/title>/i,
+    `<title>${escapeHtmlAttr(meta.title)}</title>`,
+  );
   next = next.replace(
     /<link\s+rel=["']canonical["'][^>]*>/i,
     `<link rel="canonical" href="${escapeHtmlAttr(meta.canonicalUrl)}" />`,
@@ -246,6 +377,19 @@ export function injectOgIntoHtml(html: string, meta: ResolvedOgMeta, baseUrl: st
   next = upsertMetaTag(next, 'name', 'twitter:title', meta.title);
   next = upsertMetaTag(next, 'name', 'twitter:description', meta.description);
   next = upsertMetaTag(next, 'name', 'twitter:image', meta.imageUrl);
+
+  const dynamicJsonLd = JSON.stringify(
+    buildRouteJsonLd({ requestPath: meta.url, baseUrl: cleanBase }),
+  ).replace(/</g, '\\u003c');
+  const scriptTag = `<script id="goma-dynamic-jsonld" type="application/ld+json">${dynamicJsonLd}</script>`;
+  if (/<script\s+id=["']goma-dynamic-jsonld["'][^>]*>[\s\S]*?<\/script>/i.test(next)) {
+    next = next.replace(
+      /<script\s+id=["']goma-dynamic-jsonld["'][^>]*>[\s\S]*?<\/script>/i,
+      scriptTag,
+    );
+  } else {
+    next = next.replace('</head>', `    ${scriptTag}\n  </head>`);
+  }
 
   return next;
 }

@@ -20,6 +20,7 @@ test('firestore.rules exists and enforces RBAC, PII isolation, and atomic stock 
   assert.match(rules, /affectedKeys\(\)\.hasOnly\(\['stockCount', 'updatedAt'\]\)/);
   assert.match(rules, /incoming\(\)\.stockCount < existing\(\)\.stockCount/);
   assert.match(rules, /match \/audit_logs\/\{logId\}[\s\S]*allow update, delete: if false;/);
+  assert.match(rules, /match \/dressing\/\{uid\}/);
   assert.doesNotMatch(rules, /allow read, write: if true/);
   assert.doesNotMatch(rules, /allow write: if request\.auth != null;/);
 });
@@ -39,6 +40,7 @@ test('firebase-blueprint.json declares all core marketplace collections', () => 
     '/orders/{orderId}',
     '/payouts/{payoutId}',
     '/wishlists/{uid}',
+    '/dressing/{uid}',
     '/audit_logs/{logId}',
   ]) {
     assert.ok(paths.includes(required), `Missing collection in blueprint: ${required}`);

@@ -100,12 +100,22 @@
     font-optical-sizing: auto;
   }
 
+  h1, h2 {
+    text-wrap: balance;
+  }
+
   h1 {
     letter-spacing: -0.03em;
   }
 
   h2 {
     letter-spacing: -0.018em;
+  }
+
+  /* Cross-browser SVG wrapper transform origin (Safari compatibility) */
+  svg g {
+    transform-box: fill-box;
+    transform-origin: center;
   }
 }
 

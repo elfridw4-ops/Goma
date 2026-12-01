@@ -37,6 +37,7 @@ import type {
   CheckoutFormValues,
   CartItem,
   DeliveryMode,
+  DressingProfile,
   FulfillmentStatus,
   OrderConfirmation,
   PaymentStatus,
@@ -399,6 +400,67 @@ export const firebaseMarketplaceService = {
     }
   },
 
+  async syncDressingOnLogin(
+    uid: string,
+    guestDressing: DressingProfile,
+  ): Promise<DressingProfile> {
+    const ref = doc(db, 'dressing', uid);
+    try {
+      const snap = await getDoc(ref);
+      const remote = snap.exists()
+        ? (snap.data() as Partial<DressingProfile>)
+        : {};
+      const mergeIds = (a: string[] = [], b: string[] = [], maxLen: number) =>
+        Array.from(new Set([...a, ...b])).slice(0, maxLen);
+
+      const merged: DressingProfile = {
+        uid,
+        preferredSizes: mergeIds(
+          remote.preferredSizes,
+          guestDressing.preferredSizes,
+          30,
+        ),
+        preferredNeighborhoodId:
+          remote.preferredNeighborhoodId ||
+          guestDressing.preferredNeighborhoodId ||
+          'haie-vive',
+        recentlyViewedIds: mergeIds(
+          guestDressing.recentlyViewedIds,
+          remote.recentlyViewedIds,
+          40,
+        ),
+        restockAlertProductIds: mergeIds(
+          remote.restockAlertProductIds,
+          guestDressing.restockAlertProductIds,
+          100,
+        ),
+        updatedAt: new Date().toISOString(),
+      };
+      await setDoc(ref, merged);
+      return merged;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `dressing/${uid}`);
+    }
+  },
+
+  async saveDressingProfile(
+    uid: string,
+    profile: DressingProfile,
+  ): Promise<void> {
+    try {
+      await setDoc(doc(db, 'dressing', uid), {
+        uid,
+        preferredSizes: profile.preferredSizes.slice(0, 30),
+        preferredNeighborhoodId: profile.preferredNeighborhoodId || 'haie-vive',
+        recentlyViewedIds: profile.recentlyViewedIds.slice(0, 40),
+        restockAlertProductIds: profile.restockAlertProductIds.slice(0, 100),
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `dressing/${uid}`);
+    }
+  },
+
   async updateUserProfile(
     uid: string,
     profile: { fullName: string; phone: string; city: string; address: string },
@@ -464,13 +526,14 @@ export const firebaseMarketplaceService = {
       paymentStatus,
       fulfillmentStatus: 'pending',
       ...(fedapayTransactionId ? { fedapayTransactionId } : {}),
+      qrToken: `GOMA-QR-${orderNumber}`,
       subtotalFcfa: totals.subtotalFcfa,
       shippingFcfa: totals.shippingFcfa,
       totalFcfa: totals.totalFcfa,
       itemCount: totals.itemCount,
       estimatedDelivery:
         deliveryMode === 'pickup'
-          ? 'Retrait sous 24h en boutique'
+          ? 'Retrait sous 24h en point relais'
           : values.city === 'Parakou'
             ? '72h ouvrées'
             : '24 à 48h ouvrées',
@@ -668,6 +731,7 @@ export const firebaseMarketplaceService = {
           name: product.name,
           condition: product.condition,
           segment: product.segment,
+          ...(product.color ? { color: product.color } : {}),
           priceFcfa: product.priceFcfa,
           material: product.material,
           sizes: product.sizes,
@@ -677,6 +741,7 @@ export const firebaseMarketplaceService = {
           ...(product.imageBlurMap ? { imageBlurMap: product.imageBlurMap } : {}),
           description: product.description,
           geoCity: product.geoCity,
+          ...(product.pickupPointId ? { pickupPointId: product.pickupPointId } : {}),
           status: product.status ?? 'published',
           updatedAt: new Date().toISOString(),
         });

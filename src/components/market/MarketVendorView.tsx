@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import {
   Archive,
   CheckCircle2,
@@ -18,11 +18,13 @@ import type {
   OrderConfirmation,
   PayoutRequest,
   Product,
+  ProductColor,
   ProductCondition,
   SellerDraft,
   Shop,
   UserSession,
 } from '../../types/marketplace';
+import { deriveProductColor, PRODUCT_COLORS } from '../../utils/catalogHelpers';
 import {
   PAYMENT_METHOD_LABELS,
   createProductFromDraft,
@@ -30,6 +32,10 @@ import {
   validateSellerDraft,
 } from '../../utils/marketplaceLogic';
 import { compressAndUploadProductImageWithMeta } from '../../utils/imageUpload';
+import {
+  formatSubmitShortcutHint,
+  useUnsavedChangesWarning,
+} from '../../utils/uiHelpers';
 import { ResilientImage } from '../ResilientImage';
 
 interface MarketVendorViewProps {
@@ -68,6 +74,7 @@ const EMPTY_DRAFT: SellerDraft = {
   name: '',
   condition: 'frip',
   segment: 'Femme',
+  color: 'Sable',
   priceFcfa: '',
   stockCount: '1',
   material: '',
@@ -115,6 +122,17 @@ export function MarketVendorView({
   >('mtn_money');
   const [payoutBusy, setPayoutBusy] = useState(false);
   const [payoutMsg, setPayoutMsg] = useState<string | null>(null);
+  const [confirmArchiveId, setConfirmArchiveId] = useState<string | null>(null);
+
+  const isCatalogDraftDirty =
+    Boolean(canAccess) &&
+    tab === 'catalog' &&
+    !savingProduct &&
+    (draft.name.trim() !== '' ||
+      draft.description.trim() !== '' ||
+      draft.priceFcfa.trim() !== '' ||
+      draft.images.length > 0);
+  useUnsavedChangesWarning(isCatalogDraftDirty);
 
   if (!session) {
     return (
@@ -242,6 +260,7 @@ export function MarketVendorView({
       name: p.name,
       condition: p.condition,
       segment: p.segment,
+      color: deriveProductColor(p),
       priceFcfa: String(p.priceFcfa),
       stockCount: String(p.stockCount),
       material: p.material,
@@ -256,8 +275,7 @@ export function MarketVendorView({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleProductSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submitProductDraft = async () => {
     if (savingProduct) return;
     const validation = validateSellerDraft(draft);
     if (Object.keys(validation).length > 0) {
@@ -267,6 +285,7 @@ export function MarketVendorView({
     setErrors({});
     setSavingProduct(true);
     setFeedback(null);
+    const startedAt = Date.now();
     try {
       const product = createProductFromDraft(
         draft,
@@ -278,6 +297,10 @@ export function MarketVendorView({
         },
       );
       await onSaveProduct(product, Boolean(editingProductId));
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 320) {
+        await new Promise((r) => window.setTimeout(r, 320 - elapsed));
+      }
       setFeedback(
         editingProductId
           ? `Article « ${product.name} » mis à jour.`
@@ -293,6 +316,18 @@ export function MarketVendorView({
       );
     } finally {
       setSavingProduct(false);
+    }
+  };
+
+  const handleProductSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    await submitProductDraft();
+  };
+
+  const handleDescriptionKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      void submitProductDraft();
     }
   };
 
@@ -335,7 +370,7 @@ export function MarketVendorView({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#8A5A36] mb-1">
-              Boutique · {vendorShop?.name || session.fullName}
+              Boutique · <span translate="no">{vendorShop?.name || session.fullName}</span>
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C]">
               Espace Vendeur
@@ -442,13 +477,16 @@ export function MarketVendorView({
               </label>
               <input
                 id="v-name"
+                name="name"
                 type="text"
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm text-[#201F1C]"
+                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-base sm:text-sm text-[#201F1C]"
               />
               {errors.name && (
-                <p className="mt-1 text-xs text-[#991B1B]">{errors.name}</p>
+                <p aria-live="polite" className="mt-1 text-xs text-[#991B1B]">
+                  {errors.name}
+                </p>
               )}
             </div>
 
@@ -462,6 +500,7 @@ export function MarketVendorView({
                 </label>
                 <select
                   id="v-cond"
+                  name="condition"
                   value={draft.condition}
                   onChange={(e) => {
                     const next = e.target.value as ProductCondition;
@@ -472,7 +511,7 @@ export function MarketVendorView({
                       stockCount: next === 'frip' ? '1' : draft.stockCount,
                     });
                   }}
-                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm text-[#201F1C]"
+                  className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
                 >
                   <option value="frip">Friperie (1 pièce)</option>
                   <option value="neuf">Neuf</option>
@@ -487,6 +526,7 @@ export function MarketVendorView({
                 </label>
                 <select
                   id="v-seg"
+                  name="segment"
                   value={draft.segment}
                   onChange={(e) =>
                     setDraft({
@@ -494,7 +534,7 @@ export function MarketVendorView({
                       segment: e.target.value as Exclude<MarketSegment, 'Tous'>,
                     })
                   }
-                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm text-[#201F1C]"
+                  className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
                 >
                   {SEGMENTS.map((s) => (
                     <option key={s} value={s}>
@@ -515,16 +555,21 @@ export function MarketVendorView({
                 </label>
                 <input
                   id="v-price"
+                  name="priceFcfa"
                   type="number"
+                  inputMode="numeric"
+                  spellCheck={false}
                   min={100}
                   value={draft.priceFcfa}
                   onChange={(e) =>
                     setDraft({ ...draft, priceFcfa: e.target.value })
                   }
-                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm font-mono-tabular text-[#201F1C]"
+                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-base sm:text-sm font-mono-tabular text-[#201F1C]"
                 />
                 {errors.priceFcfa && (
-                  <p className="mt-1 text-xs text-[#991B1B]">{errors.priceFcfa}</p>
+                  <p aria-live="polite" className="mt-1 text-xs text-[#991B1B]">
+                    {errors.priceFcfa}
+                  </p>
                 )}
               </div>
               <div>
@@ -536,7 +581,10 @@ export function MarketVendorView({
                 </label>
                 <input
                   id="v-stock"
+                  name="stockCount"
                   type="number"
+                  inputMode="numeric"
+                  spellCheck={false}
                   min={0}
                   max={10000}
                   disabled={draft.isUniquePiece}
@@ -544,10 +592,12 @@ export function MarketVendorView({
                   onChange={(e) =>
                     setDraft({ ...draft, stockCount: e.target.value })
                   }
-                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm font-mono-tabular text-[#201F1C] disabled:bg-[#F5F3EF]"
+                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-base sm:text-sm font-mono-tabular text-[#201F1C] disabled:bg-[#F5F3EF]"
                 />
                 {errors.stockCount && (
-                  <p className="mt-1 text-xs text-[#991B1B]">{errors.stockCount}</p>
+                  <p aria-live="polite" className="mt-1 text-xs text-[#991B1B]">
+                    {errors.stockCount}
+                  </p>
                 )}
               </div>
             </div>
@@ -562,16 +612,19 @@ export function MarketVendorView({
                 </label>
                 <input
                   id="v-material"
+                  name="material"
                   type="text"
                   value={draft.material}
                   onChange={(e) =>
                     setDraft({ ...draft, material: e.target.value })
                   }
                   placeholder="Lin, Coton, Cuir…"
-                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm text-[#201F1C]"
+                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-base sm:text-sm text-[#201F1C]"
                 />
                 {errors.material && (
-                  <p className="mt-1 text-xs text-[#991B1B]">{errors.material}</p>
+                  <p aria-live="polite" className="mt-1 text-xs text-[#991B1B]">
+                    {errors.material}
+                  </p>
                 )}
               </div>
               <div>
@@ -583,13 +636,63 @@ export function MarketVendorView({
                 </label>
                 <input
                   id="v-sizes"
+                  name="sizesInput"
                   type="text"
+                  spellCheck={false}
                   value={draft.sizesInput}
                   onChange={(e) =>
                     setDraft({ ...draft, sizesInput: e.target.value })
                   }
                   placeholder="S, M, L ou 41"
-                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm font-mono-tabular text-[#201F1C]"
+                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-base sm:text-sm font-mono-tabular text-[#201F1C]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="v-color"
+                  className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                >
+                  Couleur dominante
+                </label>
+                <select
+                  id="v-color"
+                  name="color"
+                  value={draft.color}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      color: e.target.value as ProductColor,
+                    })
+                  }
+                  className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                >
+                  {PRODUCT_COLORS.map((color) => (
+                    <option key={color} value={color}>
+                      {color}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="v-city"
+                  className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                >
+                  Ville / Quartier
+                </label>
+                <input
+                  id="v-city"
+                  name="geoCity"
+                  type="text"
+                  value={draft.geoCity}
+                  onChange={(e) =>
+                    setDraft({ ...draft, geoCity: e.target.value })
+                  }
+                  placeholder="Cotonou, Calavi…"
+                  className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-base sm:text-sm text-[#201F1C]"
                 />
               </div>
             </div>
@@ -600,14 +703,15 @@ export function MarketVendorView({
                 Photos réelles ({draft.images.length}/6)
               </p>
               <div className="flex flex-wrap gap-2">
-                <label className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E7E2D9] bg-[#F5F3EF] px-3 py-2 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 rounded-[10px] border border-[#E7E2D9] bg-[#F5F3EF] px-3 py-2 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer">
                   {uploadingImage ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                   ) : (
                     <ImagePlus className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
                   )}
-                  <span>Importer photo</span>
+                  <span>Importer photo…</span>
                   <input
+                    name="productImageFile"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     className="sr-only"
@@ -616,18 +720,24 @@ export function MarketVendorView({
                 </label>
 
                 <div className="flex-1 flex gap-1.5 min-w-[180px]">
+                  <label htmlFor="v-img-url" className="sr-only">
+                    URL d’image externe
+                  </label>
                   <input
+                    id="v-img-url"
+                    name="imageUrlInput"
                     type="url"
+                    spellCheck={false}
                     value={imageUrlInput}
                     onChange={(e) => setImageUrlInput(e.target.value)}
                     placeholder="ou https://…"
-                    className="flex-1 rounded-[10px] border border-[#E7E2D9] px-2.5 py-1.5 text-xs text-[#201F1C]"
+                    className="flex-1 rounded-[10px] border border-[#E7E2D9] px-2.5 py-1.5 text-base sm:text-xs text-[#201F1C]"
                   />
                   <button
                     type="button"
                     onClick={handleAddImageUrl}
                     aria-label="Ajouter URL image"
-                    className="rounded-[10px] border border-[#E7E2D9] px-2.5 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-[10px] border border-[#E7E2D9] px-2.5 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] inline-flex items-center justify-center cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -639,12 +749,12 @@ export function MarketVendorView({
                   {draft.images.map((url, idx) => (
                     <div
                       key={`${url.slice(0, 24)}-${idx}`}
-                      className="relative w-16 h-16 rounded-lg overflow-hidden border border-[#E7E2D9]"
+                      className="relative w-20 h-20 sm:w-16 sm:h-16 rounded-lg overflow-hidden border border-[#E7E2D9]"
                     >
                       <ResilientImage
                         src={url}
                         lqip={draft.imageBlurMap?.[url]}
-                        sizes="64px"
+                        sizes="80px"
                         alt={`Aperçu ${idx + 1}`}
                         className="w-full h-full object-cover"
                       />
@@ -657,16 +767,18 @@ export function MarketVendorView({
                             images: prev.images.filter((_, i) => i !== idx),
                           }))
                         }
-                        className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-[#2B211B]/85 text-white flex items-center justify-center cursor-pointer"
+                        className="absolute top-0.5 right-0.5 w-8 h-8 sm:w-5 sm:h-5 rounded-full bg-[#2B211B]/85 text-white flex items-center justify-center cursor-pointer"
                       >
-                        <Trash2 className="w-3 h-3" aria-hidden="true" />
+                        <Trash2 className="w-3.5 h-3.5 sm:w-3 sm:h-3" aria-hidden="true" />
                       </button>
                     </div>
                   ))}
                 </div>
               )}
               {errors.images && (
-                <p className="text-xs text-[#991B1B]">{errors.images}</p>
+                <p aria-live="polite" className="text-xs text-[#991B1B]">
+                  {errors.images}
+                </p>
               )}
             </div>
 
@@ -679,20 +791,37 @@ export function MarketVendorView({
               </label>
               <textarea
                 id="v-desc"
+                name="description"
                 rows={3}
                 value={draft.description}
                 onChange={(e) =>
                   setDraft({ ...draft, description: e.target.value })
                 }
-                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm text-[#201F1C]"
+                onKeyDown={handleDescriptionKeyDown}
+                aria-describedby="v-desc-hint"
+                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-base sm:text-sm text-[#201F1C]"
               />
+              <p
+                id="v-desc-hint"
+                className="mt-1 text-[11px] font-mono-tabular text-[#78716C]"
+              >
+                {formatSubmitShortcutHint(
+                  editingProductId ? 'pour enregistrer' : 'pour publier',
+                )}
+              </p>
               {errors.description && (
-                <p className="mt-1 text-xs text-[#991B1B]">{errors.description}</p>
+                <p aria-live="polite" className="mt-1 text-xs text-[#991B1B]">
+                  {errors.description}
+                </p>
               )}
             </div>
 
             {feedback && (
-              <p className="rounded-lg bg-[#F2E9DA]/60 px-3 py-2 text-xs text-[#2B211B]">
+              <p
+                role="status"
+                aria-live="polite"
+                className="rounded-lg bg-[#F2E9DA]/60 px-3 py-2 text-xs text-[#2B211B]"
+              >
                 {feedback}
               </p>
             )}
@@ -700,13 +829,18 @@ export function MarketVendorView({
             <button
               type="submit"
               disabled={savingProduct}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#C08A2E] px-5 py-3 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] disabled:opacity-60 cursor-pointer"
+              aria-busy={savingProduct}
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#C08A2E] px-5 py-3 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] disabled:opacity-60 cursor-pointer"
             >
               {savingProduct && (
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
               )}
               <span>
-                {editingProductId ? 'Enregistrer les modifications' : 'Publier l’article'}
+                {savingProduct
+                  ? 'Enregistrement…'
+                  : editingProductId
+                    ? 'Enregistrer les modifications'
+                    : 'Publier l’article'}
               </span>
             </button>
           </form>
@@ -723,51 +857,78 @@ export function MarketVendorView({
                 </p>
               </div>
             ) : (
-              vendorProducts.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-xl border border-[#E7E2D9] bg-white p-3.5 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-14 h-14 rounded-lg overflow-hidden bg-[#F5F3EF] shrink-0">
-                      <ResilientImage
-                        src={item.images[0]}
-                        lqip={item.imageBlurMap?.[item.images[0]]}
-                        sizes="56px"
-                        alt={item.name}
-                        className="w-full h-full object-cover"
-                      />
+              vendorProducts.map((item) => {
+                const isConfirmingArchive = confirmArchiveId === item.id;
+                return (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-[#E7E2D9] bg-white p-3.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-14 h-14 rounded-lg overflow-hidden bg-[#F5F3EF] shrink-0">
+                        <ResilientImage
+                          src={item.images[0]}
+                          lqip={item.imageBlurMap?.[item.images[0]]}
+                          sizes="56px"
+                          alt={item.name}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-display text-sm font-bold text-[#201F1C] truncate">
+                          {item.name}
+                        </p>
+                        <p className="font-mono-tabular text-xs text-[#78716C]">
+                          <span className="whitespace-nowrap">
+                            {formatPriceFcfa(item.priceFcfa)}
+                          </span>{' '}
+                          · Stock : {item.stockCount} · {item.segment}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="font-display text-sm font-bold text-[#201F1C] truncate">
-                        {item.name}
-                      </p>
-                      <p className="font-mono-tabular text-xs text-[#78716C]">
-                        {formatPriceFcfa(item.priceFcfa)} · Stock : {item.stockCount} ·{' '}
-                        {item.segment}
-                      </p>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleEditProduct(item)}
+                        aria-label={`Modifier ${item.name}`}
+                        className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border border-[#E7E2D9] text-[#44403C] hover:border-[#8A5A36] cursor-pointer"
+                      >
+                        <Edit3 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      {!isConfirmingArchive ? (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmArchiveId(item.id)}
+                          aria-label={`Archiver ${item.name}`}
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border border-[#E7E2D9] text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
+                        >
+                          <Archive className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      ) : (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmArchiveId(null);
+                              void onArchiveProduct(item.id);
+                            }}
+                            className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-lg bg-[#991B1B] text-[11px] font-display font-bold text-white hover:bg-[#7F1D1D] cursor-pointer"
+                          >
+                            Archiver
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmArchiveId(null)}
+                            className="min-h-[44px] sm:min-h-0 px-2 py-1.5 rounded-lg border border-[#E7E2D9] text-[11px] font-display font-semibold text-[#44403C] cursor-pointer"
+                          >
+                            Annuler
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleEditProduct(item)}
-                      aria-label={`Modifier ${item.name}`}
-                      className="p-2 rounded-lg border border-[#E7E2D9] text-[#44403C] hover:border-[#8A5A36] cursor-pointer"
-                    >
-                      <Edit3 className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void onArchiveProduct(item.id)}
-                      aria-label={`Archiver ${item.name}`}
-                      className="p-2 rounded-lg border border-[#E7E2D9] text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
-                    >
-                      <Archive className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
@@ -855,12 +1016,15 @@ export function MarketVendorView({
               </label>
               <input
                 id="pay-amount"
+                name="amountFcfa"
                 type="number"
+                inputMode="numeric"
+                spellCheck={false}
                 min={1000}
                 value={payoutAmount}
                 onChange={(e) => setPayoutAmount(e.target.value)}
                 placeholder="15000"
-                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm font-mono-tabular text-[#201F1C]"
+                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-base sm:text-sm font-mono-tabular text-[#201F1C]"
               />
             </div>
 
@@ -873,13 +1037,14 @@ export function MarketVendorView({
               </label>
               <select
                 id="pay-provider"
+                name="provider"
                 value={payoutProvider}
                 onChange={(e) =>
                   setPayoutProvider(
                     e.target.value as 'mtn_money' | 'moov_money',
                   )
                 }
-                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm text-[#201F1C]"
+                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
               >
                 <option value="mtn_money">MTN Mobile Money</option>
                 <option value="moov_money">Moov Money</option>
@@ -895,24 +1060,36 @@ export function MarketVendorView({
               </label>
               <input
                 id="pay-phone"
+                name="mobileMoneyNumber"
                 type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                spellCheck={false}
                 value={payoutNumber}
                 onChange={(e) => setPayoutNumber(e.target.value)}
                 placeholder="+229 97 00 00 00"
-                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-sm font-mono-tabular text-[#201F1C]"
+                className="w-full rounded-[10px] border border-[#E7E2D9] px-3 py-2 text-base sm:text-sm font-mono-tabular text-[#201F1C]"
               />
             </div>
 
             {payoutMsg && (
-              <p className="text-xs font-body text-[#8A5A36]">{payoutMsg}</p>
+              <p role="status" aria-live="polite" className="text-xs font-body text-[#8A5A36]">
+                {payoutMsg}
+              </p>
             )}
 
             <button
               type="submit"
               disabled={payoutBusy}
-              className="w-full rounded-[10px] bg-[#2B211B] px-4 py-3 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] disabled:opacity-60 cursor-pointer"
+              aria-busy={payoutBusy}
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#2B211B] px-4 py-3 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] disabled:opacity-60 cursor-pointer"
             >
-              Envoyer la demande
+              {payoutBusy && (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              )}
+              <span>
+                {payoutBusy ? 'Envoi en cours…' : 'Envoyer la demande'}
+              </span>
             </button>
           </form>
 
@@ -930,12 +1107,14 @@ export function MarketVendorView({
                   className="rounded-xl border border-[#E7E2D9] bg-white p-4 flex items-center justify-between gap-4"
                 >
                   <div>
-                    <p className="font-mono-tabular text-sm font-bold text-[#201F1C]">
+                    <p className="font-mono-tabular text-sm font-bold text-[#201F1C] whitespace-nowrap">
                       {formatPriceFcfa(p.amountFcfa)}
                     </p>
                     <p className="font-body text-xs text-[#78716C]">
-                      {p.provider === 'mtn_money' ? 'MTN Money' : 'Moov Money'} ·{' '}
-                      {p.mobileMoneyNumber}
+                      <span translate="no">
+                        {p.provider === 'mtn_money' ? 'MTN Money' : 'Moov Money'}
+                      </span>{' '}
+                      · {p.mobileMoneyNumber}
                     </p>
                   </div>
                   <span className="inline-flex items-center gap-1 rounded-md bg-[#F2E9DA] px-2.5 py-1 font-mono-tabular text-xs font-semibold text-[#8A5A36]">

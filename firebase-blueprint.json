@@ -57,6 +57,10 @@
         "status": { "type": "string", "enum": ["pending_verification", "active", "suspended", "rejected"] },
         "rating": { "type": "number" },
         "reviewCount": { "type": "number" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "pickupAddress": { "type": "string" },
+        "pickupHours": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -76,6 +80,7 @@
         "ownerUid": { "type": "string" },
         "condition": { "type": "string", "enum": ["neuf", "frip"] },
         "segment": { "type": "string", "enum": ["Homme", "Femme", "Chaussure", "Sacs", "Bijoux", "Enfant", "Accessoires"] },
+        "color": { "type": "string", "enum": ["Noir", "Ivoire", "Sable", "Moutarde", "Argile", "Indigo", "Cognac", "Olive"] },
         "priceFcfa": { "type": "number" },
         "material": { "type": "string" },
         "origin": { "type": "string" },
@@ -87,6 +92,9 @@
         "imageBlurMap": { "type": "object", "additionalProperties": { "type": "string" } },
         "description": { "type": "string" },
         "geoCity": { "type": "string" },
+        "pickupPointId": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
         "paymentMethods": { "type": "array", "items": { "type": "string" } },
         "publishedAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -128,6 +136,7 @@
         "paymentStatus": { "type": "string", "enum": ["pending", "paid", "cod_confirmed", "failed", "refunded"] },
         "fulfillmentStatus": { "type": "string", "enum": ["pending", "preparing", "shipped", "delivered", "cancelled", "disputed"] },
         "fedapayTransactionId": { "type": "string" },
+        "qrToken": { "type": "string" },
         "subtotalFcfa": { "type": "number" },
         "shippingFcfa": { "type": "number" },
         "totalFcfa": { "type": "number" },
@@ -166,6 +175,20 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "productIds"]
+    },
+    "DressingProfile": {
+      "title": "DressingProfile",
+      "description": "Mon Dressing user preferences: preferred sizes, restock alerts, and recently viewed items",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "preferredSizes": { "type": "array", "items": { "type": "string" } },
+        "preferredNeighborhoodId": { "type": "string" },
+        "recentlyViewedIds": { "type": "array", "items": { "type": "string" } },
+        "restockAlertProductIds": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "preferredSizes", "recentlyViewedIds", "restockAlertProductIds"]
     },
     "AuditLog": {
       "title": "AuditLog",
@@ -220,6 +243,10 @@
     "/wishlists/{uid}": {
       "schema": { "$ref": "#/entities/Wishlist" },
       "description": "Per-user favorites list"
+    },
+    "/dressing/{uid}": {
+      "schema": { "$ref": "#/entities/DressingProfile" },
+      "description": "Per-user Mon Dressing preferences, sizes, recently viewed, and restock alerts"
     },
     "/audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },

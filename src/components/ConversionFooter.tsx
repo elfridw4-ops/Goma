@@ -16,7 +16,7 @@ export function ConversionFooter({ onEnterMarketplace }: ConversionFooterProps) 
             </h2>
             <p className="font-body text-sm sm:text-base text-[#F2E9DA]/80">
               Parcourez les pièces neuves <span translate="no">Delano Collection</span>, la friperie
-              sélectionnée au premier choix et le conseiller IA en FCFA.
+              sélectionnée au premier choix et les points relais en FCFA.
             </p>
           </div>
 

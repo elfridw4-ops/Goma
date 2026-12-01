@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Flame, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flame, MapPin } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import {
   AUTH_LOOKBOOK_IMAGE,
@@ -35,7 +35,7 @@ interface MarketHomeViewProps {
   onGoCatalogueByCondition: () => void;
   onGoNewArrivals: () => void;
   onGoBestSellers: () => void;
-  onGoAssistant: (tab: 'buyer' | 'seller') => void;
+  onGoAccount: () => void;
 }
 
 const SEGMENTS: Exclude<MarketSegment, 'Tous'>[] = [
@@ -61,30 +61,39 @@ export function MarketHomeView({
   onGoCatalogueByCondition,
   onGoNewArrivals,
   onGoBestSellers,
-  onGoAssistant,
+  onGoAccount,
 }: MarketHomeViewProps) {
   const [bannerIdx, setBannerIdx] = useState(condition === 'frip' ? 0 : 1);
-  const [isBannerPaused, setIsBannerPaused] = useState(false);
+  const [isBannerHoveredOrFocused, setIsBannerHoveredOrFocused] = useState(false);
+  const [isBannerManuallyPaused, setIsBannerManuallyPaused] = useState(false);
+  const [bannerAnnouncement, setBannerAnnouncement] = useState('');
   const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
-    if (shouldReduceMotion || isBannerPaused || MARKET_BANNERS.length <= 1) {
+    if (
+      shouldReduceMotion ||
+      isBannerHoveredOrFocused ||
+      isBannerManuallyPaused ||
+      MARKET_BANNERS.length <= 1
+    ) {
       return;
     }
     const timer = window.setInterval(() => {
       setBannerIdx((prev) => (prev + 1) % MARKET_BANNERS.length);
     }, 4500);
     return () => window.clearInterval(timer);
-  }, [isBannerPaused, shouldReduceMotion]);
+  }, [isBannerHoveredOrFocused, isBannerManuallyPaused, shouldReduceMotion]);
 
   const goPrevBanner = () => {
-    setBannerIdx(
-      (prev) => (prev - 1 + MARKET_BANNERS.length) % MARKET_BANNERS.length,
-    );
+    const next = (bannerIdx - 1 + MARKET_BANNERS.length) % MARKET_BANNERS.length;
+    setBannerIdx(next);
+    setBannerAnnouncement(MARKET_BANNERS[next].title);
   };
 
   const goNextBanner = () => {
-    setBannerIdx((prev) => (prev + 1) % MARKET_BANNERS.length);
+    const next = (bannerIdx + 1) % MARKET_BANNERS.length;
+    setBannerIdx(next);
+    setBannerAnnouncement(MARKET_BANNERS[next].title);
   };
 
   const publishedProducts = products
@@ -112,21 +121,24 @@ export function MarketHomeView({
         aria-label="Sélection mise en avant"
         aria-roledescription="carousel"
         className="space-y-3"
-        onMouseEnter={() => setIsBannerPaused(true)}
-        onMouseLeave={() => setIsBannerPaused(false)}
-        onFocus={() => setIsBannerPaused(true)}
+        onMouseEnter={() => setIsBannerHoveredOrFocused(true)}
+        onMouseLeave={() => setIsBannerHoveredOrFocused(false)}
+        onFocus={() => setIsBannerHoveredOrFocused(true)}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-            setIsBannerPaused(false);
+            setIsBannerHoveredOrFocused(false);
           }
         }}
       >
+        <p className="sr-only" aria-live="polite">
+          {bannerAnnouncement}
+        </p>
         <div className="relative overflow-hidden rounded-2xl bg-[#C08A2E] text-[#201F1C] border border-[#8A5A36]/25 shadow-layer-sm">
           <div
             className={`flex ${
               shouldReduceMotion
                 ? ''
-                : 'transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                : 'transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]'
             }`}
             style={{ transform: `translateX(-${bannerIdx * 100}%)` }}
           >
@@ -145,7 +157,7 @@ export function MarketHomeView({
                     <h1 className="font-display text-2xl sm:text-[1.75rem] lg:text-3xl font-extrabold leading-tight text-[#201F1C] [text-wrap:balance]">
                       {banner.title}
                     </h1>
-                    <p className="font-body text-sm sm:text-base text-[#2B211B]/90 max-w-lg line-clamp-2">
+                    <p className="font-body text-sm sm:text-base text-[#2B211B]/90 max-w-lg">
                       {banner.subtitle}
                     </p>
                     <div className="pt-1">
@@ -156,7 +168,7 @@ export function MarketHomeView({
                           onChangeCondition(banner.condition);
                           onGoCatalogueByCondition();
                         }}
-                        className="inline-flex items-center gap-2 rounded-[10px] bg-[#2B211B] px-4 py-2.5 text-xs sm:text-sm font-display font-semibold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-[10px] bg-[#2B211B] px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs sm:text-sm font-display font-semibold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
                       >
                         <span>{banner.ctaLabel}</span>
                         <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -179,14 +191,14 @@ export function MarketHomeView({
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-2">
+        <div className="flex items-center justify-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={goPrevBanner}
             aria-label="Bannière précédente"
-            className="w-7 h-7 rounded-full border border-[#E7E2D9] bg-white text-[#44403C] flex items-center justify-center hover:border-[#8A5A36] hover:text-[#201F1C] transition-colors cursor-pointer"
+            className="w-11 h-11 sm:w-8 sm:h-8 rounded-full border border-[#E7E2D9] bg-white text-[#44403C] flex items-center justify-center hover:border-[#8A5A36] hover:text-[#201F1C] active:scale-[0.95] transition-[border-color,color,transform] duration-150 cursor-pointer"
           >
-            <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <ChevronLeft className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
           </button>
 
           <div className="flex items-center gap-1">
@@ -196,8 +208,11 @@ export function MarketHomeView({
                 type="button"
                 aria-label={`Afficher la bannière ${idx + 1}`}
                 aria-pressed={idx === bannerIdx}
-                onClick={() => setBannerIdx(idx)}
-                className="min-w-[28px] min-h-[28px] flex items-center justify-center px-1 cursor-pointer"
+                onClick={() => {
+                  setBannerIdx(idx);
+                  setBannerAnnouncement(banner.title);
+                }}
+                className="min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center px-1 cursor-pointer"
               >
                 <span
                   aria-hidden="true"
@@ -213,10 +228,26 @@ export function MarketHomeView({
             type="button"
             onClick={goNextBanner}
             aria-label="Bannière suivante"
-            className="w-7 h-7 rounded-full border border-[#E7E2D9] bg-white text-[#44403C] flex items-center justify-center hover:border-[#8A5A36] hover:text-[#201F1C] transition-colors cursor-pointer"
+            className="w-11 h-11 sm:w-8 sm:h-8 rounded-full border border-[#E7E2D9] bg-white text-[#44403C] flex items-center justify-center hover:border-[#8A5A36] hover:text-[#201F1C] active:scale-[0.95] transition-[border-color,color,transform] duration-150 cursor-pointer"
           >
-            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+            <ChevronRight className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
           </button>
+
+          {!shouldReduceMotion && (
+            <button
+              type="button"
+              onClick={() => setIsBannerManuallyPaused((p) => !p)}
+              aria-pressed={isBannerManuallyPaused}
+              aria-label={
+                isBannerManuallyPaused
+                  ? 'Reprendre le défilement des bannières'
+                  : 'Mettre en pause le défilement des bannières'
+              }
+              className="ml-1 px-2.5 min-h-[44px] sm:min-h-[32px] rounded-full border border-[#E7E2D9] bg-white text-[11px] font-mono-tabular font-semibold text-[#44403C] hover:border-[#8A5A36] hover:text-[#201F1C] active:scale-[0.97] transition-[border-color,color,transform] duration-150 cursor-pointer"
+            >
+              {isBannerManuallyPaused ? 'Lire' : 'Pause'}
+            </button>
+          )}
         </div>
       </section>
 
@@ -233,7 +264,7 @@ export function MarketHomeView({
             type="button"
             data-testid="home-see-all-categories"
             onClick={onGoCatalogueAll}
-            className="inline-flex items-center gap-0.5 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer"
+            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer"
           >
             <span>Tout voir</span>
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -298,7 +329,7 @@ export function MarketHomeView({
             type="button"
             data-testid="home-see-all-new"
             onClick={onGoNewArrivals}
-            className="inline-flex items-center gap-0.5 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer shrink-0"
+            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer shrink-0"
           >
             <span>Tout voir</span>
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -313,7 +344,7 @@ export function MarketHomeView({
             <button
               type="button"
               onClick={onGoCatalogueAll}
-              className="font-display text-xs font-semibold text-[#8A5A36] underline underline-offset-4 cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[44px] sm:min-h-0 px-3 font-display text-xs font-semibold text-[#8A5A36] underline underline-offset-4 cursor-pointer"
             >
               Explorer tout le catalogue
             </button>
@@ -353,7 +384,7 @@ export function MarketHomeView({
             type="button"
             data-testid="home-see-all-bestsellers"
             onClick={onGoBestSellers}
-            className="inline-flex items-center gap-0.5 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer shrink-0"
+            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer shrink-0"
           >
             <span>Tout voir</span>
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -378,7 +409,7 @@ export function MarketHomeView({
             <button
               type="button"
               onClick={onGoBestSellers}
-              className="rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2 text-xs font-display font-semibold text-[#201F1C] hover:border-[#C08A2E] shrink-0 cursor-pointer"
+              className="rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold text-[#201F1C] hover:border-[#C08A2E] active:scale-[0.97] transition-[border-color,transform] duration-150 shrink-0 cursor-pointer"
             >
               Ouvrir le classement
             </button>
@@ -420,7 +451,7 @@ export function MarketHomeView({
             type="button"
             data-testid="home-see-all-condition"
             onClick={onGoCatalogueByCondition}
-            className="inline-flex items-center gap-0.5 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer"
+            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer"
           >
             <span>Tout voir</span>
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -440,35 +471,34 @@ export function MarketHomeView({
         </div>
       </section>
 
-      {/* Integrated AI Assistant & Seller Studio entry */}
+      {/* Mon Dressing & Retrait Express */}
       <section className="overflow-hidden rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF] grid grid-cols-1 md:grid-cols-12 items-stretch">
         <div className="md:col-span-8 p-6 sm:p-8 flex flex-col justify-center space-y-4">
           <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-[#8A5A36]">
-            <Sparkles className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
-            <span>Assistant IA Goma</span>
+            <MapPin className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+            <span>Mon Dressing &amp; Points Relais Bénin</span>
           </div>
           <h2 className="font-display text-xl sm:text-2xl font-bold text-[#201F1C]">
-            Besoin d’un conseil style ou de publier un article ?
+            Vos tailles sauvegardées, alertes de retour en stock et retrait gratuit
           </h2>
           <p className="font-body text-sm text-[#44403C] max-w-xl">
-            Notre conseiller vous aide à choisir selon votre budget et
-            rédige vos fiches vendeur en moins d’une minute.
+            Enregistrez vos mensurations dans Mon Dressing, repérez les pièces près de votre quartier et commandez en 3 étapes avec Mobile Money et reçu QR.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
-              onClick={() => onGoAssistant('buyer')}
-              className="rounded-[10px] bg-[#8A5A36] px-4 py-2.5 text-xs sm:text-sm font-display font-semibold text-[#FDFCFB] hover:bg-[#74492A] active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
+              onClick={onGoAccount}
+              className="rounded-[10px] bg-[#8A5A36] px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs sm:text-sm font-display font-semibold text-[#FDFCFB] hover:bg-[#74492A] active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
             >
-              Conseiller acheteur IA
+              Ouvrir Mon Dressing
             </button>
             <button
               type="button"
-              onClick={() => onGoAssistant('seller')}
-              className="rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2.5 text-xs sm:text-sm font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 cursor-pointer"
+              onClick={onGoCatalogueAll}
+              className="rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs sm:text-sm font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 cursor-pointer"
             >
-              Vendre une pièce
+              Filtrer près de chez moi
             </button>
           </div>
         </div>

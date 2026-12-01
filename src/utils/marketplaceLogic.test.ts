@@ -81,6 +81,28 @@ test('filterAndSortProducts filters by Neuf/Frip condition, segment and search q
     sortBy: 'featured',
   });
   assert.ok(robeSearch.some((p) => p.id === 'frip-robe-taille-m'));
+
+  const filteredByPriceColorStock = filterAndSortProducts(INITIAL_PRODUCTS, {
+    condition: 'all',
+    segment: 'Tous',
+    query: '',
+    sizes: ['M'],
+    minPriceFcfa: 1000,
+    maxPriceFcfa: 15000,
+    inStockOnly: true,
+    sortBy: 'distance',
+    userCoords: { lat: 6.3556, lng: 2.3982 },
+  });
+  assert.ok(filteredByPriceColorStock.length > 0);
+  assert.ok(
+    filteredByPriceColorStock.every(
+      (p) =>
+        p.stockCount > 0 &&
+        p.priceFcfa >= 1000 &&
+        p.priceFcfa <= 15000 &&
+        p.sizes.includes('M'),
+    ),
+  );
 });
 
 test('cart enforces unique piece max quantity = 1 and prevents adding out-of-stock items', () => {
@@ -158,6 +180,7 @@ test('validateLoginForm, validateCheckoutForm and validateSellerDraft validate p
     name: 'Jean Vintage Délavé',
     condition: 'frip' as const,
     segment: 'Homme' as const,
+    color: 'Indigo' as const,
     priceFcfa: '1770',
     stockCount: '1',
     material: 'Denim 100% coton',
@@ -209,28 +232,42 @@ test('wishlist supports local toggling and deduplicated account synchronization 
   ]);
 });
 
-test('URL search state serializes and parses filters, nouveautes, and assistant tab safely', () => {
+test('URL search state serializes and parses extended catalogue filters safely without AI tab', () => {
   const url = buildUrlWithSearchState('/market/catalogue', {
     etat: 'neuf',
     segment: 'Femme',
     filter: 'nouveautes',
     q: 'lin',
-    sort: 'price-asc',
+    size: 'M',
+    color: 'Moutarde',
+    pmin: 2000,
+    pmax: 25000,
+    stock: true,
+    near: 'haie-vive',
+    dist: 10,
+    sort: 'distance',
   });
   assert.equal(
     url,
-    '/market/catalogue?etat=neuf&segment=Femme&filter=nouveautes&q=lin&sort=price-asc',
+    '/market/catalogue?etat=neuf&segment=Femme&filter=nouveautes&q=lin&size=M&color=Moutarde&pmin=2000&pmax=25000&stock=1&near=haie-vive&dist=10&sort=distance',
   );
 
   const parsed = parseUrlSearchState(
-    '?etat=neuf&segment=Femme&filter=nouveautes&q=lin&sort=price-asc',
+    '?etat=neuf&segment=Femme&filter=nouveautes&q=lin&size=M&color=Moutarde&pmin=2000&pmax=25000&stock=1&near=haie-vive&dist=10&sort=distance',
   );
   assert.deepEqual(parsed, {
     etat: 'neuf',
     segment: 'Femme',
     filter: 'nouveautes',
     q: 'lin',
-    sort: 'price-asc',
+    size: 'M',
+    color: 'Moutarde',
+    pmin: 2000,
+    pmax: 25000,
+    stock: true,
+    near: 'haie-vive',
+    dist: 10,
+    sort: 'distance',
   });
 
   const cleanDefaultUrl = buildUrlWithSearchState('/market/catalogue', {
@@ -243,7 +280,7 @@ test('URL search state serializes and parses filters, nouveautes, and assistant 
 
   assert.deepEqual(
     parseUrlSearchState('?etat=invalid&segment=Unknown&tab=seller'),
-    { tab: 'seller' },
+    {},
   );
 });
 

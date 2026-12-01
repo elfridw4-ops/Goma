@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Bell,
+  BellRing,
   Check,
   ChevronLeft,
   ChevronRight,
   Heart,
   Loader2,
   Share2,
-  Sparkles,
   Star,
   Store,
   Truck,
@@ -17,11 +18,14 @@ import {
 import type {
   DeliveryCheckResult,
   DeliveryMode,
+  GeoCoordinates,
   Product,
   ProductReview,
   Shop,
   UserSession,
 } from '../../types/marketplace';
+import { COLOR_HEX_MAP, deriveProductColor } from '../../utils/catalogHelpers';
+import { getProductRelayPoint } from '../../utils/geoDistance';
 import {
   BENIN_CITIES,
   PAYMENT_METHOD_LABELS,
@@ -30,29 +34,44 @@ import {
 } from '../../utils/marketplaceLogic';
 import { INITIAL_PRODUCTS } from '../../data/catalog';
 import { toAbsoluteShareImageUrl } from '../../utils/ogMeta';
+import {
+  formatSubmitShortcutHint,
+  useUnsavedChangesWarning,
+} from '../../utils/uiHelpers';
 import { useModalAccessibility } from '../../utils/useModalAccessibility';
 import { soundFx } from '../../utils/soundService';
 import { PaymentMethodIcon } from '../icons/BrandIcons';
 import { ResilientImage } from '../ResilientImage';
 import { ProductCard } from './ProductCard';
+import { ProductSharePanel } from './ProductSharePanel';
+import { RelayPointMap } from './RelayPointMap';
 
 interface ProductDetailViewProps {
   product: Product;
   shop: Shop | null;
+  shops: Shop[];
   session: UserSession | null;
   similarProducts: Product[];
   prevProduct: Product | null;
   nextProduct: Product | null;
   isWishlisted: boolean;
+  hasRestockAlert: boolean;
   wishlistIds: string[];
   liveReviews?: ProductReview[];
+  selectedOriginId: string;
+  userCoords: GeoCoordinates | null;
+  geoPending?: boolean;
+  geoError?: string | null;
+  onSelectOrigin: (neighborhoodId: string, coords: GeoCoordinates) => void;
+  onUseGeolocation: () => void;
   onBack: () => void;
   onSelectProduct: (product: Product) => void;
   onToggleWishlist: (productId: string) => void;
+  onToggleRestockAlert: (productId: string) => void;
   onViewShop: (shopId: string) => void;
   onAddToCart: (product: Product, size: string) => void;
   onBuyNow: (product: Product, size: string) => void;
-  onAskAiAboutProduct: (product: Product) => void;
+  onToast?: (message: string) => void;
   onSubmitReview?: (params: {
     productId: string;
     rating: number;
@@ -64,20 +83,29 @@ interface ProductDetailViewProps {
 export function ProductDetailView({
   product,
   shop,
+  shops,
   session,
   similarProducts,
   prevProduct,
   nextProduct,
   isWishlisted,
+  hasRestockAlert,
   wishlistIds,
   liveReviews = [],
+  selectedOriginId,
+  userCoords,
+  geoPending = false,
+  geoError = null,
+  onSelectOrigin,
+  onUseGeolocation,
   onBack,
   onSelectProduct,
   onToggleWishlist,
+  onToggleRestockAlert,
   onViewShop,
   onAddToCart,
   onBuyNow,
-  onAskAiAboutProduct,
+  onToast,
   onSubmitReview,
   onRequireLogin,
 }: ProductDetailViewProps) {
@@ -109,6 +137,7 @@ export function ProductDetailView({
   }, []);
 
   useModalAccessibility(zoomOpen, closeZoom, zoomCloseBtnRef);
+  useUnsavedChangesWarning(reviewComment.trim().length > 0 && !reviewSubmitting);
 
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('img');
@@ -128,6 +157,12 @@ export function ProductDetailView({
   const isOutOfStock = product.stockCount <= 0;
   const images = product.images.length > 0 ? product.images : [''];
   const currentImage = images[imageIdx] ?? images[0];
+  const colorName = deriveProductColor(product);
+  const colorHex = COLOR_HEX_MAP[colorName];
+  const relayPoint = useMemo(
+    () => getProductRelayPoint(product, shops),
+    [product, shops],
+  );
 
   const allReviews = [
     ...addedReviews,
@@ -216,13 +251,13 @@ export function ProductDetailView({
     );
   };
 
-  const handleReviewSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!onSubmitReview || !session) return;
+  const submitReview = async () => {
+    if (!onSubmitReview || !session || reviewSubmitting) return;
     if (reviewComment.trim().length < 5) {
       setReviewError('Écrivez au moins 5 caractères pour partager votre avis.');
       return;
     }
+    const startedAt = Date.now();
     setReviewError(null);
     setReviewSubmitting(true);
     try {
@@ -231,6 +266,10 @@ export function ProductDetailView({
         rating: reviewRating,
         comment: reviewComment.trim(),
       });
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 320) {
+        await new Promise((r) => window.setTimeout(r, 320 - elapsed));
+      }
       setAddedReviews((prev) => [created, ...prev]);
       setReviewComment('');
       setReviewRating(5);
@@ -244,6 +283,11 @@ export function ProductDetailView({
     } finally {
       setReviewSubmitting(false);
     }
+  };
+
+  const handleReviewSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    await submitReview();
   };
 
   return (
@@ -266,7 +310,7 @@ export function ProductDetailView({
                 type="button"
                 onClick={onBack}
                 aria-label="Retour"
-                className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#FDFCFB]/90 backdrop-blur-xs border border-[#E7E2D9] text-[#201F1C] hover:bg-white cursor-pointer"
+                className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-[#FDFCFB]/92 border border-[#E7E2D9] text-[#201F1C] hover:bg-white active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -279,7 +323,7 @@ export function ProductDetailView({
                     isWishlisted ? 'Retirer des favoris' : 'Ajouter aux favoris'
                   }
                   aria-pressed={isWishlisted}
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#FDFCFB]/90 backdrop-blur-xs border border-[#E7E2D9] text-[#201F1C] hover:bg-white cursor-pointer"
+                  className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-[#FDFCFB]/92 border border-[#E7E2D9] text-[#201F1C] hover:bg-white active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
                   <Heart
                     className={`w-4 h-4 ${
@@ -297,7 +341,7 @@ export function ProductDetailView({
                       ? 'Lien de la pièce copié'
                       : 'Copier le lien de cette pièce'
                   }
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#FDFCFB]/90 backdrop-blur-xs border border-[#E7E2D9] text-[#201F1C] hover:bg-white cursor-pointer"
+                  className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-[#FDFCFB]/92 border border-[#E7E2D9] text-[#201F1C] hover:bg-white active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
                   {shareCopied ? (
                     <Check className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
@@ -310,7 +354,7 @@ export function ProductDetailView({
                   type="button"
                   onClick={() => setZoomOpen(true)}
                   aria-label="Agrandir la photo"
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#FDFCFB]/90 backdrop-blur-xs border border-[#E7E2D9] text-[#201F1C] hover:bg-white cursor-pointer"
+                  className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-[#FDFCFB]/92 border border-[#E7E2D9] text-[#201F1C] hover:bg-white active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
                   <ZoomIn className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -400,19 +444,23 @@ export function ProductDetailView({
                 {formatPriceFcfa(product.priceFcfa)}
               </span>
               <span className="font-body text-xs sm:text-sm text-[#78716C]">
-                Livraison offerte dès 25 000 F (sinon 1 000 F) · Retrait boutique 0 F
+                Livraison offerte dès{' '}
+                <span className="whitespace-nowrap">25 000 F</span> (sinon{' '}
+                <span className="whitespace-nowrap">1 000 F</span>) · Retrait boutique{' '}
+                <span className="whitespace-nowrap">0 F</span>
               </span>
             </div>
           </div>
 
-          {/* 3-card attributes */}
-          <div className="grid grid-cols-3 gap-2.5">
+          {/* 4-card attributes */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-3">
               <p className="font-mono-tabular text-[10px] uppercase text-[#78716C] mb-1">
                 Taille
               </p>
               {product.sizes.length > 1 ? (
                 <select
+                  name="size"
                   aria-label="Choisir la taille"
                   value={selectedSize}
                   onChange={(e) => setSelectedSize(e.target.value)}
@@ -433,6 +481,20 @@ export function ProductDetailView({
 
             <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-3">
               <p className="font-mono-tabular text-[10px] uppercase text-[#78716C] mb-1">
+                Couleur
+              </p>
+              <p className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#201F1C] truncate">
+                <span
+                  aria-hidden="true"
+                  className="w-3 h-3 rounded-full border border-[#201F1C]/25 shrink-0"
+                  style={{ backgroundColor: colorHex }}
+                />
+                <span>{colorName}</span>
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-3">
+              <p className="font-mono-tabular text-[10px] uppercase text-[#78716C] mb-1">
                 Catégorie
               </p>
               <p className="font-display text-sm font-bold text-[#201F1C] truncate">
@@ -448,6 +510,44 @@ export function ProductDetailView({
                 {product.reference}
               </p>
             </div>
+          </div>
+
+          {/* Restock Alert Banner */}
+          <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF]/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0 flex-1">
+              <p className="font-display text-xs font-bold text-[#201F1C]">
+                {isOutOfStock
+                  ? 'Article temporairement épuisé'
+                  : 'Suivi de disponibilité Mon Dressing'}
+              </p>
+              <p className="font-body text-[11px] text-[#5C4433]">
+                {hasRestockAlert
+                  ? 'Alerte active : vous serez prévenu dès le prochain réapprovisionnement.'
+                  : 'Activez une alerte pour être averti dès qu’un nouvel exemplaire arrive.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="restock-alert-toggle"
+              aria-pressed={hasRestockAlert}
+              onClick={() => onToggleRestockAlert(product.id)}
+              className={`inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold cursor-pointer active:scale-[0.97] transition-[background-color,border-color,transform] shrink-0 ${
+                hasRestockAlert
+                  ? 'border-[#C08A2E] bg-[#C08A2E] text-[#201F1C]'
+                  : 'border-[#E7E2D9] bg-white text-[#2B211B] hover:border-[#8A5A36]'
+              }`}
+            >
+              {hasRestockAlert ? (
+                <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Bell className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
+              )}
+              <span>
+                {hasRestockAlert
+                  ? 'Alerte réappro activée'
+                  : 'Me prévenir du réapprovisionnement'}
+              </span>
+            </button>
           </div>
 
           {/* Desktop Action Buttons */}
@@ -474,18 +574,18 @@ export function ProductDetailView({
           </div>
 
           {/* Shop Card */}
-          <div className="rounded-xl border border-[#E7E2D9] bg-white p-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="rounded-xl border border-[#E7E2D9] bg-white p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
               <div className="w-10 h-10 rounded-xl bg-[#F2E9DA] border border-[#E7E2D9] flex items-center justify-center font-display text-sm font-bold text-[#2B211B] shrink-0">
                 {product.shopName.slice(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <p className="font-display text-sm font-bold text-[#201F1C] truncate">
+                <p translate="no" className="font-display text-sm font-bold text-[#201F1C]">
                   {product.shopName}
                 </p>
-                <p className="flex items-center gap-1 font-mono-tabular text-xs text-[#78716C] min-w-0">
+                <p className="flex items-center gap-1 font-mono-tabular text-xs text-[#78716C]">
                   <Star className="w-3.5 h-3.5 text-[#C08A2E] fill-[#C08A2E] shrink-0" aria-hidden="true" />
-                  <span className="truncate">
+                  <span>
                     {shop
                       ? `${shop.rating.toFixed(1).replace('.', ',')} · ${shop.city}`
                       : product.geoCity}
@@ -497,7 +597,7 @@ export function ProductDetailView({
             <button
               type="button"
               onClick={() => onViewShop(product.shopId)}
-              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E7E2D9] bg-[#FDFCFB] px-3 py-2 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[#E7E2D9] bg-[#FDFCFB] px-3 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Store className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
               <span>Voir la boutique</span>
@@ -506,7 +606,7 @@ export function ProductDetailView({
 
           {/* Delivery & Pickup Checker */}
           <div className="rounded-xl border border-[#E7E2D9] bg-white p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Truck className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
                 <label
@@ -524,7 +624,7 @@ export function ProductDetailView({
                     setDeliveryMode('delivery');
                     setDeliveryCheck(null);
                   }}
-                  className={`px-2 py-1 rounded-md cursor-pointer ${
+                  className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-0 rounded-md cursor-pointer ${
                     deliveryMode === 'delivery'
                       ? 'bg-[#2B211B] text-[#FDFCFB]'
                       : 'text-[#44403C]'
@@ -541,7 +641,7 @@ export function ProductDetailView({
                       checkDeliveryByCity(selectedCity, product.priceFcfa, 'pickup'),
                     );
                   }}
-                  className={`px-2 py-1 rounded-md cursor-pointer ${
+                  className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-0 rounded-md cursor-pointer ${
                     deliveryMode === 'pickup'
                       ? 'bg-[#2B211B] text-[#FDFCFB]'
                       : 'text-[#44403C]'
@@ -553,9 +653,19 @@ export function ProductDetailView({
             </div>
 
             {deliveryMode === 'delivery' && (
-              <div className="flex gap-2">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleVerifyDelivery();
+                }}
+                toolname="goma_check_delivery"
+                tooldescription="Vérifier les frais et délais de livraison pour cette pièce au Bénin."
+                className="flex gap-2"
+              >
                 <select
                   id="delivery-city-select"
+                  name="city"
+                  toolparamdescription="Ville de livraison au Bénin"
                   value={selectedCity}
                   onChange={(e) => setSelectedCity(e.target.value)}
                   className="flex-1 rounded-[10px] border border-[#E7E2D9] bg-[#FDFCFB] px-3 py-2.5 text-base sm:text-sm text-[#201F1C] focus:border-[#8A5A36]"
@@ -568,13 +678,12 @@ export function ProductDetailView({
                 </select>
 
                 <button
-                  type="button"
-                  onClick={handleVerifyDelivery}
-                  className="rounded-[10px] bg-[#C08A2E] px-4 py-2.5 text-xs font-display font-bold uppercase tracking-wide text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.97] transition-[background-color,transform] duration-150 shrink-0 cursor-pointer"
+                  type="submit"
+                  className="rounded-[10px] bg-[#C08A2E] px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-display font-bold uppercase tracking-wide text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.97] transition-[background-color,transform] duration-150 shrink-0 cursor-pointer"
                 >
                   Vérifier
                 </button>
-              </div>
+              </form>
             )}
 
             {deliveryCheck ? (
@@ -595,6 +704,26 @@ export function ProductDetailView({
               </p>
             )}
           </div>
+
+          {/* Interactive Benin Relay Point Map & Walking Time */}
+          <RelayPointMap
+            product={product}
+            shop={shop}
+            shops={shops}
+            selectedOriginId={selectedOriginId}
+            userCoords={userCoords}
+            onSelectOrigin={onSelectOrigin}
+            onUseGeolocation={onUseGeolocation}
+            geoPending={geoPending}
+            geoError={geoError}
+          />
+
+          {/* Native Social Sharing (WhatsApp, Facebook, IG Story) */}
+          <ProductSharePanel
+            product={product}
+            relay={relayPoint}
+            onToast={onToast}
+          />
 
           {/* Détail de la pièce */}
           <div className="space-y-2 pt-2 border-t border-[#E7E2D9]">
@@ -672,7 +801,7 @@ export function ProductDetailView({
             {onSubmitReview && (
               <div className="pt-2 border-t border-[#E7E2D9]">
                 {session ? (
-                  <form onSubmit={handleReviewSubmit} className="space-y-2.5">
+                  <form onSubmit={handleReviewSubmit} noValidate className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="pdp-review-rating"
@@ -682,9 +811,10 @@ export function ProductDetailView({
                       </label>
                       <select
                         id="pdp-review-rating"
+                        name="rating"
                         value={reviewRating}
                         onChange={(e) => setReviewRating(Number(e.target.value))}
-                        className="rounded-lg border border-[#E7E2D9] bg-white px-2.5 py-1 text-xs font-mono-tabular text-[#201F1C]"
+                        className="rounded-lg border border-[#E7E2D9] bg-white px-2.5 py-1 text-base sm:text-xs font-mono-tabular text-[#201F1C]"
                       >
                         <option value={5}>5 / 5 — Excellent</option>
                         <option value={4}>4 / 5 — Très bien</option>
@@ -693,27 +823,58 @@ export function ProductDetailView({
                         <option value={1}>1 / 5 — Décevant</option>
                       </select>
                     </div>
-                    <textarea
-                      rows={2}
-                      value={reviewComment}
-                      onChange={(e) => setReviewComment(e.target.value)}
-                      placeholder="Votre ressenti sur la coupe, la matière et la livraison…"
-                      className="w-full rounded-lg border border-[#E7E2D9] bg-white px-3 py-2 text-xs text-[#201F1C]"
-                    />
+                    <div>
+                      <label htmlFor="pdp-review-comment" className="sr-only">
+                        Votre ressenti sur la coupe, la matière et la livraison
+                      </label>
+                      <textarea
+                        id="pdp-review-comment"
+                        name="comment"
+                        rows={2}
+                        value={reviewComment}
+                        onChange={(e) => setReviewComment(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                            e.preventDefault();
+                            void submitReview();
+                          }
+                        }}
+                        aria-invalid={Boolean(reviewError)}
+                        aria-describedby={
+                          reviewError ? 'pdp-review-error' : 'pdp-review-hint'
+                        }
+                        placeholder="Votre ressenti sur la coupe, la matière et la livraison…"
+                        className="w-full rounded-lg border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-xs text-[#201F1C]"
+                      />
+                      <p
+                        id="pdp-review-hint"
+                        className="mt-1 text-[11px] font-mono-tabular text-[#78716C]"
+                      >
+                        {formatSubmitShortcutHint('pour publier votre avis')}
+                      </p>
+                    </div>
                     {reviewError && (
-                      <p className="text-xs text-[#991B1B]" role="alert">
+                      <p
+                        id="pdp-review-error"
+                        aria-live="polite"
+                        className="text-xs text-[#991B1B]"
+                        role="alert"
+                      >
                         {reviewError}
                       </p>
                     )}
                     <button
                       type="submit"
                       disabled={reviewSubmitting}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#2B211B] px-3.5 py-2 text-xs font-display font-semibold text-[#FDFCFB] hover:bg-[#201F1C] disabled:opacity-60 cursor-pointer"
+                      aria-busy={reviewSubmitting}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#2B211B] px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold text-[#FDFCFB] hover:bg-[#201F1C] disabled:opacity-60 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
                     >
                       {reviewSubmitting && (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                       )}
-                      <span>Publier mon avis</span>
+                      <span>
+                        {reviewSubmitting ? 'Publication…' : 'Publier mon avis'}
+                      </span>
                     </button>
                   </form>
                 ) : (
@@ -723,7 +884,7 @@ export function ProductDetailView({
                       <button
                         type="button"
                         onClick={onRequireLogin}
-                        className="font-display font-semibold text-[#8A5A36] underline underline-offset-4 cursor-pointer shrink-0"
+                        className="inline-flex items-center min-h-[44px] sm:min-h-0 px-2 font-display font-semibold text-[#8A5A36] underline underline-offset-4 cursor-pointer shrink-0"
                       >
                         Se connecter
                       </button>
@@ -733,15 +894,6 @@ export function ProductDetailView({
               </div>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={() => onAskAiAboutProduct(product)}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2.5 text-xs font-display font-semibold text-[#8A5A36] hover:border-[#8A5A36] transition-colors cursor-pointer"
-          >
-            <Sparkles className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
-            <span>Demander au conseiller IA comment l’associer</span>
-          </button>
         </div>
       </div>
 
@@ -773,18 +925,25 @@ export function ProductDetailView({
           type="button"
           disabled={isOutOfStock}
           onClick={() => onAddToCart(product, selectedSize)}
-          className="flex-1 rounded-[10px] bg-[#C08A2E] px-4 py-3 text-xs font-display font-bold text-[#201F1C] disabled:opacity-50 whitespace-nowrap truncate active:scale-[0.98] transition-transform cursor-pointer"
+          className="flex-1 min-h-[44px] rounded-[10px] bg-[#C08A2E] px-3 py-2.5 text-xs font-display font-bold leading-tight text-[#201F1C] disabled:opacity-50 active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
         >
-          {isOutOfStock
-            ? 'Rupture de stock'
-            : `Ajouter au panier · ${formatPriceFcfa(product.priceFcfa)}`}
+          {isOutOfStock ? (
+            'Rupture de stock'
+          ) : (
+            <span>
+              Ajouter au panier ·{' '}
+              <span className="font-mono-tabular whitespace-nowrap">
+                {formatPriceFcfa(product.priceFcfa)}
+              </span>
+            </span>
+          )}
         </button>
 
         <button
           type="button"
           disabled={isOutOfStock}
           onClick={() => onBuyNow(product, selectedSize)}
-          className="rounded-[10px] border border-[#2B211B] bg-[#2B211B] px-4 py-3 text-xs font-display font-bold text-[#FDFCFB] disabled:opacity-50 shrink-0 active:scale-[0.98] transition-transform cursor-pointer"
+          className="min-h-[44px] rounded-[10px] border border-[#2B211B] bg-[#2B211B] px-4 py-2.5 text-xs font-display font-bold text-[#FDFCFB] disabled:opacity-50 shrink-0 active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
         >
           Acheter
         </button>

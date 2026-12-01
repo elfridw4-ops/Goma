@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Download, Share, Smartphone, X } from 'lucide-react';
+import { useModalAccessibility } from '../../utils/useModalAccessibility';
 import { usePWAInstall } from './usePWAInstall';
 
 interface PWAInstallButtonProps {
@@ -13,6 +14,10 @@ export function PWAInstallButton({
 }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+
+  const closeGuide = useCallback(() => setShowIOSGuide(false), []);
+  useModalAccessibility(showIOSGuide, closeGuide, closeBtnRef);
 
   // Suppress button if already installed as standalone PWA
   if (isInstalled) {
@@ -26,10 +31,10 @@ export function PWAInstallButton({
         <button
           type="button"
           onClick={install}
-          className={`w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2B211B] px-4 py-3 text-xs font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.98] transition-[background-color,transform] cursor-pointer ${className}`}
+          className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#2B211B] px-4 py-3 text-xs font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.97] transition-[background-color,transform] duration-150 ease-out cursor-pointer ${className}`}
         >
           <Download className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
-          <span>Installer l’application Goma</span>
+          <span>Installer l’application Goma…</span>
         </button>
       );
     }
@@ -39,10 +44,10 @@ export function PWAInstallButton({
         <button
           type="button"
           onClick={install}
-          className={`inline-flex items-center gap-1.5 font-body text-xs text-[#78716C] hover:text-[#201F1C] transition-colors cursor-pointer ${className}`}
+          className={`min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 font-body text-xs text-[#78716C] hover:text-[#201F1C] transition-colors duration-150 ease-out cursor-pointer ${className}`}
         >
           <Download className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
-          <span>Installer l’application (PWA)</span>
+          <span>Installer l’application (PWA)…</span>
         </button>
       );
     }
@@ -51,10 +56,10 @@ export function PWAInstallButton({
       <button
         type="button"
         onClick={install}
-        className={`inline-flex items-center gap-1.5 rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-all cursor-pointer ${className}`}
+        className={`inline-flex items-center gap-1.5 rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out cursor-pointer ${className}`}
       >
         <Download className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
-        <span>Installer l’application</span>
+        <span>Installer l’application…</span>
       </button>
     );
   }
@@ -67,28 +72,28 @@ export function PWAInstallButton({
           <button
             type="button"
             onClick={() => setShowIOSGuide(true)}
-            className={`w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#E7E2D9] bg-white px-4 py-3 text-xs font-display font-bold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.98] transition-all cursor-pointer ${className}`}
+            className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E7E2D9] bg-white px-4 py-3 text-xs font-display font-bold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out cursor-pointer ${className}`}
           >
             <Smartphone className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
-            <span>Installer sur iPhone / iPad</span>
+            <span>Installer sur iPhone / iPad…</span>
           </button>
         ) : variant === 'footer' ? (
           <button
             type="button"
             onClick={() => setShowIOSGuide(true)}
-            className={`inline-flex items-center gap-1.5 font-body text-xs text-[#78716C] hover:text-[#201F1C] transition-colors cursor-pointer ${className}`}
+            className={`min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 font-body text-xs text-[#78716C] hover:text-[#201F1C] transition-colors duration-150 ease-out cursor-pointer ${className}`}
           >
             <Smartphone className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
-            <span>Installer sur iOS</span>
+            <span>Installer sur iOS…</span>
           </button>
         ) : (
           <button
             type="button"
             onClick={() => setShowIOSGuide(true)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-all cursor-pointer ${className}`}
+            className={`inline-flex items-center gap-1.5 rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out cursor-pointer ${className}`}
           >
             <Smartphone className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
-            <span>Installer sur iOS</span>
+            <span>Installer sur iOS…</span>
           </button>
         )}
 
@@ -100,7 +105,7 @@ export function PWAInstallButton({
             className="fixed inset-0 z-[300] glass-surface-toast flex items-center justify-center p-4"
           >
             <div className="w-full max-w-sm rounded-2xl bg-[#FDFCFB] p-6 shadow-layer-lg border border-[#E7E2D9] space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-[#2B211B] flex items-center justify-center text-[#F2E9DA]">
                     <Smartphone className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
@@ -109,14 +114,15 @@ export function PWAInstallButton({
                     id="ios-guide-title"
                     className="font-display text-base font-bold text-[#201F1C]"
                   >
-                    Installer Goma sur iPhone
+                    Installer <span translate="no">Goma</span> sur iPhone
                   </h3>
                 </div>
                 <button
+                  ref={closeBtnRef}
                   type="button"
-                  onClick={() => setShowIOSGuide(false)}
+                  onClick={closeGuide}
                   aria-label="Fermer le guide d’installation"
-                  className="rounded-lg p-1 text-[#78716C] hover:text-[#201F1C] cursor-pointer"
+                  className="w-11 h-11 sm:w-9 sm:h-9 rounded-lg inline-flex items-center justify-center text-[#78716C] hover:text-[#201F1C] hover:bg-[#F5F3EF] transition-colors duration-150 cursor-pointer"
                 >
                   <X className="w-5 h-5" aria-hidden="true" />
                 </button>
@@ -139,7 +145,7 @@ export function PWAInstallButton({
                   </span>
                   <p>
                     Faites défiler puis touchez{' '}
-                    <strong>« Sur l’écran d’accueil »</strong>.
+                    <strong>«{'\u00A0'}Sur l’écran d’accueil{'\u00A0'}»</strong>.
                   </p>
                 </div>
                 <div className="flex items-start gap-3">
@@ -147,15 +153,16 @@ export function PWAInstallButton({
                     3
                   </span>
                   <p>
-                    Touchez <strong>Ajouter</strong> en haut à droite pour accéder à Goma comme une vraie application.
+                    Touchez <strong>Ajouter</strong> en haut à droite pour accéder à{' '}
+                    <span translate="no">Goma</span> comme une vraie application.
                   </p>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={() => setShowIOSGuide(false)}
-                className="w-full rounded-xl bg-[#2B211B] py-2.5 text-xs font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.98] transition-transform cursor-pointer"
+                onClick={closeGuide}
+                className="w-full min-h-[44px] rounded-xl bg-[#2B211B] py-2.5 text-xs font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.97] transition-[background-color,transform] duration-150 ease-out cursor-pointer"
               >
                 Compris
               </button>
@@ -184,12 +191,12 @@ export function PWAInstallButton({
         }}
         className={
           variant === 'account'
-            ? `w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#E7E2D9] bg-white px-4 py-3 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer ${className}`
-            : `inline-flex items-center gap-1.5 font-body text-xs text-[#78716C] hover:text-[#201F1C] transition-colors cursor-pointer ${className}`
+            ? `w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E7E2D9] bg-white px-4 py-3 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 cursor-pointer ${className}`
+            : `min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 font-body text-xs text-[#78716C] hover:text-[#201F1C] transition-colors duration-150 cursor-pointer ${className}`
         }
       >
         <Smartphone className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
-        <span>Application web Goma (PWA)</span>
+        <span>Partager l’application <span translate="no">Goma</span></span>
       </button>
     );
   }

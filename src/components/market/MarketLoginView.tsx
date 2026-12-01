@@ -108,7 +108,11 @@ export function MarketLoginView({
               </li>
               <li className="flex items-center gap-2.5">
                 <ShieldCheck className="w-4 h-4 text-[#D4973B] shrink-0" aria-hidden="true" />
-                <span>Paiement sécurisé FedaPay (MTN Money, Moov Money, Carte)</span>
+                <span>
+                  Paiement sécurisé <span translate="no">FedaPay</span> (
+                  <span translate="no">MTN Money</span>,{' '}
+                  <span translate="no">Moov Money</span>, Carte)
+                </span>
               </li>
             </ul>
           </div>
@@ -122,7 +126,7 @@ export function MarketLoginView({
                 Authentification sécurisée
               </p>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C]">
-                Connexion à votre espace Goma
+                Connexion à votre espace <span translate="no">Goma</span>
               </h1>
               <p className="font-body text-sm text-[#78716C] mt-1.5">
                 Connectez-vous en un clic avec votre compte Google vérifié pour passer commande, synchroniser vos favoris ou demander l’ouverture d’une boutique vendeur.
@@ -153,6 +157,7 @@ export function MarketLoginView({
             {errorMessage && (
               <div
                 role="alert"
+                aria-live="polite"
                 className="rounded-xl border border-[#991B1B]/30 bg-[#FEF2F2] px-4 py-3 flex items-start gap-2.5 text-xs text-[#991B1B]"
               >
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -164,8 +169,9 @@ export function MarketLoginView({
               <button
                 type="button"
                 disabled={loading}
+                aria-busy={loading}
                 onClick={handleGoogleClick}
-                className="w-full rounded-xl border border-[#2B211B]/20 bg-white px-4 py-3.5 text-sm font-display font-bold text-[#201F1C] hover:border-[#C08A2E] hover:bg-[#F5F3EF] active:scale-[0.98] disabled:opacity-60 transition-[background-color,border-color,transform] duration-150 flex items-center justify-center gap-3 shadow-layer-sm cursor-pointer"
+                className="w-full min-h-[44px] rounded-xl border border-[#2B211B]/20 bg-white px-4 py-3.5 text-sm font-display font-bold text-[#201F1C] hover:border-[#C08A2E] hover:bg-[#F5F3EF] active:scale-[0.98] disabled:opacity-60 transition-[background-color,border-color,transform] duration-150 flex items-center justify-center gap-3 shadow-layer-sm cursor-pointer"
               >
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin text-[#8A5A36]" aria-hidden="true" />
@@ -179,12 +185,13 @@ export function MarketLoginView({
                 </span>
               </button>
 
-              <label className="inline-flex items-center gap-2.5 py-1 text-xs text-[#44403C] cursor-pointer">
+              <label className="inline-flex items-center gap-2.5 min-h-[44px] py-2 text-xs text-[#44403C] cursor-pointer">
                 <input
+                  name="rememberMe"
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 accent-[#8A5A36] rounded cursor-pointer"
+                  className="w-5 h-5 accent-[#8A5A36] rounded cursor-pointer"
                 />
                 <span>Maintenir ma session ouverte sur cet appareil</span>
               </label>
@@ -203,7 +210,7 @@ export function MarketLoginView({
               <button
                 type="button"
                 onClick={onContinueWithoutAccount}
-                className="font-display text-xs font-semibold text-[#44403C] underline underline-offset-4 hover:text-[#201F1C] cursor-pointer"
+                className="min-h-[44px] px-3 font-display text-xs font-semibold text-[#44403C] underline underline-offset-4 hover:text-[#201F1C] cursor-pointer"
               >
                 Parcourir la marketplace sans compte
               </button>

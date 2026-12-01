@@ -77,7 +77,7 @@ function ChapterVisualStage({
         </div>
         <div className="rounded-xl bg-[#201F1C]/90 text-[#FDFCFB] p-3.5 sm:p-4 shadow-layer-md backdrop-blur-md">
           <p className="font-body text-xs sm:text-sm text-[#F2E9DA]">
-            L’assistant IA intégré à la marketplace conseille selon votre budget en FCFA et le stock disponible.
+            Mon Dressing mémorise vos tailles préférées et vous alerte dès le retour en stock de vos favoris.
           </p>
         </div>
       </div>
@@ -222,7 +222,7 @@ export function ScrollytellingSection() {
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => jumpToChapter(idx)}
-                      className={`font-mono-tabular text-xs min-h-[36px] min-w-[36px] px-2 py-1.5 flex items-center justify-center rounded-md transition-colors cursor-pointer touch-manipulation ${
+                      className={`font-mono-tabular text-xs min-h-[44px] min-w-[44px] px-2.5 py-2 flex items-center justify-center rounded-md active:scale-[0.97] transition-[background-color,color,transform] duration-150 cursor-pointer touch-manipulation ${
                         isActive
                           ? 'font-bold text-[#201F1C] bg-[#C08A2E]/15 border-b-2 border-[#C08A2E]'
                           : 'text-[#78716C] hover:text-[#201F1C]'

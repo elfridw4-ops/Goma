@@ -73,7 +73,11 @@ service cloud.firestore {
 
     function isValidShop(data) {
       return data.keys().hasAll(['id', 'ownerUid', 'name', 'city', 'status', 'verified'])
-        && data.keys().hasOnly(['id', 'ownerUid', 'name', 'city', 'specialty', 'description', 'phone', 'verified', 'status', 'rating', 'reviewCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'name', 'city', 'specialty', 'description',
+          'phone', 'verified', 'status', 'rating', 'reviewCount',
+          'lat', 'lng', 'pickupAddress', 'pickupHours', 'createdAt', 'updatedAt'
+        ])
         && isNonEmptyString(data.id, 2, 120)
         && isNonEmptyString(data.ownerUid, 1, 128)
         && isNonEmptyString(data.name, 2, 120)
@@ -86,10 +90,10 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'name', 'shopId', 'ownerUid', 'condition', 'segment', 'priceFcfa', 'stockCount', 'status', 'publishedAt'])
         && data.keys().hasOnly([
           'id', 'reference', 'name', 'brand', 'shopId', 'shopName', 'ownerUid',
-          'condition', 'segment', 'priceFcfa', 'material', 'origin', 'sizes',
+          'condition', 'segment', 'color', 'priceFcfa', 'material', 'origin', 'sizes',
           'stockCount', 'isUniquePiece', 'isNewArrival', 'isBestSeller', 'status',
-          'images', 'imageBlurMap', 'description', 'geoCity', 'paymentMethods', 'featuredNote',
-          'publishedAt', 'updatedAt', 'createdAt'
+          'images', 'imageBlurMap', 'description', 'geoCity', 'pickupPointId', 'lat', 'lng',
+          'paymentMethods', 'featuredNote', 'publishedAt', 'updatedAt', 'createdAt'
         ])
         && isNonEmptyString(data.id, 2, 140)
         && isNonEmptyString(data.name, 3, 140)
@@ -97,6 +101,7 @@ service cloud.firestore {
         && isNonEmptyString(data.ownerUid, 1, 128)
         && data.condition in ['neuf', 'frip']
         && data.segment in ['Homme', 'Femme', 'Chaussure', 'Sacs', 'Bijoux', 'Enfant', 'Accessoires']
+        && (!('color' in data) || data.color in ['Noir', 'Ivoire', 'Sable', 'Moutarde', 'Argile', 'Indigo', 'Cognac', 'Olive'])
         && data.priceFcfa is number && data.priceFcfa >= 100 && data.priceFcfa <= 10000000
         && data.stockCount is int && data.stockCount >= 0 && data.stockCount <= 10000
         && data.status in ['draft', 'published', 'archived']
@@ -122,7 +127,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'orderNumber', 'buyerUid', 'sellerUids', 'shopIds', 'customerName',
           'phone', 'city', 'address', 'deliveryMode', 'paymentMethod',
-          'paymentStatus', 'fulfillmentStatus', 'fedapayTransactionId',
+          'paymentStatus', 'fulfillmentStatus', 'fedapayTransactionId', 'qrToken',
           'subtotalFcfa', 'shippingFcfa', 'totalFcfa', 'itemCount',
           'estimatedDelivery', 'items', 'createdAt', 'updatedAt'
         ])
@@ -212,7 +217,7 @@ service cloud.firestore {
           isActiveUser()
           && isValidShop(incoming())
           && existing().ownerUid == request.auth.uid
-          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'specialty', 'description', 'phone', 'updatedAt'])
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'specialty', 'description', 'phone', 'pickupAddress', 'pickupHours', 'lat', 'lng', 'updatedAt'])
         );
 
       allow delete: if isSuperAdmin();
@@ -358,6 +363,21 @@ service cloud.firestore {
         && incoming().uid == uid
         && incoming().productIds is list
         && incoming().productIds.size() <= 100;
+      allow delete: if isOwner(uid) || isSuperAdmin();
+    }
+
+    // =========================================================================
+    // COLLECTION: dressing (Mon Dressing sizes, alerts, recently viewed)
+    // =========================================================================
+    match /dressing/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update: if isOwner(uid)
+        && incoming().keys().hasAll(['uid', 'preferredSizes', 'recentlyViewedIds', 'restockAlertProductIds'])
+        && incoming().keys().hasOnly(['uid', 'preferredSizes', 'preferredNeighborhoodId', 'recentlyViewedIds', 'restockAlertProductIds', 'updatedAt'])
+        && incoming().uid == uid
+        && incoming().preferredSizes is list && incoming().preferredSizes.size() <= 30
+        && incoming().recentlyViewedIds is list && incoming().recentlyViewedIds.size() <= 40
+        && incoming().restockAlertProductIds is list && incoming().restockAlertProductIds.size() <= 100;
       allow delete: if isOwner(uid) || isSuperAdmin();
     }
 

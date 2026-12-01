@@ -3,22 +3,33 @@ import type {
   CheckoutFormValues,
   DeliveryCheckResult,
   DeliveryMode,
+  GeoCoordinates,
   MarketSegment,
   PaymentMethod,
   Product,
+  ProductColor,
   ProductCondition,
   SellerDraft,
+  Shop,
   SortOption,
 } from '../types/marketplace';
-import { isProductNewArrival, normalizeProduct } from './catalogHelpers';
+import {
+  derivePickupPointId,
+  deriveProductColor,
+  isProductNewArrival,
+  normalizeProduct,
+  PRODUCT_COLORS,
+} from './catalogHelpers';
+import { computeProductDistanceKm } from './geoDistance';
 
 export const FREE_SHIPPING_THRESHOLD_FCFA = 25000;
 export const STANDARD_SHIPPING_NOKOUE_FCFA = 1000;
 export const STANDARD_SHIPPING_NATIONAL_FCFA = 2000;
 
 export const PICKUP_POINTS = [
-  'Boutique Delano Haie Vive (Cotonou)',
-  'Atelier Calavi (Abomey-Calavi)',
+  'Point Relais Delano Haie Vive (Cotonou)',
+  'Point Relais Chic Frip Akpakpa (Cotonou)',
+  'Point Relais Atelier Calavi (Abomey-Calavi)',
 ] as const;
 
 export const BENIN_CITIES = [
@@ -58,11 +69,11 @@ export function checkDeliveryByCity(
     return {
       deliverable: true,
       city: city || 'Cotonou',
-      delay: 'Prêt sous 24h en boutique',
+      delay: 'Prêt sous 24h en point relais',
       feeFcfa: 0,
       payOnDelivery: true,
       message:
-        'Retrait gratuit (0 F) à la boutique Haie Vive (Cotonou) ou Atelier Calavi · Prêt sous 24h.',
+        'Retrait gratuit (0 F) à Haie Vive, Akpakpa (Cotonou) ou Atelier Calavi · Prêt sous 24h.',
     };
   }
 
@@ -90,7 +101,7 @@ export function checkDeliveryByCity(
       payOnDelivery: true,
       message: isFree
         ? `Livraison offerte en 48h à ${city} (dès ${formatPriceFcfa(FREE_SHIPPING_THRESHOLD_FCFA)}) · Paiement à la livraison disponible.`
-        : `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}, offerte dès ${formatPriceFcfa(FREE_SHIPPING_THRESHOLD_FCFA)}) · Retrait gratuit en boutique disponible.`,
+        : `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}, offerte dès ${formatPriceFcfa(FREE_SHIPPING_THRESHOLD_FCFA)}) · Retrait gratuit en point relais disponible.`,
     };
   }
 
@@ -134,76 +145,145 @@ export function checkDeliveryByCity(
     feeFcfa: 0,
     payOnDelivery: false,
     message:
-      'Si votre ville n’est pas dans la liste desservie, choisissez le retrait gratuit en boutique à Cotonou (Haie Vive) ou Abomey-Calavi.',
+      'Si votre ville n’est pas dans la liste desservie, choisissez le retrait gratuit en point relais à Cotonou ou Abomey-Calavi.',
   };
+}
+
+export interface ExtendedCatalogFilterOptions {
+  condition?: ProductCondition | 'all';
+  segment: MarketSegment;
+  query: string;
+  shopId?: string;
+  filter?: 'all' | 'nouveautes';
+  sizes?: string[];
+  color?: ProductColor | 'all';
+  minPriceFcfa?: number;
+  maxPriceFcfa?: number;
+  inStockOnly?: boolean;
+  maxDistanceKm?: number;
+  userCoords?: GeoCoordinates | null;
+  shops?: Shop[];
+  sortBy: SortOption;
+  referenceNowMs?: number;
 }
 
 export function filterAndSortProducts(
   products: Product[],
-  options: {
-    condition?: ProductCondition | 'all';
-    segment: MarketSegment;
-    query: string;
-    shopId?: string;
-    filter?: 'all' | 'nouveautes';
-    sortBy: SortOption;
-    referenceNowMs?: number;
-  },
+  options: ExtendedCatalogFilterOptions,
 ): Product[] {
   const normalizedQuery = options.query.trim().toLowerCase();
   const nowMs = options.referenceNowMs ?? Date.now();
+  const normalizedSizes = (options.sizes ?? [])
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const shops = options.shops ?? [];
 
-  const filtered = products.filter((rawProduct) => {
-    const product = normalizeProduct(rawProduct);
-    if (product.status === 'archived' || product.status === 'draft') {
-      return false;
-    }
+  const filtered = products
+    .map((raw) => normalizeProduct(raw))
+    .filter((product) => {
+      if (product.status === 'archived' || product.status === 'draft') {
+        return false;
+      }
 
-    if (
-      options.condition &&
-      options.condition !== 'all' &&
-      product.condition !== options.condition
-    ) {
-      return false;
-    }
+      if (
+        options.condition &&
+        options.condition !== 'all' &&
+        product.condition !== options.condition
+      ) {
+        return false;
+      }
 
-    if (options.shopId && product.shopId !== options.shopId) {
-      return false;
-    }
+      if (options.shopId && product.shopId !== options.shopId) {
+        return false;
+      }
 
-    if (
-      options.filter === 'nouveautes' &&
-      !isProductNewArrival(product, nowMs)
-    ) {
-      return false;
-    }
+      if (
+        options.filter === 'nouveautes' &&
+        !isProductNewArrival(product, nowMs)
+      ) {
+        return false;
+      }
 
-    const matchesSegment =
-      options.segment === 'Tous' || product.segment === options.segment;
+      const matchesSegment =
+        options.segment === 'Tous' || product.segment === options.segment;
+      if (!matchesSegment) {
+        return false;
+      }
 
-    if (!matchesSegment) {
-      return false;
-    }
+      if (options.inStockOnly && product.stockCount <= 0) {
+        return false;
+      }
 
-    if (!normalizedQuery) {
-      return true;
-    }
+      if (options.color && options.color !== 'all') {
+        const prodColor = product.color ?? deriveProductColor(product);
+        if (prodColor !== options.color) {
+          return false;
+        }
+      }
 
-    const haystack = [
-      product.name,
-      product.reference,
-      product.segment,
-      product.condition,
-      product.material,
-      product.shopName,
-      product.geoCity,
-      product.description,
-    ]
-      .join(' ')
-      .toLowerCase();
+      if (
+        typeof options.minPriceFcfa === 'number' &&
+        Number.isFinite(options.minPriceFcfa) &&
+        product.priceFcfa < options.minPriceFcfa
+      ) {
+        return false;
+      }
 
-    return haystack.includes(normalizedQuery);
-  });
+      if (
+        typeof options.maxPriceFcfa === 'number' &&
+        Number.isFinite(options.maxPriceFcfa) &&
+        options.maxPriceFcfa > 0 &&
+        product.priceFcfa > options.maxPriceFcfa
+      ) {
+        return false;
+      }
+
+      if (normalizedSizes.length > 0) {
+        const productSizes = product.sizes.map((s) => s.trim().toLowerCase());
+        const hasMatch = normalizedSizes.some((wanted) =>
+          productSizes.includes(wanted),
+        );
+        if (!hasMatch) {
+          return false;
+        }
+      }
+
+      if (
+        options.userCoords &&
+        typeof options.maxDistanceKm === 'number' &&
+        Number.isFinite(options.maxDistanceKm) &&
+        options.maxDistanceKm > 0
+      ) {
+        const distanceKm = computeProductDistanceKm(
+          product,
+          options.userCoords,
+          shops,
+        );
+        if (distanceKm > options.maxDistanceKm) {
+          return false;
+        }
+      }
+
+      if (!normalizedQuery) {
+        return true;
+      }
+
+      const haystack = [
+        product.name,
+        product.reference,
+        product.segment,
+        product.condition,
+        product.color ?? '',
+        product.material,
+        product.shopName,
+        product.geoCity,
+        product.description,
+      ]
+        .join(' ')
+        .toLowerCase();
+
+      return haystack.includes(normalizedQuery);
+    });
 
   if (options.sortBy === 'price-asc') {
     return [...filtered].sort((a, b) => a.priceFcfa - b.priceFcfa);
@@ -215,9 +295,18 @@ export function filterAndSortProducts(
 
   if (options.sortBy === 'recent') {
     return [...filtered].sort((a, b) => {
-      const timeA = Date.parse(normalizeProduct(a).publishedAt ?? '') || 0;
-      const timeB = Date.parse(normalizeProduct(b).publishedAt ?? '') || 0;
+      const timeA = Date.parse(a.publishedAt ?? '') || 0;
+      const timeB = Date.parse(b.publishedAt ?? '') || 0;
       return timeB - timeA;
+    });
+  }
+
+  if (options.sortBy === 'distance' && options.userCoords) {
+    const coords = options.userCoords;
+    return [...filtered].sort((a, b) => {
+      const distA = computeProductDistanceKm(a, coords, shops);
+      const distB = computeProductDistanceKm(b, coords, shops);
+      return distA - distB || a.priceFcfa - b.priceFcfa;
     });
   }
 
@@ -381,7 +470,7 @@ export function validateCheckoutForm(
   const delivery = checkDeliveryByCity(values.city, 0, values.deliveryMode);
   if (!delivery.deliverable) {
     errors.city =
-      'Sélectionnez une ville desservie (Cotonou, Calavi, Porto-Novo…) ou optez pour le retrait en boutique.';
+      'Sélectionnez une ville desservie (Cotonou, Calavi, Porto-Novo…) ou optez pour le retrait en point relais.';
   }
 
   if (values.deliveryMode === 'delivery' && values.address.trim().length < 4) {
@@ -389,7 +478,7 @@ export function validateCheckoutForm(
   }
 
   if (values.deliveryMode === 'pickup' && values.address.trim().length < 2) {
-    errors.address = 'Sélectionnez le point de retrait souhaité.';
+    errors.address = 'Sélectionnez le point relais souhaité.';
   }
 
   return errors;
@@ -432,7 +521,7 @@ export function validateSellerDraft(
 
   if (draft.description.trim().length < 15) {
     errors.description =
-      'Ajoutez une description d’au moins 15 caractères (ou générez-la via l’IA).';
+      'Ajoutez une description détaillée d’au moins 15 caractères (coupe, état, finitions).';
   }
 
   if (!Array.isArray(draft.images) || draft.images.filter(Boolean).length === 0) {
@@ -456,20 +545,31 @@ export function createProductFromDraft(
   const isUnique = draft.condition === 'frip' || draft.isUniquePiece;
   const parsedStock = Math.max(0, Math.floor(Number(draft.stockCount) || 1));
   const nowIso = options?.nowIso ?? new Date().toISOString();
+  const shopId = options?.shopId ?? 'shop-partenaire-goma';
   const cleanId =
     draft.id ??
-    `goma-${options?.shopId ? options.shopId.replace(/[^a-z0-9-]/gi, '') : 'vendeur'}-${Date.now()}-${sequenceNumber}`;
+    `goma-${shopId.replace(/[^a-z0-9-]/gi, '')}-${Date.now()}-${sequenceNumber}`;
+
+  const color =
+    draft.color && PRODUCT_COLORS.includes(draft.color)
+      ? draft.color
+      : deriveProductColor({
+          name: draft.name,
+          material: draft.material,
+          description: draft.description,
+        });
 
   return {
     id: cleanId,
     reference: `GM-${100 + sequenceNumber}`,
     name: draft.name.trim(),
     brand: draft.condition === 'neuf' ? 'Delano Collection' : shopName,
-    shopId: options?.shopId ?? 'shop-partenaire-goma',
+    shopId,
     shopName,
     ownerUid: options?.ownerUid ?? 'vendor-local',
     condition: draft.condition,
     segment: draft.segment,
+    color,
     priceFcfa: Math.round(Number(draft.priceFcfa)),
     material: draft.material.trim(),
     origin: `Vendeur vérifié · ${draft.geoCity.trim()}`,
@@ -485,6 +585,7 @@ export function createProductFromDraft(
       : {}),
     description: draft.description.trim(),
     geoCity: draft.geoCity.trim(),
+    pickupPointId: derivePickupPointId(shopId),
     paymentMethods: ['mtn_money', 'moov_money', 'cod', 'card'],
     reviews: [],
     featuredNote: isUnique ? 'Pièce unique' : 'Nouveau',
@@ -541,7 +642,13 @@ export interface UrlSearchState {
   filter?: 'all' | 'nouveautes';
   q?: string;
   sort?: SortOption;
-  tab?: 'buyer' | 'seller';
+  size?: string;
+  color?: ProductColor;
+  pmin?: number;
+  pmax?: number;
+  stock?: boolean;
+  near?: string;
+  dist?: number;
 }
 
 const VALID_SEGMENTS: MarketSegment[] = [
@@ -555,7 +662,13 @@ const VALID_SEGMENTS: MarketSegment[] = [
   'Accessoires',
 ];
 
-const VALID_SORTS: SortOption[] = ['featured', 'price-asc', 'price-desc', 'recent'];
+const VALID_SORTS: SortOption[] = [
+  'featured',
+  'price-asc',
+  'price-desc',
+  'recent',
+  'distance',
+];
 
 export function parseUrlSearchState(search: string): UrlSearchState {
   const params = new URLSearchParams(search);
@@ -586,9 +699,39 @@ export function parseUrlSearchState(search: string): UrlSearchState {
     result.sort = sort;
   }
 
-  const tab = params.get('tab');
-  if (tab === 'buyer' || tab === 'seller') {
-    result.tab = tab;
+  const size = params.get('size');
+  if (size && size.trim().length > 0 && size.trim().length <= 16) {
+    result.size = size.trim();
+  }
+
+  const color = params.get('color') as ProductColor | null;
+  if (color && PRODUCT_COLORS.includes(color)) {
+    result.color = color;
+  }
+
+  const pmin = Number(params.get('pmin'));
+  if (params.has('pmin') && Number.isFinite(pmin) && pmin > 0) {
+    result.pmin = Math.round(pmin);
+  }
+
+  const pmax = Number(params.get('pmax'));
+  if (params.has('pmax') && Number.isFinite(pmax) && pmax > 0) {
+    result.pmax = Math.round(pmax);
+  }
+
+  const stock = params.get('stock');
+  if (stock === '1' || stock === 'true') {
+    result.stock = true;
+  }
+
+  const near = params.get('near');
+  if (near && near.trim().length > 0 && near.trim().length <= 40) {
+    result.near = near.trim();
+  }
+
+  const dist = Number(params.get('dist'));
+  if (params.has('dist') && Number.isFinite(dist) && dist > 0 && dist <= 500) {
+    result.dist = dist;
   }
 
   return result;
@@ -612,11 +755,29 @@ export function buildUrlWithSearchState(
   if (state.q && state.q.trim() !== '') {
     params.set('q', state.q.trim());
   }
+  if (state.size && state.size.trim() !== '') {
+    params.set('size', state.size.trim());
+  }
+  if (state.color) {
+    params.set('color', state.color);
+  }
+  if (typeof state.pmin === 'number' && state.pmin > 0) {
+    params.set('pmin', String(Math.round(state.pmin)));
+  }
+  if (typeof state.pmax === 'number' && state.pmax > 0) {
+    params.set('pmax', String(Math.round(state.pmax)));
+  }
+  if (state.stock) {
+    params.set('stock', '1');
+  }
+  if (state.near && state.near.trim() !== '') {
+    params.set('near', state.near.trim());
+  }
+  if (typeof state.dist === 'number' && state.dist > 0) {
+    params.set('dist', String(state.dist));
+  }
   if (state.sort && state.sort !== 'featured') {
     params.set('sort', state.sort);
-  }
-  if (state.tab && state.tab !== 'buyer') {
-    params.set('tab', state.tab);
   }
 
   const qs = params.toString();

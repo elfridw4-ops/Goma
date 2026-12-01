@@ -1,6 +1,6 @@
 # Goma — Delano Collection · Marketplace & Vitrine Bénin
 
-> Goma (Delano Collection) est la marketplace de référence au Bénin dédiée aux vêtements et accessoires, combinant pièces d’atelier neuves, friperie triée au 1er choix (pièces uniques) et un conseiller styliste IA en FCFA.
+> Goma (Delano Collection) est la marketplace de référence au Bénin dédiée aux vêtements et accessoires, combinant pièces d’atelier neuves, friperie triée au 1er choix (pièces uniques), points relais géolocalisés et paiement Mobile Money en FCFA.
 
 ## Aperçu et Mission
 
@@ -14,12 +14,20 @@
 
 1. [Vitrine Éditoriale Delano Collection](https://goma-nine.vercel.app/) : Présentation de l'univers de la maison, storytelling textile, engagement éco-responsable et sélection de départ.
 2. [Marketplace Hub](https://goma-nine.vercel.app/market) : Accès rapide aux univers Neuf & Frip, catégories phares, nouveautés et boutiques vérifiées.
-3. [Catalogue Complet](https://goma-nine.vercel.app/market/catalogue) : Moteur de recherche et filtres par univers (Neuf / Frip), segments (Femme, Homme, Chaussure, Enfant, Accessoires), gammes de prix en FCFA et disponibilité.
-4. [Conseiller Style & Mise en Vente IA](https://goma-nine.vercel.app/market/assistant) : Assistant interactif basé sur Gemini analysant en temps réel le stock réel de la marketplace pour recommander des silhouettes complètes selon le budget et la morphologie de l'acheteur, ou rédiger les annonces des vendeurs béninois.
-5. [Panier & Commande](https://goma-nine.vercel.app/market/cart) : Gestion des pièces avec contrainte stricte d'exemplaire unique pour la friperie, vérification instantanée de la zone de livraison et sélection du mode de règlement.
+3. [Catalogue Complet](https://goma-nine.vercel.app/market/catalogue) : Moteur de recherche et filtres avancés par catégorie, taille, prix FCFA, couleur, disponibilité en stock et proximité réelle (« Près de chez moi »).
+4. [Mon Dressing](https://goma-nine.vercel.app/market/account) : Espace personnel centralisant favoris, alertes de réapprovisionnement, historique de commandes avec factures PDF et tailles préférées.
+5. [Panier & Commande 3 taps](https://goma-nine.vercel.app/market/cart) : Tunnel d'achat ultra-court avec règlement Mobile Money, confirmation SMS et QR code de retrait.
 
 ## Boutiques Partenaires
 
+- [Chic Frip](https://goma-nine.vercel.app/market/shop/shop-chic-frip) : Friperie 1er choix & pièces uniques à Cotonou (Akpakpa), dès 500 FCFA.
+- [Delano Cotonou](https://goma-nine.vercel.app/market/shop/shop-delano-cotonou) : Prêt-à-porter neuf d'atelier, lin, gabardine et maroquinerie à Cotonou (Haie Vive).
+- [Atelier Calavi](https://goma-nine.vercel.app/market/shop/shop-atelier-calavi) : Denim vintage, sneakers, mocassins cuir et ensembles enfant à Abomey-Calavi.
+
+## Outils Agentiques WebMCP
+
+- `goma_search_catalog` : Recherche et filtrage en direct par catégorie, état (`neuf` / `frip`), taille, couleur, budget FCFA et mot-clé.
+- `goma_check_delivery` : Calcul des frais de livraison (48 h Cotonou/Calavi) ou retrait gratuit en point relais (0 FCFA).
 
 ## Endpoints Techniques Publics
 
