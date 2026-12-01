@@ -62,7 +62,7 @@ export function MarketHeader({
   return (
     <div className={isProductView ? 'relative z-[100]' : 'sticky top-0 z-[100]'}>
       <header className="glass-surface-light border-b border-[#2B211B]/10 transition-colors">
-        <div className="mx-auto max-w-[1200px] px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="mx-auto max-w-[1280px] px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Brand SVG + Neuf | Frip switch */}
           <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             <button

@@ -115,7 +115,7 @@ export function MarketHomeView({
   });
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-6 sm:py-8 space-y-10 pb-24 md:pb-14">
+    <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-8 space-y-10 pb-24 md:pb-14">
       {/* Promotional Auto-Scrolling Banner Carousel */}
       <section
         aria-label="Sélection mise en avant"
@@ -148,9 +148,9 @@ export function MarketHomeView({
                 <div
                   key={banner.id}
                   aria-hidden={!isActive}
-                  className="w-full shrink-0 grid grid-cols-1 md:grid-cols-12 md:h-[296px] lg:h-[320px] items-stretch"
+                  className="w-full shrink-0 grid grid-cols-1 md:grid-cols-12 md:h-[360px] lg:h-[400px] items-stretch"
                 >
-                  <div className="md:col-span-7 p-6 sm:p-8 lg:px-10 lg:py-8 flex flex-col justify-center space-y-3">
+                  <div className="md:col-span-6 p-6 sm:p-8 lg:px-10 lg:py-10 flex flex-col justify-center space-y-3">
                     <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-wider text-[#2B211B]/85">
                       {banner.eyebrow}
                     </p>
@@ -176,13 +176,13 @@ export function MarketHomeView({
                     </div>
                   </div>
 
-                  <div className="relative h-48 sm:h-56 md:h-full md:col-span-5 bg-[#F2E9DA] overflow-hidden">
+                  <div className="relative h-60 sm:h-72 md:h-full md:col-span-6 bg-[#F2E9DA] overflow-hidden">
                     <ResilientImage
                       src={banner.imageUrl}
                       alt={banner.title}
                       priority={idx === 0 || isActive}
-                      sizes="(max-width: 767px) 100vw, 42vw"
-                      className="absolute inset-0 w-full h-full object-cover object-[50%_22%]"
+                      sizes="(max-width: 767px) 100vw, 50vw"
+                      className="absolute inset-0 w-full h-full object-cover object-[50%_20%]"
                     />
                   </div>
                 </div>
@@ -283,7 +283,7 @@ export function MarketHomeView({
                   idx === SEGMENTS.length - 1 ? 'col-span-2 sm:col-span-2 lg:col-span-1' : ''
                 }`}
               >
-                <div className="aspect-[16/10] w-full bg-[#F5F3EF] overflow-hidden">
+                <div className="aspect-[4/3] w-full bg-[#F5F3EF] overflow-hidden">
                   <ResilientImage
                     src={visual.imageUrl}
                     sizes="(max-width: 639px) 50vw, 18vw"
@@ -359,7 +359,7 @@ export function MarketHomeView({
                 isWishlisted={wishlistIds.includes(product.id)}
                 onToggleWishlist={onToggleWishlist}
                 onSelect={onSelectProduct}
-                className="min-w-[168px] w-[168px] sm:min-w-[225px] sm:w-[225px] snap-start shrink-0"
+                className="min-w-[200px] w-[200px] sm:min-w-[255px] sm:w-[255px] snap-start shrink-0"
               />
             ))}
           </div>
@@ -419,7 +419,7 @@ export function MarketHomeView({
             {bestSellersResult.entries.map((entry) => (
               <div
                 key={`bs-${entry.product.id}`}
-                className="min-w-[168px] w-[168px] sm:min-w-[225px] sm:w-[225px] snap-start shrink-0 space-y-1.5"
+                className="min-w-[200px] w-[200px] sm:min-w-[255px] sm:w-[255px] snap-start shrink-0 space-y-1.5"
               >
                 <ProductCard
                   product={entry.product}
@@ -473,7 +473,7 @@ export function MarketHomeView({
 
       {/* Mon Dressing & Retrait Express */}
       <section className="overflow-hidden rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF] grid grid-cols-1 md:grid-cols-12 items-stretch">
-        <div className="md:col-span-8 p-6 sm:p-8 flex flex-col justify-center space-y-4">
+        <div className="md:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center space-y-4">
           <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-[#8A5A36]">
             <MapPin className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
             <span>Mon Dressing &amp; Points Relais Bénin</span>
@@ -503,12 +503,12 @@ export function MarketHomeView({
           </div>
         </div>
 
-        <div className="hidden md:block md:col-span-4 relative md:min-h-[240px] bg-[#2B211B] overflow-hidden">
+        <div className="relative h-56 sm:h-64 md:h-auto md:col-span-5 md:min-h-[280px] bg-[#2B211B] overflow-hidden order-first md:order-last">
           <ResilientImage
             src={AUTH_LOOKBOOK_IMAGE}
-            sizes="(max-width: 767px) 100vw, 33vw"
+            sizes="(max-width: 767px) 100vw, 42vw"
             alt="Atelier Goma Delano Collection"
-            className="absolute inset-0 w-full h-full object-cover object-[50%_22%]"
+            className="absolute inset-0 w-full h-full object-cover object-[50%_20%]"
           />
         </div>
       </section>

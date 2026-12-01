@@ -59,6 +59,7 @@ import {
 import { MarketVendorView } from './components/market/MarketVendorView';
 import { MarketAdminView } from './components/market/MarketAdminView';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
+import { PWABanner } from './components/pwa/PWABanner';
 
 function parsePathToRoute(pathname: string, search = ''): AppRoute {
   const qState = parseUrlSearchState(search);
@@ -202,7 +203,6 @@ export default function App() {
   );
   const [gpsCoords, setGpsCoords] = useState<GeoCoordinates | null>(null);
   const [geoPending, setGeoPending] = useState(false);
-  const [geoError, setGeoError] = useState<string | null>(null);
   const [autoFocusSearchTick, setAutoFocusSearchTick] = useState(0);
   const [accountInitialTab, setAccountInitialTab] =
     useState<DressingTab>('favorites');
@@ -722,17 +722,6 @@ export default function App() {
     return null;
   }, [nearDistrictId, gpsCoords]);
 
-  const detailOriginId =
-    nearDistrictId || dressingProfile.preferredNeighborhoodId || 'haie-vive';
-  const detailOriginCoords = useMemo<GeoCoordinates>(() => {
-    if (detailOriginId === 'gps' && gpsCoords) {
-      return gpsCoords;
-    }
-    const found = BENIN_DISTRICTS.find((d) => d.id === detailOriginId);
-    const fallback = found ?? BENIN_DISTRICTS[0];
-    return { lat: fallback.lat, lng: fallback.lng };
-  }, [detailOriginId, gpsCoords]);
-
   const activeShopId =
     route.view === 'market-catalogue' ? route.shopId : undefined;
   const activeShop = useMemo(
@@ -885,13 +874,13 @@ export default function App() {
 
   const handleUseGeolocation = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGeoError(
-        'Géolocalisation non prise en charge par ce navigateur. Choisissez votre quartier ci-dessous.',
-      );
+      showToast({
+        message:
+          'Géolocalisation non prise en charge par ce navigateur. Choisissez votre quartier.',
+      });
       return;
     }
     setGeoPending(true);
-    setGeoError(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const coords: GeoCoordinates = {
@@ -901,16 +890,16 @@ export default function App() {
         setGpsCoords(coords);
         setNearDistrictId('gps');
         setGeoPending(false);
-        setGeoError(null);
         showToast({
           message: 'Position GPS détectée · Distances calculées en temps réel.',
         });
       },
       () => {
         setGeoPending(false);
-        setGeoError(
-          'Accès GPS refusé ou indisponible. Sélectionnez votre quartier (Haie Vive, Akpakpa, Calavi…).',
-        );
+        showToast({
+          message:
+            'Accès GPS refusé ou indisponible. Sélectionnez votre quartier (Haie Vive, Akpakpa, Calavi…).',
+        });
       },
       { enableHighAccuracy: false, timeout: 7000, maximumAge: 180000 },
     );
@@ -1405,19 +1394,6 @@ export default function App() {
               )}
               wishlistIds={activeWishlist}
               liveReviews={productReviews}
-              selectedOriginId={detailOriginId}
-              userCoords={detailOriginCoords}
-              geoPending={geoPending}
-              geoError={geoError}
-              onSelectOrigin={(neighborhoodId) => {
-                setNearDistrictId(neighborhoodId);
-                if (neighborhoodId && neighborhoodId !== 'gps') {
-                  handleUpdateDressingProfile({
-                    preferredNeighborhoodId: neighborhoodId,
-                  });
-                }
-              }}
-              onUseGeolocation={handleUseGeolocation}
               onBack={() => {
                 if (window.history.length > 1) {
                   window.history.back();
@@ -1687,8 +1663,9 @@ export default function App() {
         )}
       </div>
 
-      {/* Non-intrusive offline connectivity status */}
+      {/* Non-intrusive offline connectivity status & PWA update/install banner */}
       <OfflineIndicator />
+      <PWABanner />
 
       {/* Toast notification */}
       {toast && (

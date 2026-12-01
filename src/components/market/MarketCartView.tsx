@@ -215,7 +215,7 @@ export function MarketCartView({
   };
 
   return (
-    <div className="mx-auto max-w-[960px] px-4 sm:px-6 py-6 sm:py-10 pb-28 md:pb-14">
+    <div className="mx-auto max-w-[1160px] px-4 sm:px-6 py-6 sm:py-10 pb-28 md:pb-14">
       <div className="mb-6 space-y-4">
         <div>
           <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#C08A2E] mb-1">
@@ -450,10 +450,10 @@ export function MarketCartView({
                 key={`${item.productId}-${item.selectedSize}`}
                 className="rounded-2xl border border-[#E7E2D9] bg-white p-4 flex gap-4"
               >
-                <div className="w-24 h-24 rounded-xl overflow-hidden bg-[#F5F3EF] shrink-0">
+                <div className="w-28 h-32 sm:w-32 sm:h-36 rounded-xl overflow-hidden bg-[#F5F3EF] shrink-0">
                   <ResilientImage
                     src={item.imageUrl}
-                    sizes="96px"
+                    sizes="128px"
                     alt={item.name}
                     className="w-full h-full object-cover"
                   />

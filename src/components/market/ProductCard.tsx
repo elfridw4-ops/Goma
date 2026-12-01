@@ -37,7 +37,7 @@ export function ProductCard({
     <article
       className={`group relative flex flex-col rounded-xl border border-[#E7E2D9] bg-white overflow-hidden transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#C08A2E] hover:shadow-layer-sm ${className}`}
     >
-      <div className="relative aspect-[4/3] w-full bg-[#F5F3EF] overflow-hidden">
+      <div className="relative aspect-[4/5] w-full bg-[#F5F3EF] overflow-hidden">
         <button
           type="button"
           onClick={() => onSelect(product)}

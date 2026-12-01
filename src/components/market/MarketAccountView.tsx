@@ -368,98 +368,118 @@ export function MarketAccountView({
       ];
 
   return (
-    <div className="mx-auto max-w-[1080px] px-4 sm:px-6 py-6 sm:py-10 space-y-8 pb-24 md:pb-14">
+    <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-10 space-y-8 pb-24 md:pb-14">
       {/* Mon Dressing Header Banner */}
       {session ? (
-        <div className="relative overflow-hidden rounded-2xl border border-[#E7E2D9] bg-[#2B211B] text-[#FDFCFB] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-[#C08A2E] text-[#201F1C] flex items-center justify-center font-display text-xl font-bold shrink-0">
-              {session.fullName.slice(0, 2).toUpperCase()}
+        <div className="overflow-hidden rounded-2xl border border-[#E7E2D9] bg-[#2B211B] text-[#FDFCFB] grid grid-cols-1 md:grid-cols-12 items-stretch">
+          <div className="md:col-span-8 p-6 sm:p-8 flex flex-col justify-between gap-5">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#C08A2E] text-[#201F1C] flex items-center justify-center font-display text-xl font-bold shrink-0">
+                {session.fullName.slice(0, 2).toUpperCase()}
+              </div>
+              <div>
+                <p className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#D4973B] mb-0.5 whitespace-nowrap">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    Mon Dressing ·{' '}
+                    {session.role === 'super_admin'
+                      ? 'Super Admin'
+                      : session.role === 'admin'
+                        ? 'Admin'
+                        : session.role === 'vendor'
+                          ? 'Vendeur'
+                          : 'Client'}
+                  </span>
+                </p>
+                <h1 className="font-display text-xl sm:text-2xl font-bold">
+                  {session.fullName}
+                </h1>
+                <p className="font-mono-tabular text-xs text-[#F2E9DA]/85 mt-0.5">
+                  {session.email || 'Google Auth'}
+                  {session.phone ? ` · ${session.phone}` : ''}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#D4973B] mb-0.5 whitespace-nowrap">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  Mon Dressing ·{' '}
-                  {session.role === 'super_admin'
-                    ? 'Super Admin'
-                    : session.role === 'admin'
-                      ? 'Admin'
-                      : session.role === 'vendor'
-                        ? 'Vendeur'
-                        : 'Client'}
-                </span>
-              </p>
-              <h1 className="font-display text-xl sm:text-2xl font-bold">
-                {session.fullName}
-              </h1>
-              <p className="font-mono-tabular text-xs text-[#F2E9DA]/85 mt-0.5">
-                {session.email || 'Google Auth'}
-                {session.phone ? ` · ${session.phone}` : ''}
-              </p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {isVendorOrAdmin && (
+                <button
+                  type="button"
+                  onClick={onGoVendor}
+                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#C08A2E] px-4 py-2.5 text-xs font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
+                >
+                  <Store className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Espace Vendeur</span>
+                </button>
+              )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={onGoAdmin}
+                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#F2E9DA]/35 bg-[#FDFCFB]/15 px-4 py-2.5 text-xs font-display font-bold text-[#FDFCFB] hover:bg-[#FDFCFB]/25 cursor-pointer"
+                >
+                  <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Administration</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void onSignOut()}
+                className="inline-flex items-center gap-2 rounded-[10px] border border-[#F2E9DA]/30 bg-[#FDFCFB]/12 px-4 py-2.5 text-xs font-display font-semibold text-[#FDFCFB] hover:bg-[#991B1B] hover:border-[#991B1B] transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Se déconnecter</span>
+              </button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
-            {isVendorOrAdmin && (
-              <button
-                type="button"
-                onClick={onGoVendor}
-                className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#C08A2E] px-4 py-2.5 text-xs font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
-              >
-                <Store className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Espace Vendeur</span>
-              </button>
-            )}
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={onGoAdmin}
-                className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#F2E9DA]/35 bg-[#FDFCFB]/15 px-4 py-2.5 text-xs font-display font-bold text-[#FDFCFB] hover:bg-[#FDFCFB]/25 cursor-pointer"
-              >
-                <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Administration</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => void onSignOut()}
-              className="inline-flex items-center gap-2 rounded-[10px] border border-[#F2E9DA]/30 bg-[#FDFCFB]/12 px-4 py-2.5 text-xs font-display font-semibold text-[#FDFCFB] hover:bg-[#991B1B] hover:border-[#991B1B] transition-colors cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Se déconnecter</span>
-            </button>
+          <div className="relative h-52 sm:h-60 md:h-auto md:min-h-[220px] md:col-span-4 bg-[#1E1A16] overflow-hidden order-first md:order-last">
+            <ResilientImage
+              src={AUTH_LOOKBOOK_IMAGE}
+              decorative
+              priority
+              sizes="(max-width: 767px) 100vw, 34vw"
+              className="absolute inset-0 w-full h-full object-cover object-[50%_22%]"
+            />
           </div>
         </div>
       ) : (
-        <div className="relative overflow-hidden rounded-2xl border border-[#E7E2D9] bg-[#2B211B] text-[#FDFCFB] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <ResilientImage
-            src={AUTH_LOOKBOOK_IMAGE}
-            decorative
-            sizes="(max-width: 767px) 100vw, 50vw"
-            className="absolute inset-0 w-full h-full object-cover opacity-25"
-          />
-          <div className="relative z-10 flex items-start sm:items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#C08A2E] text-[#201F1C] flex items-center justify-center shrink-0">
-              <User className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div className="space-y-1">
-              <h1 className="font-display text-xl sm:text-2xl font-bold">
-                Mon Dressing &amp; Favoris
-              </h1>
-              <p className="font-body text-sm text-[#F2E9DA]/90 max-w-xl">
-                Sauvegardez vos tailles préférées, vos alertes de réapprovisionnement et vos coups de cœur. Connectez-vous pour retrouver vos factures PDF et synchroniser votre dressing.
-              </p>
-            </div>
+        <div className="overflow-hidden rounded-2xl border border-[#E7E2D9] bg-[#2B211B] text-[#FDFCFB] grid grid-cols-1 md:grid-cols-12 items-stretch">
+          <div className="relative h-60 sm:h-72 md:h-auto md:min-h-[270px] lg:min-h-[300px] md:col-span-5 bg-[#1E1A16] overflow-hidden">
+            <ResilientImage
+              src={AUTH_LOOKBOOK_IMAGE}
+              alt="Sélection mode et lookbook Goma Delano Collection"
+              priority
+              sizes="(max-width: 767px) 100vw, 42vw"
+              className="absolute inset-0 w-full h-full object-cover object-[50%_20%]"
+            />
           </div>
 
-          <button
-            type="button"
-            onClick={onGoLogin}
-            className="relative z-10 rounded-[10px] bg-[#C08A2E] px-5 py-3 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] shrink-0 cursor-pointer"
-          >
-            Se connecter avec Google
-          </button>
+          <div className="md:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center gap-5">
+            <div className="flex items-start gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-[#C08A2E] text-[#201F1C] flex items-center justify-center shrink-0">
+                <User className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5">
+                <h1 className="font-display text-xl sm:text-2xl lg:text-[1.75rem] font-bold leading-tight">
+                  Mon Dressing &amp; Favoris
+                </h1>
+                <p className="font-body text-sm text-[#F2E9DA]/90 max-w-xl leading-relaxed">
+                  Sauvegardez vos tailles préférées, vos alertes de réapprovisionnement et vos coups de cœur. Connectez-vous pour retrouver vos factures PDF et synchroniser votre dressing.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={onGoLogin}
+                className="rounded-[10px] bg-[#C08A2E] px-5 py-3 min-h-[44px] sm:min-h-0 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.98] transition-[background-color,transform] duration-150 shrink-0 cursor-pointer"
+              >
+                Se connecter avec Google
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -585,10 +605,11 @@ export function MarketAccountView({
                         onClick={() => onSelectProduct(item)}
                         className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
                       >
-                        <div className="w-12 h-12 rounded-lg overflow-hidden bg-[#F5F3EF] shrink-0">
+                        <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-xl overflow-hidden bg-[#F5F3EF] shrink-0">
                           <ResilientImage
                             src={item.images[0]}
-                            sizes="48px"
+                            lqip={item.imageBlurMap?.[item.images[0]]}
+                            sizes="96px"
                             alt={item.name}
                             className="w-full h-full object-cover"
                           />

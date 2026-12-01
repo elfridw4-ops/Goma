@@ -18,7 +18,6 @@ import {
 import type {
   DeliveryCheckResult,
   DeliveryMode,
-  GeoCoordinates,
   Product,
   ProductReview,
   Shop,
@@ -44,7 +43,6 @@ import { PaymentMethodIcon } from '../icons/BrandIcons';
 import { ResilientImage } from '../ResilientImage';
 import { ProductCard } from './ProductCard';
 import { ProductSharePanel } from './ProductSharePanel';
-import { RelayPointMap } from './RelayPointMap';
 
 interface ProductDetailViewProps {
   product: Product;
@@ -58,12 +56,6 @@ interface ProductDetailViewProps {
   hasRestockAlert: boolean;
   wishlistIds: string[];
   liveReviews?: ProductReview[];
-  selectedOriginId: string;
-  userCoords: GeoCoordinates | null;
-  geoPending?: boolean;
-  geoError?: string | null;
-  onSelectOrigin: (neighborhoodId: string, coords: GeoCoordinates) => void;
-  onUseGeolocation: () => void;
   onBack: () => void;
   onSelectProduct: (product: Product) => void;
   onToggleWishlist: (productId: string) => void;
@@ -92,12 +84,6 @@ export function ProductDetailView({
   hasRestockAlert,
   wishlistIds,
   liveReviews = [],
-  selectedOriginId,
-  userCoords,
-  geoPending = false,
-  geoError = null,
-  onSelectOrigin,
-  onUseGeolocation,
   onBack,
   onSelectProduct,
   onToggleWishlist,
@@ -291,11 +277,11 @@ export function ProductDetailView({
   };
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-4 sm:py-8 pb-32 md:pb-14">
+    <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-4 sm:py-8 pb-32 md:pb-14">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
         {/* Left: Sticky Photo Gallery */}
         <div className="lg:col-span-7 lg:sticky lg:top-8 space-y-3">
-          <div className="relative aspect-[4/3] sm:aspect-square lg:aspect-[4/3] rounded-2xl overflow-hidden bg-[#F5F3EF] border border-[#E7E2D9]">
+          <div className="relative aspect-[4/5] sm:aspect-square rounded-2xl overflow-hidden bg-[#F5F3EF] border border-[#E7E2D9]">
             <ResilientImage
               src={currentImage}
               lqip={product.imageBlurMap?.[currentImage]}
@@ -384,14 +370,14 @@ export function ProductDetailView({
                   type="button"
                   onClick={() => setImageIdx(idx)}
                   aria-label={`Photo ${idx + 1}`}
-                  className={`w-16 h-16 shrink-0 rounded-xl overflow-hidden border-2 transition-colors cursor-pointer ${
+                  className={`w-20 h-24 sm:w-24 sm:h-28 shrink-0 rounded-xl overflow-hidden border-2 transition-colors cursor-pointer ${
                     idx === imageIdx ? 'border-[#C08A2E]' : 'border-[#E7E2D9]'
                   }`}
                 >
                   <ResilientImage
                     src={imgUrl}
                     lqip={product.imageBlurMap?.[imgUrl]}
-                    sizes="64px"
+                    sizes="96px"
                     alt={`${product.name} vue ${idx + 1}`}
                     className="w-full h-full object-cover"
                   />
@@ -705,19 +691,6 @@ export function ProductDetailView({
             )}
           </div>
 
-          {/* Interactive Benin Relay Point Map & Walking Time */}
-          <RelayPointMap
-            product={product}
-            shop={shop}
-            shops={shops}
-            selectedOriginId={selectedOriginId}
-            userCoords={userCoords}
-            onSelectOrigin={onSelectOrigin}
-            onUseGeolocation={onUseGeolocation}
-            geoPending={geoPending}
-            geoError={geoError}
-          />
-
           {/* Native Social Sharing (WhatsApp, Facebook, IG Story) */}
           <ProductSharePanel
             product={product}
@@ -966,12 +939,12 @@ export function ProductDetailView({
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
-            <div className="max-w-3xl w-full aspect-[4/3] rounded-2xl overflow-hidden bg-[#F5F3EF] shadow-layer-lg">
+            <div className="max-w-5xl w-full h-[78vh] sm:h-[85vh] rounded-2xl overflow-hidden bg-[#F5F3EF] shadow-layer-lg">
               <ResilientImage
                 src={currentImage}
                 lqip={product.imageBlurMap?.[currentImage]}
                 priority
-                sizes="(max-width: 767px) 100vw, 768px"
+                sizes="(max-width: 767px) 100vw, 1024px"
                 alt={product.name}
                 className="w-full h-full object-contain"
               />

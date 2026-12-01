@@ -62,7 +62,7 @@ export function MarketBestSellersView({
   );
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-6 sm:py-10 space-y-8 pb-24 md:pb-14">
+    <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-10 space-y-8 pb-24 md:pb-14">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E7E2D9] pb-6">
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#8A5A36]">
@@ -233,11 +233,11 @@ export function MarketBestSellersView({
                     #{entry.rank}
                   </span>
 
-                  <div className="w-16 h-14 rounded-lg overflow-hidden bg-[#F5F3EF] shrink-0">
+                  <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-xl overflow-hidden bg-[#F5F3EF] shrink-0">
                     <ResilientImage
                       src={p.images[0]}
                       lqip={p.imageBlurMap?.[p.images[0]]}
-                      sizes="64px"
+                      sizes="96px"
                       alt={p.name}
                       className="w-full h-full object-cover"
                     />

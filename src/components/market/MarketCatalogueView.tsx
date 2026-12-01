@@ -164,7 +164,7 @@ export function MarketCatalogueView({
   ]);
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-6 sm:py-10 space-y-6 pb-24 md:pb-14">
+    <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-10 space-y-6 pb-24 md:pb-14">
       {activeShop ? (
         <div className="rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">

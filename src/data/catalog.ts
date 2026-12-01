@@ -1012,12 +1012,12 @@ export const STORY_CHAPTERS: StoryChapter[] = [
     eyebrow: 'Mon Dressing & Proximité Bénin',
     title: 'Filtrez par taille, couleur, budget et point relais le plus proche.',
     summary:
-      'Enregistrez vos tailles habituelles dans Mon Dressing, activez les alertes de réapprovisionnement sur vos favoris et localisez immédiatement le point relais avec le trajet à pied estimé.',
+      'Enregistrez vos tailles habituelles dans Mon Dressing, activez les alertes de réapprovisionnement sur vos favoris et repérez les boutiques près de votre quartier.',
     metricValue: '3 taps',
     metricLabel: 'Tunnel d’achat express avec Mobile Money & QR code',
     highlights: [
       'Tri par distance réelle depuis votre quartier à Cotonou ou Calavi',
-      'Carte interactive des points relais et temps de trajet à pied',
+      'Retrait gratuit en point relais à Cotonou et Abomey-Calavi',
       'Facture PDF téléchargeable et confirmation SMS instantanée',
     ],
   },
