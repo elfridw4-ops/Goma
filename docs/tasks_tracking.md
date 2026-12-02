@@ -14,7 +14,7 @@
 - [x] Filtrage strict Nouveautés (`publishedAt < 14j`) distinct de `updatedAt` — 23/11/2026
 - [x] Espace Client « Mon Dressing » (`/market/account` : favoris, tailles préférées, alertes réappro, récemment vus), Espace Vendeur (`/market/vendor`), Console Admin/Super Admin (`/admin`) — 02/12/2026
 - [x] Sitemap XML dynamique (`/sitemap.xml` + `public/sitemap.xml` avec boutiques & produits réels) et écran 404 produit inconnu — 02/12/2026
-- [x] PWA & Accès hors-ligne total (`persistentLocalCache` Firestore + Workbox précache 6 MiB + cache images `StaleWhileRevalidate` + optimisation WebP responsive/LQIP/shimmer) — 02/12/2026
+- [x] PWA & Accès hors-ligne total multi-routes Vitrine + Marketplace, Dev & Prod (`persistentLocalCache` + `disableNetwork`/`enableNetwork` Firestore, cache local `marketplaceRepository`, Workbox `ignoreVary` + préchauffage polices/assets, précache WebP allégé sans `og/`) — 02/12/2026
 - [x] Filtrage par proximité géographique Bénin (Haversine `geoDistance.ts` + quartiers) — 02/12/2026
 - [x] Nuancier produits multicolore (23 teintes distinctes de la charte UI Argile & Moutarde) + détection couleur pixel `<canvas>` à l'import photo (`colorDetection.ts`) — 02/12/2026
 
@@ -32,6 +32,7 @@
 - [x] Boutons « Tout voir » des sections Catégories, Nouveautés et Meilleures ventes pointant vers le même filtre — 23/11/2026 — Sévérité : P1
 - [x] Limite Workbox PWA dépassée + couverture hors-ligne partielle — 02/12/2026 — Sévérité : P1
 - [x] Faux positif de détection couleur sur `Casquette Canvas & Ceinture Tressée` (`boucle laiton` -> `Moutarde` au lieu de `Marron`) + nuancier limité à 8 couleurs — 02/12/2026 — Sévérité : P1
+- [x] Échec `ERR_INTERNET_DISCONNECTED` / `Vary: Origin` au rechargement hors-ligne sur `/market/*` en preview dev + absence `<OfflineIndicator />` sur Vitrine `/` — 02/12/2026 — Sévérité : P1
 
 ## Dette Technique
 - [ ] Agrégation publique anonymisée (Cloud Function) des compteurs de ventes 30j pour afficher les Meilleures ventes aux visiteurs anonymes sans exposer les commandes privées — Impact : moyen — Effort : 2h

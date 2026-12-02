@@ -29,8 +29,10 @@ import {
   db,
   googleProvider,
   handleFirestoreError,
+  setFirestoreNetworkEnabled,
   testConnection,
 } from '../lib/firebase';
+import { marketplaceRepository } from './marketplaceStorage';
 import type {
   AccountStatus,
   AuditLogEntry,
@@ -55,8 +57,35 @@ import {
   calculateCartTotals,
   mergeWishlistOnAuth,
 } from '../utils/marketplaceLogic';
+import { isOfflineError } from '../utils/offlineHelpers';
 
 export const BOOTSTRAP_SUPER_ADMIN_EMAIL = 'gil412615@gmail.com';
+
+function buildOfflineSessionFallback(
+  fbUser: FirebaseUser,
+  rememberMe: boolean,
+): UserSession {
+  const cached = marketplaceRepository.getCachedSession();
+  if (cached && cached.id === fbUser.uid) {
+    return { ...cached, rememberMe };
+  }
+  const isBootstrapSuper =
+    fbUser.email?.toLowerCase() === BOOTSTRAP_SUPER_ADMIN_EMAIL &&
+    fbUser.emailVerified === true;
+  return {
+    id: fbUser.uid,
+    fullName: fbUser.displayName?.trim() || 'Membre Goma',
+    phone: '',
+    email: fbUser.email || undefined,
+    city: 'Cotonou',
+    address: '',
+    provider: 'google',
+    role: isBootstrapSuper ? 'super_admin' : 'buyer',
+    status: 'active',
+    rememberMe,
+    createdAt: new Date().toISOString(),
+  };
+}
 
 async function resolveUserAccount(
   fbUser: FirebaseUser,
@@ -87,6 +116,13 @@ async function resolveUserAccount(
   try {
     userSnap = await getDoc(userRef);
   } catch (err) {
+    const offline =
+      typeof navigator !== 'undefined'
+        ? isOfflineError(err, navigator.onLine)
+        : isOfflineError(err);
+    if (offline) {
+      return buildOfflineSessionFallback(fbUser, rememberMe);
+    }
     handleFirestoreError(err, OperationType.GET, `users/${fbUser.uid}`);
   }
 
@@ -203,7 +239,7 @@ async function resolveUserAccount(
         ? 'vendor'
         : ((existingData.role as Exclude<UserRole, 'visitor'>) || 'buyer'));
 
-  return {
+  const sessionPayload: UserSession = {
     id: fbUser.uid,
     fullName:
       (existingData.fullName as string) ||
@@ -220,11 +256,17 @@ async function resolveUserAccount(
     rememberMe,
     createdAt: (existingData.createdAt as string) || nowIso,
   };
+  marketplaceRepository.saveCachedSession(sessionPayload);
+  return sessionPayload;
 }
 
 export const firebaseMarketplaceService = {
   initConnection(): Promise<boolean> {
     return testConnection();
+  },
+
+  setNetworkEnabled(enabled: boolean): Promise<void> {
+    return setFirestoreNetworkEnabled(enabled);
   },
 
   subscribeAuth(
@@ -233,13 +275,23 @@ export const firebaseMarketplaceService = {
   ): Unsubscribe {
     return onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
+        marketplaceRepository.saveCachedSession(null);
         onSession(null);
         return;
       }
       try {
         const session = await resolveUserAccount(fbUser, true);
+        marketplaceRepository.saveCachedSession(session);
         onSession(session);
       } catch (err) {
+        const offline =
+          typeof navigator !== 'undefined'
+            ? isOfflineError(err, navigator.onLine)
+            : isOfflineError(err);
+        if (offline) {
+          onSession(buildOfflineSessionFallback(fbUser, true));
+          return;
+        }
         onError?.(err instanceof Error ? err : new Error(String(err)));
       }
     });
@@ -251,10 +303,13 @@ export const firebaseMarketplaceService = {
       rememberMe ? browserLocalPersistence : browserSessionPersistence,
     );
     const cred = await signInWithPopup(auth, googleProvider);
-    return resolveUserAccount(cred.user, rememberMe);
+    const session = await resolveUserAccount(cred.user, rememberMe);
+    marketplaceRepository.saveCachedSession(session);
+    return session;
   },
 
   async signOut(): Promise<void> {
+    marketplaceRepository.saveCachedSession(null);
     await signOut(auth);
   },
 
@@ -330,21 +385,24 @@ export const firebaseMarketplaceService = {
       q,
       (snap) => {
         if (snap.empty) {
-          onData(INITIAL_PRODUCTS.map(normalizeProduct));
+          const fallback =
+            marketplaceRepository.getCachedProducts()?.map(normalizeProduct) ??
+            INITIAL_PRODUCTS.map(normalizeProduct);
+          onData(fallback);
           return;
         }
         const firestoreProducts = snap.docs.map((d) =>
           normalizeProduct({ ...(d.data() as Product), id: d.id }),
         );
+        marketplaceRepository.saveCachedProducts(firestoreProducts);
         onData(firestoreProducts);
       },
       (err) => {
         onError?.(err);
-        console.warn(
-          'Firestore mode hors-ligne ou indisponible (repli catalogue local) :',
-          err instanceof Error ? err.message : String(err),
-        );
-        onData(INITIAL_PRODUCTS.map(normalizeProduct));
+        const fallback =
+          marketplaceRepository.getCachedProducts()?.map(normalizeProduct) ??
+          INITIAL_PRODUCTS.map(normalizeProduct);
+        onData(fallback);
       },
     );
   },
@@ -358,18 +416,19 @@ export const firebaseMarketplaceService = {
       q,
       (snap) => {
         if (snap.empty) {
-          onData(INITIAL_SHOPS);
+          onData(marketplaceRepository.getCachedShops() ?? INITIAL_SHOPS);
           return;
         }
-        onData(snap.docs.map((d) => ({ ...(d.data() as Shop), id: d.id })));
+        const liveShops = snap.docs.map((d) => ({
+          ...(d.data() as Shop),
+          id: d.id,
+        }));
+        marketplaceRepository.saveCachedShops(liveShops);
+        onData(liveShops);
       },
       (err) => {
         onError?.(err);
-        console.warn(
-          'Firestore mode hors-ligne ou indisponible (repli boutiques locales) :',
-          err instanceof Error ? err.message : String(err),
-        );
-        onData(INITIAL_SHOPS);
+        onData(marketplaceRepository.getCachedShops() ?? INITIAL_SHOPS);
       },
     );
   },
@@ -379,12 +438,14 @@ export const firebaseMarketplaceService = {
     guestIds: string[],
   ): Promise<{ accountIds: string[]; syncedCount: number }> {
     const ref = doc(db, 'wishlists', uid);
+    const cachedAccountIds = marketplaceRepository.getAccountWishlist(uid);
     try {
       const snap = await getDoc(ref);
       const existingIds: string[] = snap.exists()
         ? ((snap.data()?.productIds as string[]) || [])
-        : [];
+        : cachedAccountIds;
       const { merged, syncedCount } = mergeWishlistOnAuth(existingIds, guestIds);
+      marketplaceRepository.saveAccountWishlist(uid, merged);
       await setDoc(ref, {
         uid,
         productIds: merged.slice(0, 100),
@@ -392,11 +453,24 @@ export const firebaseMarketplaceService = {
       });
       return { accountIds: merged, syncedCount };
     } catch (err) {
+      const offline =
+        typeof navigator !== 'undefined'
+          ? isOfflineError(err, navigator.onLine)
+          : isOfflineError(err);
+      if (offline) {
+        const { merged, syncedCount } = mergeWishlistOnAuth(
+          cachedAccountIds,
+          guestIds,
+        );
+        marketplaceRepository.saveAccountWishlist(uid, merged);
+        return { accountIds: merged, syncedCount };
+      }
       handleFirestoreError(err, OperationType.WRITE, `wishlists/${uid}`);
     }
   },
 
   async saveWishlist(uid: string, productIds: string[]): Promise<void> {
+    marketplaceRepository.saveAccountWishlist(uid, productIds);
     try {
       await setDoc(doc(db, 'wishlists', uid), {
         uid,
@@ -404,6 +478,11 @@ export const firebaseMarketplaceService = {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
+      const offline =
+        typeof navigator !== 'undefined'
+          ? isOfflineError(err, navigator.onLine)
+          : isOfflineError(err);
+      if (offline) return;
       handleFirestoreError(err, OperationType.WRITE, `wishlists/${uid}`);
     }
   },
@@ -447,6 +526,13 @@ export const firebaseMarketplaceService = {
       await setDoc(ref, merged);
       return merged;
     } catch (err) {
+      const offline =
+        typeof navigator !== 'undefined'
+          ? isOfflineError(err, navigator.onLine)
+          : isOfflineError(err);
+      if (offline) {
+        return { ...guestDressing, uid };
+      }
       handleFirestoreError(err, OperationType.WRITE, `dressing/${uid}`);
     }
   },
@@ -465,6 +551,11 @@ export const firebaseMarketplaceService = {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
+      const offline =
+        typeof navigator !== 'undefined'
+          ? isOfflineError(err, navigator.onLine)
+          : isOfflineError(err);
+      if (offline) return;
       handleFirestoreError(err, OperationType.WRITE, `dressing/${uid}`);
     }
   },

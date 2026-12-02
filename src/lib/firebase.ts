@@ -1,7 +1,9 @@
 import { initializeApp, getApps } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import {
+  disableNetwork,
   doc,
+  enableNetwork,
   getDocFromServer,
   getFirestore,
   initializeFirestore,
@@ -36,6 +38,27 @@ function initFirestoreDb(): Firestore {
 }
 
 export const db = initFirestoreDb();
+
+let firestoreNetworkEnabled = true;
+
+/**
+ * Bascule proprement la couche réseau Firestore (enableNetwork / disableNetwork)
+ * afin d'éviter la boucle d'erreurs WebChannel lorsque le navigateur est hors connexion,
+ * tout en continuant de lire/écrire dans `persistentLocalCache` (IndexedDB).
+ */
+export async function setFirestoreNetworkEnabled(enabled: boolean): Promise<void> {
+  if (firestoreNetworkEnabled === enabled) return;
+  firestoreNetworkEnabled = enabled;
+  try {
+    if (enabled) {
+      await enableNetwork(db);
+    } else {
+      await disableNetwork(db);
+    }
+  } catch {
+    // Bascule réseau non bloquante
+  }
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -102,7 +125,6 @@ function hasValidFirebaseConfig(): boolean {
 
 export async function testConnection(): Promise<boolean> {
   if (connectionTested) return true;
-  connectionTested = true;
 
   if (!hasValidFirebaseConfig()) {
     console.error('Please check your Firebase configuration.');
@@ -110,26 +132,28 @@ export async function testConnection(): Promise<boolean> {
   }
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    await setFirestoreNetworkEnabled(false);
     return false;
   }
+
+  await setFirestoreNetworkEnabled(true);
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       await getDocFromServer(doc(db, 'test', 'connection'));
+      connectionTested = true;
       return true;
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       if (!msg.includes('the client is offline')) {
-        // Server responded (e.g. permission-denied on test/connection) -> backend is reachable
+        // Le serveur a répondu (ex. permission-denied sur test/connection) -> backend joignable
+        connectionTested = true;
         return true;
       }
       if (attempt === 0) {
         await new Promise((resolve) => setTimeout(resolve, 1500));
         continue;
       }
-      console.warn(
-        'Cloud Firestore temporairement inaccessible (mode hors-ligne ou réseau instable).',
-      );
       return false;
     }
   }

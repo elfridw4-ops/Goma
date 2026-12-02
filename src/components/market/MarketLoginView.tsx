@@ -49,6 +49,12 @@ export function MarketLoginView({
 
   const handleGoogleClick = async () => {
     if (loading) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setErrorMessage(
+        'Connexion Internet requise pour ouvrir Google Sign-In. Vous pouvez continuer à parcourir le catalogue, vos favoris et votre panier hors connexion.',
+      );
+      return;
+    }
     setErrorMessage(null);
     setLoading(true);
     try {

@@ -53,3 +53,18 @@ L'ensemble du plan de correction validé (`P0` à `P4`) a été exécuté de fa�
   - **Filtres & Schémas Firestore** : `MarketCatalogueView.tsx` affiche les pastilles avec `getColorSwatchStyle` et un filtre non encombré extensible (`Toutes les couleurs (+N)`). `firebase-blueprint.json`, `firestore.rules` (redéployées via `DeployRules`) et `firestore.rules.test.ts` sont alignés sur les 23 teintes.
   - **Synchronisation Documentaire Complète** : Mise à jour vérifiée de `docs/charte_graphique.md` (v1.1), `README.md`, `docs/architecture.md`, `docs/cahier_des_charges.md`, `docs/decisions_log.md` (`ADR-006`, `ADR-007`), `docs/tasks_tracking.md`, `docs/seo.md`, `docs/known_limitations.md`, `docs/project_handover.md` et `docs/todo_before_production.md`.
 
+---
+
+## 5. Mise à jour `2026-12-02` — Accès Hors Connexion Total (PWA Multi-Routes Dev & Production)
+
+- **Problème diagnostiqué par navigateur (`playwright-cli`)** :
+  - En mode développement Vite, `devOptions.navigateFallbackAllowlist` par défaut (`[/^\/$/]`) provoquait `ERR_INTERNET_DISCONNECTED` lors du rechargement hors ligne sur `/market/*`, et les réponses Vite `Vary: Origin` ainsi que `/firebase-applet-config.json?import` échouaient dans le cache Workbox.
+  - La Vitrine (`/`, `start_url` du manifeste) n'affichait pas `<OfflineIndicator />` ni `<PWABanner />`.
+  - Le précache production pesait inutilement ~26 Mo en incluant `public/og/images/**`, `og-image.*` et `src/assets/**`, tandis que les listeners Firestore tentaient continuellement de se reconnecter hors ligne.
+- **Correctifs implémentés** :
+  - `vite.config.ts` : exclusion de `og/**`, `og-image.*` et `src/assets/**` du précache install-time (réduit à 94 entrées / 70 WebP) ; configuration `devOptions.navigateFallbackAllowlist: [/^\/(?!api\/|@).*/]`, cache dev des modules Vite et `?import` avec `matchOptions: { ignoreVary: true }`.
+  - `src/main.tsx` : préchauffage automatique des polices Google, du manifeste et des modules/miniatures WebP une fois le Service Worker prêt, avec événement `goma:pwa-offline-ready`.
+  - `src/lib/firebase.ts`, `src/utils/offlineHelpers.ts`, `src/services/marketplaceStorage.ts`, `src/services/firestoreMarketplace.ts` : bascule automatique `disableNetwork`/`enableNetwork`, cache local de repli catalogue/boutiques/session/favoris et gestion gracieuse hors ligne de `resolveUserAccount`.
+  - `src/components/pwa/OfflineIndicator.tsx`, `src/components/market/MarketLoginView.tsx`, `src/App.tsx` : affichage de l'indicateur hors connexion sur la Vitrine et la Marketplace, garde Google Sign-In hors ligne, toast de rétablissement réseau.
+- **Vérification exécutée après dernières éditions code** : `23/23` tests unitaires (`npx --yes tsx --test src/utils/marketplaceLogic.test.ts src/utils/ogMeta.test.ts firestore.rules.test.ts`), `npm run lint`, `npm run build`, et tests Playwright réels hors connexion en dev (`390x844`) et en production (`1440x900`).
+

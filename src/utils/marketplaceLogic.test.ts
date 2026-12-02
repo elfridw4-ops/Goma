@@ -530,3 +530,29 @@ test('detectDominantColorFromRgba detects primary center subject color on studio
   assert.equal(multiResult.isMulticolor, true);
 });
 
+test('isOfflineError detects offline navigator state, Firebase codes and WebChannel disconnect messages', async () => {
+  const { isOfflineError } = await import('./offlineHelpers');
+
+  assert.equal(isOfflineError(new Error('anything'), false), true);
+  assert.equal(
+    isOfflineError({ code: 'unavailable', message: 'Backend offline' }, true),
+    true,
+  );
+  assert.equal(
+    isOfflineError({ code: 'auth/network-request-failed' }, true),
+    true,
+  );
+  assert.equal(
+    isOfflineError(
+      new Error('Failed to get document because the client is offline.'),
+      true,
+    ),
+    true,
+  );
+  assert.equal(isOfflineError(new Error('ERR_INTERNET_DISCONNECTED'), true), true);
+  assert.equal(
+    isOfflineError({ code: 'permission-denied', message: 'Denied' }, true),
+    false,
+  );
+});
+

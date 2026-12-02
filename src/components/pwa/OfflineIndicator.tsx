@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { WifiOff } from 'lucide-react';
 
-export function OfflineIndicator() {
+interface OfflineIndicatorProps {
+  hasBottomNav?: boolean;
+}
+
+export function OfflineIndicator({ hasBottomNav = true }: OfflineIndicatorProps) {
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
@@ -21,11 +25,16 @@ export function OfflineIndicator() {
 
   if (isOnline) return null;
 
+  const bottomOffsetClass = hasBottomNav
+    ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-6'
+    : 'bottom-4 md:bottom-6';
+
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-6 left-4 right-4 sm:right-auto z-[250] inline-flex items-center gap-2.5 rounded-xl border border-[#C08A2E]/35 bg-[#2B211B] px-4 py-2.5 text-xs font-display font-medium text-[#FDFCFB] shadow-layer-lg"
+      data-testid="pwa-offline-indicator"
+      className={`fixed ${bottomOffsetClass} left-4 right-4 sm:right-auto z-[250] inline-flex items-center gap-2.5 rounded-xl border border-[#C08A2E]/35 bg-[#2B211B] px-4 py-2.5 text-xs font-display font-medium text-[#FDFCFB] shadow-layer-lg`}
     >
       <span
         aria-hidden="true"

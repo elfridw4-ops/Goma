@@ -6,7 +6,9 @@ import path from 'path';
 import { buildSync as esbuildSync } from 'esbuild';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  const isProd = mode === 'production';
+
   return {
     plugins: [
       react(),
@@ -20,12 +22,10 @@ export default defineConfig(() => {
           'favicon-32x32.png',
           'apple-touch-icon.png',
           'icon.svg',
-          'og-image.jpg',
-          'og-image.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
           'robots.txt',
-          'sitemap.xml',
-          'llms.txt',
-          'llms-full.txt',
         ],
         manifest: {
           id: '/',
@@ -99,17 +99,67 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: [
-            '**/*.{js,css,html,ico,png,svg,woff,woff2,webp,jpg,jpeg,webmanifest}',
+            '**/*.{js,css,html,ico,png,svg,woff,woff2,webp,webmanifest}',
           ],
-          globIgnores: ['**/assets/aistudio/**'],
+          globIgnores: [
+            '**/assets/aistudio/**',
+            '**/og/**',
+            'og-image.*',
+            'src/assets/**',
+          ],
+          cleanupOutdatedCaches: true,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/@/],
           runtimeCaching: [
+            ...(!isProd
+              ? [
+                  {
+                    // Cache des modules ES / deps Vite en prévisualisation dev pour navigation 100 % hors ligne
+                    urlPattern:
+                      /\/(?:@[^/?#]+|src|node_modules)(?:\/.*|$)|[?&]import\b|\/firebase-applet-config\.json/i,
+                    handler: 'NetworkFirst' as const,
+                    options: {
+                      cacheName: 'goma-vite-dev-modules',
+                      networkTimeoutSeconds: 2,
+                      matchOptions: {
+                        ignoreVary: true,
+                      },
+                      expiration: {
+                        maxEntries: 500,
+                        maxAgeSeconds: 60 * 60 * 24 * 7,
+                      },
+                      cacheableResponse: {
+                        statuses: [0, 200],
+                      },
+                    },
+                  },
+                ]
+              : []),
+            {
+              urlPattern: /\/(?:site\.webmanifest|manifest\.json|robots\.txt)$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'goma-pwa-manifest-cache',
+                matchOptions: {
+                  ignoreVary: true,
+                },
+                expiration: {
+                  maxEntries: 10,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'google-fonts-stylesheets',
+                matchOptions: {
+                  ignoreVary: true,
+                },
                 expiration: {
                   maxEntries: 10,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
@@ -124,6 +174,9 @@ export default defineConfig(() => {
               handler: 'CacheFirst',
               options: {
                 cacheName: 'google-fonts-webfonts',
+                matchOptions: {
+                  ignoreVary: true,
+                },
                 expiration: {
                   maxEntries: 20,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
@@ -136,10 +189,13 @@ export default defineConfig(() => {
             {
               // Images optimisées, uploads produits et visuels statiques atelier
               urlPattern:
-                /\/(?:optimized\/images|uploads\/products|src\/assets\/images|og\/images)\/.*\.(?:webp|jpg|jpeg|png|svg)$/i,
+                /\/(?:optimized\/images|uploads\/products|src\/assets\/images)\/.*\.(?:webp|jpg|jpeg|png|svg)$/i,
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'goma-product-and-atelier-images',
+                matchOptions: {
+                  ignoreVary: true,
+                },
                 expiration: {
                   maxEntries: 250,
                   maxAgeSeconds: 60 * 60 * 24 * 30, // 30 jours
@@ -155,6 +211,9 @@ export default defineConfig(() => {
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'goma-all-images-cache',
+                matchOptions: {
+                  ignoreVary: true,
+                },
                 expiration: {
                   maxEntries: 300,
                   maxAgeSeconds: 60 * 60 * 24 * 30, // 30 jours
@@ -169,6 +228,8 @@ export default defineConfig(() => {
         devOptions: {
           enabled: true,
           type: 'module',
+          navigateFallback: '/index.html',
+          navigateFallbackAllowlist: [/^\/(?!api\/|@).*/],
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

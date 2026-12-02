@@ -67,7 +67,7 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-b1bafff1'], (function (workbox) { 'use strict';
+define(['./workbox-13942bd7'], (function (workbox) { 'use strict';
 
   self.skipWaiting();
   workbox.clientsClaim();
@@ -78,15 +78,43 @@ define(['./workbox-b1bafff1'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "/index.html",
-    "revision": "0.2clf3qnm4t"
+    "revision": "0.qi90988f298"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("/index.html"), {
-    allowlist: [/^\/$/],
+    allowlist: [/^\/(?!api\/|@).*/],
     denylist: [/^\/api\//, /^\/@/]
   }));
+  workbox.registerRoute(/\/(?:@[^/?#]+|src|node_modules)(?:\/.*|$)|[?&]import\b|\/firebase-applet-config\.json/i, new workbox.NetworkFirst({
+    "cacheName": "goma-vite-dev-modules",
+    "networkTimeoutSeconds": 2,
+    "matchOptions": {
+      "ignoreVary": true
+    },
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 500,
+      maxAgeSeconds: 604800
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+  workbox.registerRoute(/\/(?:site\.webmanifest|manifest\.json|robots\.txt)$/i, new workbox.StaleWhileRevalidate({
+    "cacheName": "goma-pwa-manifest-cache",
+    "matchOptions": {
+      "ignoreVary": true
+    },
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 10,
+      maxAgeSeconds: 604800
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-stylesheets",
+    "matchOptions": {
+      "ignoreVary": true
+    },
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 10,
       maxAgeSeconds: 31536000
@@ -96,6 +124,9 @@ define(['./workbox-b1bafff1'], (function (workbox) { 'use strict';
   }), 'GET');
   workbox.registerRoute(/^https:\/\/fonts\.gstatic\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-webfonts",
+    "matchOptions": {
+      "ignoreVary": true
+    },
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 20,
       maxAgeSeconds: 31536000
@@ -103,8 +134,11 @@ define(['./workbox-b1bafff1'], (function (workbox) { 'use strict';
       statuses: [0, 200]
     })]
   }), 'GET');
-  workbox.registerRoute(/\/(?:optimized\/images|uploads\/products|src\/assets\/images|og\/images)\/.*\.(?:webp|jpg|jpeg|png|svg)$/i, new workbox.StaleWhileRevalidate({
+  workbox.registerRoute(/\/(?:optimized\/images|uploads\/products|src\/assets\/images)\/.*\.(?:webp|jpg|jpeg|png|svg)$/i, new workbox.StaleWhileRevalidate({
     "cacheName": "goma-product-and-atelier-images",
+    "matchOptions": {
+      "ignoreVary": true
+    },
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 250,
       maxAgeSeconds: 2592000
@@ -114,6 +148,9 @@ define(['./workbox-b1bafff1'], (function (workbox) { 'use strict';
   }), 'GET');
   workbox.registerRoute(/\.(?:png|jpg|jpeg|svg|webp|avif|ico|gif)$/i, new workbox.StaleWhileRevalidate({
     "cacheName": "goma-all-images-cache",
+    "matchOptions": {
+      "ignoreVary": true
+    },
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 300,
       maxAgeSeconds: 2592000

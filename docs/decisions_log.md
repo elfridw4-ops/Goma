@@ -98,3 +98,20 @@
 - **Documents impactés** : `README.md`, `docs/architecture.md`, `docs/seo.md`, `docs/known_limitations.md`, `docs/project_handover.md`.
 ---
 
+---
+### ADR-008 — Accès hors-connexion total multi-routes (Vitrine + Marketplace, Dev & Prod) & pilotage réseau Firestore
+- **Date** : 02/12/2026
+- **Statut** : Acceptée
+- **Contexte** : En environnement de prévisualisation Vite dev (`dev-dist/sw.js`), `navigateFallbackAllowlist` se limitait à `/`, les modules ES Vite et `/firebase-applet-config.json?import` émettaient `Vary: Origin`, et la Vitrine (`/`) n'affichait pas `<OfflineIndicator />`. De plus, en production, le précache incluait ~26 Mo d'images OG/JPG brutes inutiles au runtime SPA et les listeners Firestore spammaient la console hors ligne.
+- **Décision** :
+  1. Étendre `vite.config.ts` : alléger le précache production (exclusion `og/**`, `og-image.*`, `src/assets/**`) tout en gardant le shell SPA et les 70 variantes `.webp` ; configurer `devOptions.navigateFallbackAllowlist` sur toutes les routes SPA hors `/api/` et `/@` et cacher les modules dev/polices avec `matchOptions: { ignoreVary: true }`.
+  2. Préchauffer polices Google, manifeste et ressources critiques dans `src/main.tsx` dès `navigator.serviceWorker.ready`.
+  3. Piloter `disableNetwork(db)` / `enableNetwork(db)` via `setFirestoreNetworkEnabled` (`src/lib/firebase.ts`) lors des transitions `online`/`offline`, avec repli cache local (`marketplaceRepository` + `isOfflineError` dans `src/utils/offlineHelpers.ts`) pour catalogue, boutiques, session et favoris.
+  4. Monter `<OfflineIndicator />`, `<PWABanner />` et les notifications sur la Vitrine (`/`) en plus de la Marketplace, et garder Google Sign-In lorsqu'offline.
+- **Alternatives envisagées** :
+  1. Page d'erreur hors ligne statique `/offline.html` — Rejetée car l'utilisateur souhaite naviguer et interagir avec toute la plateforme sans connexion.
+- **Conséquences** :
+  - Positives : Navigation, rechargement direct sur toute route (`/`, `/market`, `/market/catalogue`, `/market/product/:id`, `/market/cart`, `/market/account`), panier et favoris fonctionnent sans connexion en dev comme en production, avec précache allégé.
+- **Documents impactés** : `vite.config.ts`, `src/main.tsx`, `src/lib/firebase.ts`, `src/utils/offlineHelpers.ts`, `src/services/marketplaceStorage.ts`, `src/services/firestoreMarketplace.ts`, `src/components/pwa/OfflineIndicator.tsx`, `src/components/market/MarketLoginView.tsx`, `src/App.tsx`, `README.md`, `docs/tasks_tracking.md`, `RAPPORT_AGENTS.md`.
+---
+

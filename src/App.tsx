@@ -155,10 +155,14 @@ export default function App() {
     parsePathToRoute(window.location.pathname, window.location.search),
   );
 
-  const [products, setProducts] = useState<Product[]>(() =>
-    INITIAL_PRODUCTS.map(normalizeProduct),
+  const [products, setProducts] = useState<Product[]>(
+    () =>
+      marketplaceRepository.getCachedProducts()?.map(normalizeProduct) ??
+      INITIAL_PRODUCTS.map(normalizeProduct),
   );
-  const [shops, setShops] = useState<Shop[]>(() => INITIAL_SHOPS);
+  const [shops, setShops] = useState<Shop[]>(
+    () => marketplaceRepository.getCachedShops() ?? INITIAL_SHOPS,
+  );
 
   const [condition, setCondition] = useState<ProductCondition>(() =>
     initialQueryState.etat === 'neuf' || initialQueryState.etat === 'frip'
@@ -211,7 +215,12 @@ export default function App() {
   const [cart, setCart] = useState<CartItem[]>(() =>
     marketplaceRepository.getCart(),
   );
-  const [session, setSession] = useState<UserSession | null>(null);
+  const [session, setSession] = useState<UserSession | null>(() => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return marketplaceRepository.getCachedSession();
+    }
+    return null;
+  });
   const [buyerOrders, setBuyerOrders] = useState<OrderConfirmation[]>([]);
   const [sellerOrders, setSellerOrders] = useState<OrderConfirmation[]>([]);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
@@ -220,7 +229,10 @@ export default function App() {
   const [guestWishlist, setGuestWishlist] = useState<string[]>(() =>
     marketplaceRepository.getGuestWishlist(),
   );
-  const [accountWishlist, setAccountWishlist] = useState<string[]>([]);
+  const [accountWishlist, setAccountWishlist] = useState<string[]>(() => {
+    const cached = marketplaceRepository.getCachedSession();
+    return cached ? marketplaceRepository.getAccountWishlist(cached.id) : [];
+  });
   const guestWishlistRef = useRef<string[]>(guestWishlist);
   guestWishlistRef.current = guestWishlist;
   const syncedUidRef = useRef<string | null>(null);
@@ -254,6 +266,45 @@ export default function App() {
     setToast(nextToast);
   };
 
+  // Synchronise la couche réseau Firestore avec l'état en ligne / hors ligne et notifie la disponibilité PWA
+  useEffect(() => {
+    const syncNetworkState = () => {
+      const online =
+        typeof navigator === 'undefined' ? true : navigator.onLine;
+      void firebaseMarketplaceService.setNetworkEnabled(online);
+    };
+
+    const handleOnline = () => {
+      void firebaseMarketplaceService.setNetworkEnabled(true);
+      void firebaseMarketplaceService.initConnection();
+      showToast({
+        message: 'Connexion rétablie · Synchronisation du catalogue en cours',
+      });
+    };
+
+    const handleOffline = () => {
+      void firebaseMarketplaceService.setNetworkEnabled(false);
+    };
+
+    const handleOfflineReady = () => {
+      showToast({
+        message: 'Application prête pour l’accès hors connexion',
+      });
+    };
+
+    syncNetworkState();
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('goma:pwa-offline-ready', handleOfflineReady);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('goma:pwa-offline-ready', handleOfflineReady);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Initialize Firestore connection + catalog/shops listeners
   useEffect(() => {
     void firebaseMarketplaceService.initConnection();
@@ -261,14 +312,14 @@ export default function App() {
     const unsubProducts = firebaseMarketplaceService.subscribePublishedProducts(
       (nextProducts) => setProducts(nextProducts),
       () => {
-        // Keep initial catalog fallback gracefully if network offline
+        // Keep initial/cached catalog fallback gracefully if network offline
       },
     );
 
     const unsubShops = firebaseMarketplaceService.subscribeActiveShops(
       (nextShops) => setShops(nextShops),
       () => {
-        // Keep initial shops fallback gracefully
+        // Keep initial/cached shops fallback gracefully
       },
     );
 
@@ -1103,6 +1154,43 @@ export default function App() {
     });
   };
 
+  const renderToast = (withBottomNav: boolean) =>
+    toast ? (
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="market-toast"
+        onMouseEnter={() => setToastPaused(true)}
+        onMouseLeave={() => setToastPaused(false)}
+        onFocus={() => setToastPaused(true)}
+        onBlur={() => setToastPaused(false)}
+        className={`fixed ${
+          withBottomNav
+            ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-6'
+            : 'bottom-4 md:bottom-6'
+        } right-4 z-[400] max-w-sm rounded-xl glass-surface-toast text-[#FDFCFB] px-4 py-3 text-xs sm:text-sm font-display font-semibold shadow-layer-lg flex items-center gap-3 border border-[#F2E9DA]/15`}
+      >
+        <span>{toast.message}</span>
+        {toast.actionLabel && toast.onAction && (
+          <button
+            type="button"
+            onClick={toast.onAction}
+            className="text-[#D4973B] underline underline-offset-2 shrink-0 cursor-pointer active:scale-[0.97] transition-transform"
+          >
+            {toast.actionLabel}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setToast(null)}
+          aria-label="Fermer la notification"
+          className="ml-1 -mr-1 w-6 h-6 rounded-md inline-flex items-center justify-center text-[#F2E9DA]/75 hover:text-[#FDFCFB] hover:bg-[#FDFCFB]/10 shrink-0 cursor-pointer transition-colors"
+        >
+          <X className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    ) : null;
+
   // --- VITRINE ---
   if (route.view === 'vitrine') {
     return (
@@ -1141,6 +1229,11 @@ export default function App() {
         </main>
 
         <ConversionFooter onEnterMarketplace={handleEnterMarketplace} />
+
+        {/* Statut hors connexion, bannière PWA & notifications accessibles dès la Vitrine */}
+        <OfflineIndicator hasBottomNav={false} />
+        <PWABanner />
+        {renderToast(false)}
       </div>
     );
   }
@@ -1675,41 +1768,11 @@ export default function App() {
       </div>
 
       {/* Non-intrusive offline connectivity status & PWA update/install banner */}
-      <OfflineIndicator />
+      <OfflineIndicator hasBottomNav={route.view !== 'market-product'} />
       <PWABanner />
 
       {/* Toast notification */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="market-toast"
-          onMouseEnter={() => setToastPaused(true)}
-          onMouseLeave={() => setToastPaused(false)}
-          onFocus={() => setToastPaused(true)}
-          onBlur={() => setToastPaused(false)}
-          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-6 right-4 z-[400] max-w-sm rounded-xl glass-surface-toast text-[#FDFCFB] px-4 py-3 text-xs sm:text-sm font-display font-semibold shadow-layer-lg flex items-center gap-3 border border-[#F2E9DA]/15"
-        >
-          <span>{toast.message}</span>
-          {toast.actionLabel && toast.onAction && (
-            <button
-              type="button"
-              onClick={toast.onAction}
-              className="text-[#D4973B] underline underline-offset-2 shrink-0 cursor-pointer active:scale-[0.97] transition-transform"
-            >
-              {toast.actionLabel}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            aria-label="Fermer la notification"
-            className="ml-1 -mr-1 w-6 h-6 rounded-md inline-flex items-center justify-center text-[#F2E9DA]/75 hover:text-[#FDFCFB] hover:bg-[#FDFCFB]/10 shrink-0 cursor-pointer transition-colors"
-          >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      {renderToast(route.view !== 'market-product')}
     </div>
   );
 }
