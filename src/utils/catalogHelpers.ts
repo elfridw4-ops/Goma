@@ -12,36 +12,104 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export const PRODUCT_COLORS: readonly ProductColor[] = [
   'Noir',
+  'Blanc',
   'Ivoire',
+  'Gris',
+  'Beige',
   'Sable',
-  'Moutarde',
-  'Argile',
-  'Indigo',
+  'Marron',
   'Cognac',
+  'Argile',
+  'Bleu',
+  'Indigo',
+  'Vert',
   'Olive',
+  'Jaune',
+  'Moutarde',
+  'Orange',
+  'Rouge',
+  'Bordeaux',
+  'Rose',
+  'Violet',
+  'Doré',
+  'Argenté',
+  'Multicolore',
 ] as const;
 
 export const COLOR_HEX_MAP: Record<ProductColor, string> = {
   Noir: '#1E1A16',
+  Blanc: '#FFFFFF',
   Ivoire: '#F3EEE4',
+  Gris: '#8C8984',
+  Beige: '#DFD3C3',
   Sable: '#D6C5AA',
-  Moutarde: '#C78A22',
-  Argile: '#B4533C',
-  Indigo: '#2B4467',
+  Marron: '#6B4423',
   Cognac: '#7E4526',
+  Argile: '#B4533C',
+  Bleu: '#2563EB',
+  Indigo: '#2B4467',
+  Vert: '#2E7D4F',
   Olive: '#5E6B47',
+  Jaune: '#EAB308',
+  Moutarde: '#C78A22',
+  Orange: '#E06D1F',
+  Rouge: '#C83232',
+  Bordeaux: '#721B2E',
+  Rose: '#E06D94',
+  Violet: '#7C3AED',
+  Doré: '#D4AF37',
+  Argenté: '#B8BDC2',
+  Multicolore: '#D4973B',
 };
 
+export function getColorSwatchStyle(color: ProductColor): {
+  background?: string;
+  backgroundColor?: string;
+} {
+  if (color === 'Multicolore') {
+    return {
+      background:
+        'conic-gradient(#C83232, #EAB308, #2E7D4F, #2563EB, #7C3AED, #E06D94, #C83232)',
+    };
+  }
+  return { backgroundColor: COLOR_HEX_MAP[color] ?? COLOR_HEX_MAP.Sable };
+}
+
 const COLOR_KEYWORDS: Array<{ color: ProductColor; pattern: RegExp }> = [
-  { color: 'Noir', pattern: /\b(noir|noire|ébène)\b/i },
-  { color: 'Ivoire', pattern: /\b(ivoire|écru|ecru|blanc|blanche|crème)\b/i },
-  { color: 'Sable', pattern: /\b(sable|beige|raphia)\b/i },
-  { color: 'Moutarde', pattern: /\b(moutarde|doré|dorée|laiton|ambre|ocre)\b/i },
-  { color: 'Argile', pattern: /\b(argile|terre|terracotta|cuivre)\b/i },
-  { color: 'Indigo', pattern: /\b(indigo|jean|denim|selvedge|bleu)\b/i },
-  { color: 'Cognac', pattern: /\b(cognac|marron|cuir|chocolat)\b/i },
-  { color: 'Olive', pattern: /\b(olive|kaki|sauge|vert)\b/i },
+  { color: 'Multicolore', pattern: /\b(multicolore|arc-en-ciel|patchwork)\b/i },
+  { color: 'Noir', pattern: /\b(noir|noire|ébène|ebene)\b/i },
+  { color: 'Ivoire', pattern: /\b(ivoire|écru|ecru|crème|creme|blanc cassé)\b/i },
+  { color: 'Blanc', pattern: /\b(blanc|blanche)\b/i },
+  { color: 'Gris', pattern: /\b(gris|grise|anthracite|chiné|chine)\b/i },
+  { color: 'Moutarde', pattern: /\b(moutarde|ocre|miel|ambre|ambré|ambrée)\b/i },
+  { color: 'Jaune', pattern: /\b(jaune|citron|solaire)\b/i },
+  { color: 'Bordeaux', pattern: /\b(bordeaux|grenat|lie de vin)\b/i },
+  { color: 'Rouge', pattern: /\b(rouge|carmin|vermillon)\b/i },
+  { color: 'Rose', pattern: /\b(rose|fuchsia|corail|poudré|poudrée)\b/i },
+  { color: 'Violet', pattern: /\b(violet|violette|lilas|mauve|prune)\b/i },
+  { color: 'Orange', pattern: /\b(orange|mandarine|abricot|corail vif)\b/i },
+  { color: 'Argile', pattern: /\b(argile|terre|terracotta|terre cuite|cuivre)\b/i },
+  { color: 'Indigo', pattern: /\b(indigo|jean|denim|selvedge|bleu profond)\b/i },
+  { color: 'Bleu', pattern: /\b(bleu|bleue|cobalt|turquoise|azur|marine)\b/i },
+  { color: 'Olive', pattern: /\b(olive|kaki|sauge)\b/i },
+  { color: 'Vert', pattern: /\b(vert|verte|émeraude|emeraude|menthe)\b/i },
+  { color: 'Cognac', pattern: /\b(cognac|caramel)\b/i },
+  { color: 'Marron', pattern: /\b(marron|chocolat|brun|brune|café|noisette)\b/i },
+  { color: 'Beige', pattern: /\b(beige|taupe|grège)\b/i },
+  { color: 'Sable', pattern: /\b(sable|raphia)\b/i },
+  { color: 'Doré', pattern: /\b(doré|dorée|laiton|or\b)\b/i },
+  { color: 'Argenté', pattern: /\b(argenté|argentée|argent)\b/i },
 ];
+
+function stripSecondaryHardwareMentions(text: string): string {
+  return text
+    .replace(
+      /\b(?:à|avec)\s+(?:boucle|fermoir|zip|fermeture\s+éclair|bouton)s?\s+(?:en\s+)?(?:laiton|doré|dorée|argenté|argentée|métal)(?:\s+\w+)?/gi,
+      ' ',
+    )
+    .replace(/\bbouclerie\s+(?:en\s+)?(?:laiton|dorée?|argentée?)(?:\s+brossé)?/gi, ' ')
+    .replace(/\bzip\s+laiton\b/gi, ' ');
+}
 
 export function deriveProductColor(
   product: Pick<Product, 'color' | 'name' | 'material' | 'description'>,
@@ -49,10 +117,20 @@ export function deriveProductColor(
   if (product.color && PRODUCT_COLORS.includes(product.color)) {
     return product.color;
   }
-  const haystack = `${product.name} ${product.material} ${product.description}`;
-  for (const entry of COLOR_KEYWORDS) {
-    if (entry.pattern.test(haystack)) {
-      return entry.color;
+
+  // Analyser dans l'ordre de fiabilité : nom -> matière -> description (hors quincaillerie secondaire)
+  const sources = [
+    product.name || '',
+    stripSecondaryHardwareMentions(product.material || ''),
+    stripSecondaryHardwareMentions(product.description || ''),
+    `${product.name || ''} ${product.material || ''} ${product.description || ''}`,
+  ];
+
+  for (const source of sources) {
+    for (const entry of COLOR_KEYWORDS) {
+      if (entry.pattern.test(source)) {
+        return entry.color;
+      }
     }
   }
   return 'Sable';

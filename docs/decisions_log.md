@@ -70,3 +70,31 @@
   - Négatives : Tant que `FEDAPAY_SECRET_KEY` est vide, les commandes en ligne restent en `paymentStatus: 'pending'`.
 - **Documents impactés** : `docs/environment_variables.md`, `docs/provider_audit.md`, `docs/legal_compliance.md`.
 ---
+
+---
+### ADR-006 — Découplage Charte de Marque (« Argile & Moutarde ») vs Nuancier Produits Multicolore (23 teintes)
+- **Date** : 02/12/2026
+- **Statut** : Acceptée
+- **Contexte** : Les produits du catalogue initial sans champ `color` explicite subissaient une inférence textuelle naïvement ordonnée (`deriveProductColor`), provoquant des faux positifs (ex. « boucle laiton » sur une casquette marron classée `Moutarde`) et le nuancier était limité à 8 tons terreux proches de la charte UI *Argile & Moutarde*.
+- **Décision** : Réserver la palette *Argile & Moutarde* strictement à l'identité visuelle UI/marque, étendre `ProductColor` à **23 teintes textiles complètes** (incluant `Blanc`, `Bleu`, `Vert`, `Rouge`, `Jaune`, `Orange`, `Rose`, `Violet`, `Multicolore`, etc.) sur l'UI, `firebase-blueprint.json` et `firestore.rules`, filtrer les mentions de quincaillerie secondaire dans `deriveProductColor`, expliciter la couleur exacte sur le catalogue initial (`src/data/catalog.ts`), et intégrer une détection pixel `<canvas>` locale (`src/utils/colorDetection.ts`) suggérant la couleur dominante lors de l'upload photo vendeur (`MarketVendorView`).
+- **Alternatives envisagées** :
+  1. Appeler une API Vision externe à chaque upload — Rejetée (latence, coût et blocage hors-ligne).
+- **Conséquences** :
+  - Positives : Pastilles et filtres fidèles à la photographie réelle de tout article multicolore sans dépendance réseau.
+  - Négatives : Nécessite de maintenir la liste des 23 couleurs synchronisée entre `src/types/marketplace.ts`, `firebase-blueprint.json` et `firestore.rules`.
+- **Documents impactés** : `docs/charte_graphique.md`, `docs/architecture.md`, `docs/cahier_des_charges.md`, `firebase-blueprint.json`, `firestore.rules`.
+---
+
+---
+### ADR-007 — Retrait de l'assistant IA de la V1 publique & Renforcement PWA hors-ligne complet
+- **Date** : 02/12/2026
+- **Statut** : Acceptée
+- **Contexte** : L'application V1 recentre l'expérience utilisateur sur la vitrine, les filtres multi-critères précis, Mon Dressing et l'accès hors-ligne complet (cache images + Firestore multi-onglets).
+- **Décision** : Rediriger `/market/assistant` vers `/market`, retourner HTTP `410 Gone` sur `POST /api/assistant`, activer `persistentLocalCache` + `persistentMultipleTabManager` dans `src/lib/firebase.ts`, générer les images WebP responsive + LQIP (`scripts/optimize-images.mjs`) et étendre le Service Worker Workbox (`maximumFileSizeToCacheInBytes: 6 MiB` + `StaleWhileRevalidate` images).
+- **Alternatives envisagées** :
+  1. Laisser `/market/assistant` actif en façade sans usage prioritaire — Rejetée pour garder une V1 épurée et déterministe.
+- **Conséquences** :
+  - Positives : Navigation mobile/desktop plus claire et fonctionnement hors-ligne vérifié (catalogue, favoris, fiche produit et images cachées).
+- **Documents impactés** : `README.md`, `docs/architecture.md`, `docs/seo.md`, `docs/known_limitations.md`, `docs/project_handover.md`.
+---
+

@@ -1,14 +1,14 @@
 # Checklist Pré-Production — Goma — Delano Collection
 
-**Dernière vérification :** 23/11/2026  
-**Statut global :** 🟡 Partiel (noyau applicatif, sécurité Firestore et build prêts ; configuration clés live FedaPay/Resend et pages légales RCCM requises avant ouverture commerciale publique)
+**Dernière vérification :** 02/12/2026  
+**Statut global :** 🟡 Partiel (noyau applicatif, PWA offline, nuancier 23 couleurs, sécurité Firestore et build prêts ; configuration clés live FedaPay/Resend et pages légales RCCM requises avant ouverture commerciale publique)
 
 ---
 
 ## Sécurité
 
-- [x] Aucune clé API secrète exposée côté client (`GEMINI_API_KEY`, `FEDAPAY_SECRET_KEY`, `FEDAPAY_WEBHOOK_SECRET`, `RESEND_API_KEY` strictement serveur)
-- [x] Règles Firestore (`firestore.rules`) déployées avec validation stricte des champs, ownership et RBAC 5 rôles
+- [x] Aucune clé API secrète exposée côté client (`FEDAPAY_SECRET_KEY`, `FEDAPAY_WEBHOOK_SECRET`, `RESEND_API_KEY` strictement serveur)
+- [x] Règles Firestore (`firestore.rules`) déployées avec validation stricte des champs (dont 23 couleurs produits & `dressing`), ownership et RBAC 5 rôles
 - [x] Vérification signature HMAC-SHA256 sur webhook `/api/webhooks/fedapay`
 - [ ] Configurer les headers HTTP de sécurité stricts (CSP, `X-Frame-Options` adapté, `Referrer-Policy`) dans `vercel.json` / `server.ts`
 - [ ] Exécuter `npm audit` sur l'environnement CI avant mise en production commerciale
@@ -17,12 +17,13 @@
 
 - [x] Authentification Firebase Google Sign-In opérationnelle (`MarketLoginView`)
 - [x] Niveaux d'accès vérifiés (`visitor`, `buyer`, `vendor`, `admin`, `super_admin`)
-- [x] Blocage côté client ET serveur sur `/market/assistant` en mode `seller` et `/api/uploads/product-image`
+- [x] Protection côté client et serveur (`/api/uploads/product-image`, `/market/vendor`, `/admin`) ; route héritée `/api/assistant` fermée (`410`)
 - [ ] Se connecter avec le compte `super_admin` (`gil412615@gmail.com`) sur l'URL déployée pour déclencher la synchronisation initiale du catalogue Firestore via `/admin`
 
 ## Données & Sauvegardes
 
 - [x] Transactions atomiques `runTransaction` pour le décompte des stocks et protection anti-survente
+- [x] Persistance locale multi-onglets `persistentLocalCache` activée dans `src/lib/firebase.ts`
 - [ ] Activer les sauvegardes planifiées (Firestore Scheduled Exports) dans Google Cloud Console sur le projet `gen-lang-client-0415070795`
 - [ ] Tester une procédure de restauration Firestore sur environnement de pré-production
 
@@ -34,8 +35,8 @@
 ## PWA
 
 - [x] Manifest valide (`public/site.webmanifest` et `public/manifest.json`)
-- [x] Service worker fonctionnel (`vite-plugin-pwa`, limite precache Workbox à 5 MiB)
-- [x] Icônes générées dans toutes les tailles (`16x16`, `32x32`, `180x180`, `192x192`, `512x512`, `maskable`)
+- [x] Service worker fonctionnel (`vite-plugin-pwa`, limite precache Workbox à 6 MiB, cache runtime images `StaleWhileRevalidate` 300 entrées / 30j)
+- [x] Icônes générées dans toutes les tailles (`16x16`, `32x32`, `180x180`, `192x192`, `512x512`, `maskable`) et composants UI `OfflineIndicator` / `PWABanner` / `PWAInstallButton`
 
 ## SEO
 
@@ -59,7 +60,7 @@
 
 ## Performance
 
-- [x] Bundle client compilé avec succès (`npm run build`)
+- [x] Bundle client compilé avec succès (`npm run build`) + images WebP responsive (`400/800/1200px`) & LQIP/shimmer + compression upload WebP `<= 110 Ko`
 - [ ] Ajouter `manualChunks` dans `vite.config.ts` pour réduire le chunk JS principal sous 500 Ko gzippés
 - [ ] Remplacer le stockage upload disque local par un bucket Firebase Storage / S3 sur Vercel Serverless
 

@@ -41,3 +41,15 @@ L'ensemble du plan de correction validé (`P0` à `P4`) a été exécuté de fa�
 1. Se connecter sur l'application avec le compte `super_admin` (`gil412615@gmail.com`) et cliquer sur **Synchroniser le catalogue initial** dans `/admin` pour amorcer les 32 produits et 3 boutiques dans Firestore.
 2. Configurer `FEDAPAY_SECRET_KEY` et `FEDAPAY_WEBHOOK_SECRET` (ainsi que `RESEND_API_KEY` optionnel) dans les variables d'environnement Vercel.
 3. Compléter les pages juridiques publiques avec les numéros RCCM / IFU officiels de Delano Collection au Bénin.
+
+---
+
+## 4. Mise à jour `2026-12-02` — Découplage Charte Visuelle vs Nuancier Produits Multicolore & Synchronisation Documentaire
+
+- **Problème résolu** : Le champ `color` était inféré textuellement via `deriveProductColor` et matchait la quincaillerie secondaire (ex. « boucle laiton » sur `Casquette Canvas & Ceinture Tressée` classée `Moutarde` au lieu de `Marron`), et le nuancier était limité à 8 tons proches de la palette *Argile & Moutarde*.
+- **Évolutions implémentées** :
+  - **Découplage Charte / Produits** : La palette *Argile & Moutarde* reste dédiée à l'interface de marque (`src/index.css`, `docs/charte_graphique.md` v1.1) tandis que `ProductColor` (`src/types/marketplace.ts`, `src/utils/catalogHelpers.ts`) couvre désormais **23 teintes textiles** (dont `Blanc`, `Bleu`, `Vert`, `Rouge`, `Jaune`, `Orange`, `Rose`, `Violet`, `Multicolore` conique).
+  - **Détection pixel & inférence assainie** : Création de `src/utils/colorDetection.ts` (pondération ×3 de la zone centrale `<canvas>` `64×64`, détection `Multicolore`) branché dans `src/utils/imageUpload.ts` et `MarketVendorView.tsx` (pré-remplissage intelligent modifiable manuellement) ; filtrage des mentions secondaires type « boucle laiton » dans `deriveProductColor` + couleurs explicites sur `src/data/catalog.ts`.
+  - **Filtres & Schémas Firestore** : `MarketCatalogueView.tsx` affiche les pastilles avec `getColorSwatchStyle` et un filtre non encombré extensible (`Toutes les couleurs (+N)`). `firebase-blueprint.json`, `firestore.rules` (redéployées via `DeployRules`) et `firestore.rules.test.ts` sont alignés sur les 23 teintes.
+  - **Synchronisation Documentaire Complète** : Mise à jour vérifiée de `docs/charte_graphique.md` (v1.1), `README.md`, `docs/architecture.md`, `docs/cahier_des_charges.md`, `docs/decisions_log.md` (`ADR-006`, `ADR-007`), `docs/tasks_tracking.md`, `docs/seo.md`, `docs/known_limitations.md`, `docs/project_handover.md` et `docs/todo_before_production.md`.
+

@@ -23,7 +23,7 @@ import type {
   Shop,
   UserSession,
 } from '../../types/marketplace';
-import { COLOR_HEX_MAP, deriveProductColor } from '../../utils/catalogHelpers';
+import { deriveProductColor, getColorSwatchStyle } from '../../utils/catalogHelpers';
 import { getProductRelayPoint } from '../../utils/geoDistance';
 import {
   BENIN_CITIES,
@@ -144,7 +144,7 @@ export function ProductDetailView({
   const images = product.images.length > 0 ? product.images : [''];
   const currentImage = images[imageIdx] ?? images[0];
   const colorName = deriveProductColor(product);
-  const colorHex = COLOR_HEX_MAP[colorName];
+  const colorSwatchStyle = getColorSwatchStyle(colorName);
   const relayPoint = useMemo(
     () => getProductRelayPoint(product, shops),
     [product, shops],
@@ -473,7 +473,7 @@ export function ProductDetailView({
                 <span
                   aria-hidden="true"
                   className="w-3 h-3 rounded-full border border-[#201F1C]/25 shrink-0"
-                  style={{ backgroundColor: colorHex }}
+                  style={colorSwatchStyle}
                 />
                 <span>{colorName}</span>
               </p>

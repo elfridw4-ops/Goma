@@ -24,7 +24,11 @@ import type {
   Shop,
   UserSession,
 } from '../../types/marketplace';
-import { deriveProductColor, PRODUCT_COLORS } from '../../utils/catalogHelpers';
+import {
+  deriveProductColor,
+  getColorSwatchStyle,
+  PRODUCT_COLORS,
+} from '../../utils/catalogHelpers';
 import {
   PAYMENT_METHOD_LABELS,
   createProductFromDraft,
@@ -106,6 +110,7 @@ export function MarketVendorView({
 
   const [tab, setTab] = useState<'catalog' | 'orders' | 'payouts'>('catalog');
   const [draft, setDraft] = useState<SellerDraft>(EMPTY_DRAFT);
+  const [colorManuallyEdited, setColorManuallyEdited] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -212,8 +217,15 @@ export function MarketVendorView({
     setErrors((prev) => ({ ...prev, images: undefined }));
     try {
       const result = await compressAndUploadProductImageWithMeta(file);
+      const shouldAutoApplyColor =
+        Boolean(result.suggestedColor) &&
+        !colorManuallyEdited &&
+        (!editingProductId || draft.images.length === 0);
       setDraft((prev) => ({
         ...prev,
+        ...(shouldAutoApplyColor && result.suggestedColor
+          ? { color: result.suggestedColor }
+          : {}),
         images: [...prev.images, result.url].slice(0, 6),
         imageBlurMap: {
           ...(prev.imageBlurMap ?? {}),
@@ -221,7 +233,9 @@ export function MarketVendorView({
         },
       }));
       setFeedback(
-        `Photo optimisée en WebP (${Math.max(1, Math.round(result.compressedBytes / 1024))} Ko).`,
+        shouldAutoApplyColor && result.suggestedColor
+          ? `Photo optimisée en WebP (${Math.max(1, Math.round(result.compressedBytes / 1024))} Ko) · Couleur détectée : ${result.suggestedColor}.`
+          : `Photo optimisée en WebP (${Math.max(1, Math.round(result.compressedBytes / 1024))} Ko).`,
       );
     } catch (err) {
       setErrors((prev) => ({
@@ -255,6 +269,7 @@ export function MarketVendorView({
 
   const handleEditProduct = (p: Product) => {
     setEditingProductId(p.id);
+    setColorManuallyEdited(true);
     setDraft({
       id: p.id,
       name: p.name,
@@ -307,6 +322,7 @@ export function MarketVendorView({
           : `Article « ${product.name} » publié sur la marketplace.`,
       );
       setEditingProductId(null);
+      setColorManuallyEdited(false);
       setDraft(EMPTY_DRAFT);
     } catch (err) {
       setFeedback(
@@ -459,6 +475,7 @@ export function MarketVendorView({
                   type="button"
                   onClick={() => {
                     setEditingProductId(null);
+                    setColorManuallyEdited(false);
                     setDraft(EMPTY_DRAFT);
                   }}
                   className="text-xs font-display font-semibold text-[#8A5A36] underline cursor-pointer"
@@ -655,26 +672,34 @@ export function MarketVendorView({
                   htmlFor="v-color"
                   className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
                 >
-                  Couleur dominante
+                  Couleur dominante (auto-détectée ou manuelle)
                 </label>
-                <select
-                  id="v-color"
-                  name="color"
-                  value={draft.color}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      color: e.target.value as ProductColor,
-                    })
-                  }
-                  className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
-                >
-                  {PRODUCT_COLORS.map((color) => (
-                    <option key={color} value={color}>
-                      {color}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="w-7 h-7 rounded-lg border border-[#201F1C]/20 shrink-0"
+                    style={getColorSwatchStyle(draft.color)}
+                  />
+                  <select
+                    id="v-color"
+                    name="color"
+                    value={draft.color}
+                    onChange={(e) => {
+                      setColorManuallyEdited(true);
+                      setDraft({
+                        ...draft,
+                        color: e.target.value as ProductColor,
+                      });
+                    }}
+                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                  >
+                    {PRODUCT_COLORS.map((color) => (
+                      <option key={color} value={color}>
+                        {color}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div>
                 <label

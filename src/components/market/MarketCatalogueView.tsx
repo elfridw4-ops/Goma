@@ -21,7 +21,11 @@ import type {
   Shop,
   SortOption,
 } from '../../types/marketplace';
-import { COLOR_HEX_MAP, PRODUCT_COLORS } from '../../utils/catalogHelpers';
+import {
+  deriveProductColor,
+  getColorSwatchStyle,
+  PRODUCT_COLORS,
+} from '../../utils/catalogHelpers';
 import {
   BENIN_DISTRICTS,
   computeProductDistanceKm,
@@ -135,6 +139,27 @@ export function MarketCatalogueView({
 }: MarketCatalogueViewProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [filtersExpanded, setFiltersExpanded] = useState(true);
+  const [showAllColors, setShowAllColors] = useState(false);
+
+  const visibleColorFilters = useMemo(() => {
+    if (showAllColors) {
+      return PRODUCT_COLORS;
+    }
+    const presentColors = new Set<ProductColor>();
+    for (const p of products) {
+      presentColors.add(deriveProductColor(p));
+    }
+    if (selectedColorFilter !== 'all') {
+      presentColors.add(selectedColorFilter);
+    }
+    const filtered = PRODUCT_COLORS.filter((c) => presentColors.has(c));
+    return filtered.length > 0 ? filtered : PRODUCT_COLORS;
+  }, [products, selectedColorFilter, showAllColors]);
+
+  const hiddenColorCount = Math.max(
+    0,
+    PRODUCT_COLORS.length - visibleColorFilters.length,
+  );
 
   useEffect(() => {
     if (autoFocusSearchTick <= 0) return;
@@ -436,9 +461,22 @@ export function MarketCatalogueView({
 
               {/* Couleurs */}
               <div className="lg:col-span-6 space-y-2">
-                <span className="block font-mono-tabular text-[11px] font-semibold uppercase tracking-wide text-[#5C4433]">
-                  Couleur
-                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-wide text-[#5C4433]">
+                    Couleur
+                  </span>
+                  {(hiddenColorCount > 0 || showAllColors) && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllColors((prev) => !prev)}
+                      className="text-[11px] font-display font-semibold text-[#8A5A36] underline underline-offset-2 cursor-pointer"
+                    >
+                      {showAllColors
+                        ? 'Couleurs disponibles uniquement'
+                        : `Toutes les couleurs (+${hiddenColorCount})`}
+                    </button>
+                  )}
+                </div>
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrer par couleur">
                   <button
                     type="button"
@@ -452,7 +490,7 @@ export function MarketCatalogueView({
                   >
                     Toutes
                   </button>
-                  {PRODUCT_COLORS.map((color) => {
+                  {visibleColorFilters.map((color) => {
                     const active = selectedColorFilter === color;
                     return (
                       <button
@@ -471,7 +509,7 @@ export function MarketCatalogueView({
                         <span
                           aria-hidden="true"
                           className="w-3 h-3 rounded-full border border-[#201F1C]/25 shrink-0"
-                          style={{ backgroundColor: COLOR_HEX_MAP[color] }}
+                          style={getColorSwatchStyle(color)}
                         />
                         <span>{color}</span>
                       </button>

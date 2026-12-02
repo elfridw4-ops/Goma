@@ -80,7 +80,7 @@
         "ownerUid": { "type": "string" },
         "condition": { "type": "string", "enum": ["neuf", "frip"] },
         "segment": { "type": "string", "enum": ["Homme", "Femme", "Chaussure", "Sacs", "Bijoux", "Enfant", "Accessoires"] },
-        "color": { "type": "string", "enum": ["Noir", "Ivoire", "Sable", "Moutarde", "Argile", "Indigo", "Cognac", "Olive"] },
+        "color": { "type": "string", "enum": ["Noir", "Blanc", "Ivoire", "Gris", "Beige", "Sable", "Marron", "Cognac", "Argile", "Bleu", "Indigo", "Vert", "Olive", "Jaune", "Moutarde", "Orange", "Rouge", "Bordeaux", "Rose", "Violet", "Doré", "Argenté", "Multicolore"] },
         "priceFcfa": { "type": "number" },
         "material": { "type": "string" },
         "origin": { "type": "string" },

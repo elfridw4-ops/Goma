@@ -1,6 +1,6 @@
 import { Heart, MapPin } from 'lucide-react';
 import type { Product } from '../../types/marketplace';
-import { COLOR_HEX_MAP, deriveProductColor } from '../../utils/catalogHelpers';
+import { deriveProductColor, getColorSwatchStyle } from '../../utils/catalogHelpers';
 import { formatDistanceKm } from '../../utils/geoDistance';
 import { formatPriceFcfa } from '../../utils/marketplaceLogic';
 import { ResilientImage } from '../ResilientImage';
@@ -26,7 +26,7 @@ export function ProductCard({
 }: ProductCardProps) {
   const isOutOfStock = product.stockCount <= 0;
   const colorName = deriveProductColor(product);
-  const colorHex = COLOR_HEX_MAP[colorName];
+  const colorSwatchStyle = getColorSwatchStyle(colorName);
   const statusLabel = isOutOfStock
     ? 'Rupture de stock'
     : product.isUniquePiece
@@ -115,7 +115,7 @@ export function ProductCard({
             <span
               aria-hidden="true"
               className="w-2.5 h-2.5 rounded-full border border-[#201F1C]/20 shrink-0"
-              style={{ backgroundColor: colorHex }}
+              style={colorSwatchStyle}
             />
             <span>{product.sizes[0]}</span>
           </span>

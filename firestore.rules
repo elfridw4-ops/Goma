@@ -101,7 +101,7 @@ service cloud.firestore {
         && isNonEmptyString(data.ownerUid, 1, 128)
         && data.condition in ['neuf', 'frip']
         && data.segment in ['Homme', 'Femme', 'Chaussure', 'Sacs', 'Bijoux', 'Enfant', 'Accessoires']
-        && (!('color' in data) || data.color in ['Noir', 'Ivoire', 'Sable', 'Moutarde', 'Argile', 'Indigo', 'Cognac', 'Olive'])
+        && (!('color' in data) || data.color in ['Noir', 'Blanc', 'Ivoire', 'Gris', 'Beige', 'Sable', 'Marron', 'Cognac', 'Argile', 'Bleu', 'Indigo', 'Vert', 'Olive', 'Jaune', 'Moutarde', 'Orange', 'Rouge', 'Bordeaux', 'Rose', 'Violet', 'Doré', 'Argenté', 'Multicolore'])
         && data.priceFcfa is number && data.priceFcfa >= 100 && data.priceFcfa <= 10000000
         && data.stockCount is int && data.stockCount >= 0 && data.stockCount <= 10000
         && data.status in ['draft', 'published', 'archived']

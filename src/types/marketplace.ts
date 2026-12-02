@@ -32,13 +32,28 @@ export type MarketSegment =
 
 export type ProductColor =
   | 'Noir'
+  | 'Blanc'
   | 'Ivoire'
+  | 'Gris'
+  | 'Beige'
   | 'Sable'
-  | 'Moutarde'
-  | 'Argile'
-  | 'Indigo'
+  | 'Marron'
   | 'Cognac'
-  | 'Olive';
+  | 'Argile'
+  | 'Bleu'
+  | 'Indigo'
+  | 'Vert'
+  | 'Olive'
+  | 'Jaune'
+  | 'Moutarde'
+  | 'Orange'
+  | 'Rouge'
+  | 'Bordeaux'
+  | 'Rose'
+  | 'Violet'
+  | 'Doré'
+  | 'Argenté'
+  | 'Multicolore';
 
 export type SortOption =
   | 'featured'

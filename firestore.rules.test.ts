@@ -45,4 +45,10 @@ test('firebase-blueprint.json declares all core marketplace collections', () => 
   ]) {
     assert.ok(paths.includes(required), `Missing collection in blueprint: ${required}`);
   }
+
+  const blueprintColors = blueprint.entities.Product.properties.color.enum;
+  assert.ok(Array.isArray(blueprintColors) && blueprintColors.length === 23);
+  for (const col of ['Blanc', 'Marron', 'Rouge', 'Multicolore', 'Moutarde', 'Argile']) {
+    assert.ok(blueprintColors.includes(col), `Missing color in blueprint: ${col}`);
+  }
 });

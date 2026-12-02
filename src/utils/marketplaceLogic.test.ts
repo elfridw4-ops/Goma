@@ -425,3 +425,108 @@ test('INITIAL_PRODUCTS has 32 doubled entries with strictly unique images, new r
     assert.ok(p.images.length >= 1 && p.images[0].startsWith('/src/assets/images/'));
   }
 });
+
+test('deriveProductColor accurately avoids secondary hardware false positives and resolves multicolor spectrum', async () => {
+  const { deriveProductColor, PRODUCT_COLORS } = await import('./catalogHelpers');
+  assert.equal(PRODUCT_COLORS.length, 23);
+
+  const casquette = INITIAL_PRODUCTS.find((p) => p.id === 'frip-casquette-ceinture')!;
+  assert.equal(casquette.color, 'Marron');
+  assert.equal(deriveProductColor(casquette), 'Marron');
+
+  // Even without explicit `color`, secondary brass hardware should not override main leather/fabric tone
+  assert.equal(
+    deriveProductColor({
+      name: 'Ceinture Cuir Tressée',
+      material: 'Cuir marron pleine fleur',
+      description: 'Ceinture marron à boucle laiton doré vieilli.',
+    }),
+    'Marron',
+  );
+
+  assert.equal(
+    deriveProductColor({
+      name: 'Chemise Coton Rouge Vif',
+      material: '100% Coton',
+      description: 'Coupe fluide estivale.',
+    }),
+    'Rouge',
+  );
+
+  assert.equal(
+    deriveProductColor({
+      name: 'T-shirt Blanc Classique',
+      material: 'Coton peigné',
+      description: 'Essentiel minimaliste.',
+    }),
+    'Blanc',
+  );
+
+  const multi = filterAndSortProducts(INITIAL_PRODUCTS, {
+    condition: 'all',
+    segment: 'Tous',
+    query: '',
+    color: 'Multicolore',
+    sortBy: 'featured',
+  });
+  assert.ok(multi.some((p) => p.id === 'frip-pochette-tissu-wax'));
+
+  assert.deepEqual(parseUrlSearchState('?color=Multicolore'), { color: 'Multicolore' });
+  assert.deepEqual(parseUrlSearchState('?color=Rouge'), { color: 'Rouge' });
+});
+
+test('detectDominantColorFromRgba detects primary center subject color on studio backdrop and Multicolore prints', async () => {
+  const { detectDominantColorFromRgba } = await import('./colorDetection');
+
+  const makeBuffer = (
+    w: number,
+    h: number,
+    pixelFn: (x: number, y: number) => [number, number, number],
+  ) => {
+    const buf = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const [r, g, b] = pixelFn(x, y);
+        const i = (y * w + x) * 4;
+        buf[i] = r;
+        buf[i + 1] = g;
+        buf[i + 2] = b;
+        buf[i + 3] = 255;
+      }
+    }
+    return buf;
+  };
+
+  // Black garment centered on light beige/ivory studio backdrop
+  const blackOnBackdrop = makeBuffer(20, 20, (x, y) => {
+    const inCenter = x >= 4 && x <= 16 && y >= 4 && y <= 16;
+    return inCenter ? [20, 20, 22] : [245, 240, 230];
+  });
+  assert.equal(detectDominantColorFromRgba(blackOnBackdrop, 20, 20).color, 'Noir');
+
+  // Vibrant red dress centered
+  const redCenter = makeBuffer(20, 20, (x, y) => {
+    const inCenter = x >= 4 && x <= 16 && y >= 4 && y <= 16;
+    return inCenter ? [200, 35, 40] : [250, 248, 244];
+  });
+  assert.equal(detectDominantColorFromRgba(redCenter, 20, 20).color, 'Rouge');
+
+  // Blue shirt centered
+  const blueCenter = makeBuffer(20, 20, (x, y) => {
+    const inCenter = x >= 4 && x <= 16 && y >= 4 && y <= 16;
+    return inCenter ? [37, 99, 235] : [248, 246, 240];
+  });
+  assert.equal(detectDominantColorFromRgba(blueCenter, 20, 20).color, 'Bleu');
+
+  // Multicolor wax stripe pattern (>= 3 distinct chromatic hues)
+  const waxPrint = makeBuffer(24, 24, (x) => {
+    const band = x % 3;
+    if (band === 0) return [210, 40, 40]; // Rouge
+    if (band === 1) return [37, 99, 235]; // Bleu
+    return [46, 125, 79]; // Vert
+  });
+  const multiResult = detectDominantColorFromRgba(waxPrint, 24, 24);
+  assert.equal(multiResult.color, 'Multicolore');
+  assert.equal(multiResult.isMulticolor, true);
+});
+

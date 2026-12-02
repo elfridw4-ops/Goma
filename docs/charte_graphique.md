@@ -1,16 +1,16 @@
 # Charte Graphique — Goma — Delano Collection
 
-> Système visuel « Argile & Moutarde » : éditorial artisanal béninois alliant chaleur de la terre cuite, sobriété typographique et lisibilité e-commerce sur mobile et desktop.
+> Système visuel « Argile & Moutarde » : éditorial artisanal béninois alliant chaleur de la terre cuite, sobriété typographique et lisibilité e-commerce sur mobile et desktop — distinct du nuancier produit multicolore des articles vendus sur la marketplace.
 
-**Version :** 1.0  
+**Version :** 1.1  
 **Thème :** light (`#FDFCFB` canvas principal)  
-**Dernière mise à jour :** 23/11/2026
+**Dernière mise à jour :** 02/12/2026
 
 ---
 
 ## Table des matières
 
-- [6.7.1 — Couleurs](#671--couleurs)
+- [6.7.1 — Couleurs & Nuancier Produits](#671--couleurs--nuancier-produits)
 - [6.7.2 — Typographie](#672--typographie)
 - [6.7.3 — Espacement](#673--espacement)
 - [6.7.4 — Border Radius](#674--border-radius)
@@ -28,26 +28,49 @@
 
 ---
 
-### 6.7.1 — Couleurs
+### 6.7.1 — Couleurs & Nuancier Produits
+
+#### A. Palette de marque & UI (« Argile & Moutarde »)
+
+> **Principe fondamental :** La palette **Argile & Moutarde** habille exclusivement l'identité de marque Goma et son interface utilisateur (navigation, boutons, cadres, bannières, badges d'état). **Elle ne restreint jamais les couleurs réelles des articles** (neufs ou friperie) mis en vente sur la plateforme.
 
 Source directe : `src/index.css` (`@theme` et `:root`).
 
 | Nom sémantique | Valeur hex | Token CSS | Rôle primaire | Restrictions | Niveau |
 |---|---|---|---|---|---|
-| **Argile (Primary)** | `#8A5A36` | `--color-primary` / `--color-focus` | Couleur d'action principale, focus ring, liens actifs | Ne pas utiliser sur fond sombre sans contraste vérifié | Principale |
+| **Argile (Primary)** | `#8A5A36` | `--color-primary` / `--color-focus` | Couleur d'action éditoriale, focus ring, liens actifs | Ne pas utiliser sur fond sombre sans contraste vérifié | Principale |
 | **Argile Profond (Hover)** | `#74492A` | `--color-primary-hover` | État survol des actions principales | Réservé aux interactions hover/active | Principale |
-| **Terre d'Ombre (Secondary)** | `#2B211B` | `--color-secondary` / `--bg-umber` | CTA principaux, barre d'annonce, header/footer sombres, `theme-color` | Ne pas surcharger de grands paragraphes en body clair | Principale |
-| **Moutarde (Accent)** | `#C08A2E` | `--color-accent` | Badges Friperie, repères visuels d'état, accent éditorial | Pas en texte normal fin sur `#FDFCFB` ou `#FFFFFF` | Secondaire |
-| **Moutarde Chaude** | `#D4973B` | `--color-accent-warm` | Dégradés chauds et accents décoratifs sur fond sombre | Usage décoratif uniquement ; pas pour texte courant | Décorative |
-| **Terre Battue (Clay)** | `#7A5B45` | `--color-clay` | Sous-titres chaleureux, icônes secondaires, repères d'artisanat | Éviter sur surfaces `#F2E9DA` si petit texte | Secondaire |
-| **Sable (Sand)** | `#F2E9DA` | `--color-sand` / `--bg-sand` | Cartes éditoriales, fonds de mise en avant, surface glass claire | Ne pas poser de texte `#78716C` petit format dessus | Secondaire |
+| **Terre d'Ombre (Secondary)** | `#2B211B` | `--color-secondary` / `--bg-umber` | CTA sombres, barre d'annonce, header/footer sombres, `theme-color` | Ne pas surcharger de grands paragraphes en body clair | Principale |
+| **Moutarde (Accent)** | `#C08A2E` | `--color-accent` | Boutons CTA marketplace, badges prix FCFA, repères visuels d'état | En texte sombre `#201F1C` sur fond Moutarde ; pas en texte fin clair sur `#FDFCFB` | Secondaire |
+| **Moutarde Chaude** | `#D4973B` | `--color-accent-warm` | Hover des CTA Moutarde, icônes favoris et accents chauds | Usage décoratif ou bouton avec texte `#201F1C` | Décorative |
+| **Terre Battue (Clay)** | `#7A5B45` / `#5C4433` | `--color-clay` | Sous-titres chaleureux, icônes secondaires, libellés de filtres | Préférer `#5C4433` pour les petits libellés lisibles | Secondaire |
+| **Sable (Sand)** | `#F2E9DA` | `--color-sand` / `--bg-sand` | Cartes éditoriales, fonds de mise en avant, filtres sélectionnés | Poser du texte `#2B211B` ou `#5C4433` dessus (éviter `#78716C` fin) | Secondaire |
 | **Lin Blanc (Canvas)** | `#FDFCFB` | `--color-canvas` / `--bg-canvas` | Fond global de l'application (`html`, `body`) | Fond neutre unique de base | Principale |
 | **Surface Pure (+1)** | `#FFFFFF` | `--color-surface-1` / `--bg-surface-1` | Cartes produits, champs de formulaire, modales | Toujours délimité par `--color-border` ou élévation | Principale |
-| **Surface Pierre (+2)** | `#F5F3EF` | `--color-surface-2` / `--bg-surface-2` | Zones secondaires, onglets inactifs, vignettes neutres | Usage de regroupement léger | Secondaire |
+| **Surface Pierre (+2)** | `#F5F3EF` | `--color-surface-2` / `--bg-surface-2` | Zones secondaires, onglets inactifs, fonds d'attente image | Usage de regroupement léger | Secondaire |
 | **Bordure Grès** | `#E7E2D9` | `--color-border` | Séparateurs fins 1px, bordures d'inputs et cartes | Ne pas épaissir au-delà de `2px` hors focus | Décorative |
-| **Encre Sombre (Text High)** | `#201F1C` | `--color-text-high` / `--text-high` | Titres principaux et texte courant prioritaire | Réservé aux fonds clairs | Principale |
+| **Encre Sombre (Text High)** | `#201F1C` | `--color-text-high` / `--text-high` | Titres principaux et texte courant prioritaire | Réservé aux fonds clairs / Moutarde | Principale |
 | **Encre Moyenne (Text Medium)** | `#44403C` | `--color-text-medium` / `--text-medium` | Descriptions éditoriales, métadonnées secondaires | Réservé aux fonds `#FDFCFB` / `#FFFFFF` | Secondaire |
 | **Pierre Muted (Text Muted)** | `#78716C` | `--color-text-muted` / `--text-muted` | Libellés tertiaires, placeholders, horodatages | Ne pas utiliser pour les CTA ni textes critiques | Secondaire |
+
+#### B. Nuancier Produits Multicolore (23 teintes & détection couleur)
+
+Sources directes : `src/types/marketplace.ts` (`ProductColor`), `src/utils/catalogHelpers.ts` (`PRODUCT_COLORS`, `COLOR_HEX_MAP`, `getColorSwatchStyle`, `deriveProductColor`), `src/utils/colorDetection.ts` (`detectDominantColorFromRgba`), `src/utils/imageUpload.ts`, `firebase-blueprint.json`, `firestore.rules`.
+
+Les pastilles produit (`ProductCard`, `ProductDetailView`) et les filtres `?color=` (`MarketCatalogueView`) prennent en charge un spectre textile complet de **23 teintes** indépendant du branding Argile & Moutarde :
+
+| Famille | Teintes (`ProductColor`) & hex / rendu |
+|---|---|
+| **Neutres** | `Noir` (`#1E1A16`), `Blanc` (`#FFFFFF`), `Ivoire` (`#F3EEE4`), `Gris` (`#8C8984`), `Beige` (`#DFD3C3`), `Sable` (`#D6C5AA`) |
+| **Terres & Cuirs** | `Marron` (`#6B4423`), `Cognac` (`#7E4526`), `Argile` (`#B4533C`) |
+| **Bleus & Verts** | `Bleu` (`#2563EB`), `Indigo` (`#2B4467`), `Vert` (`#2E7D4F`), `Olive` (`#5E6B47`) |
+| **Chauds & Vifs** | `Jaune` (`#EAB308`), `Moutarde` (`#C78A22`), `Orange` (`#E06D1F`), `Rouge` (`#C83232`), `Bordeaux` (`#721B2E`), `Rose` (`#E06D94`), `Violet` (`#7C3AED`) |
+| **Métallisés & Imprimés** | `Doré` (`#D4AF37`), `Argenté` (`#B8BDC2`), `Multicolore` (`conic-gradient` multicolore via `getColorSwatchStyle`) |
+
+**Mécanisme de détection et filtrage :**
+1. **Détection pixel automatique à l'import photo (`MarketVendorView` + `imageUpload.ts` + `colorDetection.ts`)** : Lorsqu'un vendeur importe une photo, le client analyse un échantillon `<canvas>` `64×64` en pondérant **×3 la zone centrale (`60% × 60%`)** et en atténuant les bordures claires (fond studio). Si `>= 3` teintes chromatiques occupent chacune `>= 16%` du poids chromatique, la couleur `Multicolore` est suggérée automatiquement dans le sélecteur `#v-color` (modifiable manuellement à tout moment).
+2. **Inférence de repli par métadonnées (`deriveProductColor`)** : Pour les fiches sans champ `color` explicite, la fonction lit dans l'ordre `nom` -> `matière` -> `description` après filtrage des mentions de quincaillerie secondaire (ex. « à boucle laiton », « zip laiton ») afin d'éviter les faux positifs (ex. une casquette/ceinture marron taguée `Moutarde`). Les fiches du catalogue initial portent désormais leur couleur exacte explicite dans `src/data/catalog.ts`.
+3. **Affichage non encombré dans `/market/catalogue`** : Le filtre affiche par défaut `Toutes` + les couleurs réellement présentes dans le catalogue courant, avec un bouton `Toutes les couleurs (+N)` pour révéler les 23 teintes.
 
 ---
 
@@ -67,10 +90,10 @@ Chargée via Google Fonts dans `index.html` et exposée dans `src/index.css` :
 |---|---|---|---|---|---|
 | **H1 Éditorial** | `30px–56px` (`text-3xl sm:text-5xl`) | `1.05`–`1.15` | `-0.03em` | `h1` (`--font-display`) | Resserré (`-0.03em`) sur grands titres uniquement |
 | **H2 Section** | `24px–36px` (`text-2xl sm:text-3xl`) | `1.2` | `-0.018em` | `h2` (`--font-display`) | Tracking léger négatif |
-| **H3 / Carte Produit** | `16px–20px` (`text-base sm:text-xl`) | `1.3` | `0em` | `h3` (`--font-display`) | Neutre pour lisibilité maximale |
+| **H3 / Carte Produit** | `14px–20px` (`text-sm` à `text-xl`) | `1.3` | `0em` | `h3` (`--font-display`) | Neutre pour lisibilité maximale |
 | **Body courant** | `14px–16px` (`text-sm sm:text-base`) | `1.6` | `0em` | `--font-body` | Jamais inférieur à `16px` sur champs mobiles |
-| **Prix / Montants FCFA** | `14px–24px` | `1.2` | `0em` | `.font-mono-tabular` | `font-variant-numeric: tabular-nums` obligatoire |
-| **Micro-labels / Badges** | `11px–12px` (`text-[11px] sm:text-xs`) | `1.3` | `0.05em`–`0.18em` | `uppercase tracking-wider` | Tracking positif élargi pour capitales courtes |
+| **Prix / Montants FCFA** | `12px–24px` | `1.2` | `0em` | `.font-mono-tabular` | `font-variant-numeric: tabular-nums` obligatoire |
+| **Micro-labels / Badges** | `10px–12px` (`text-[10px]` à `text-xs`) | `1.3` | `0.05em`–`0.18em` | `uppercase tracking-wider` | Tracking positif élargi pour capitales courtes |
 
 ---
 
@@ -79,9 +102,9 @@ Chargée via Google Fonts dans `index.html` et exposée dans `src/index.css` :
 | Champ | Description |
 |---|---|
 | **Unité de base** | `4px` (échelle Tailwind `0.25rem`). |
-| **Échelle complète** | Multiples Tailwind : `4px` (`1`), `8px` (`2`), `12px` (`3`), `16px` (`4`), `20px` (`5`), `24px` (`6`), `32px` (`8`), `48px` (`12`), `64px` (`16`). Tokens CSS dédiés au spacing : `⚠️ NON DÉFINI` (géré via utilitaires Tailwind). |
-| **Densité** | **Comfortable** (`p-4` à `p-6` sur cartes, `gap-4` à `gap-6` en grille) pour laisser respirer la photographie textile sans encombrement visuel. |
-| **Paramètres de layout** | `max-w-7xl` (`1280px`) pour le contenu marketplace, `px-4 sm:px-6 lg:px-8` en marges latérales, `scroll-margin-top: 5.5rem` sur ancres. |
+| **Échelle complète** | Multiples Tailwind : `4px` (`1`), `8px` (`2`), `12px` (`3`), `16px` (`4`), `20px` (`5`), `24px` (`6`), `32px` (`8`), `48px` (`12`), `64px` (`16`). Tokens CSS dédiés au spacing : gérés via utilitaires Tailwind v4. |
+| **Densité** | **Comfortable** (`p-3` à `p-6` sur cartes, `gap-3` à `gap-6` en grille) pour laisser respirer la photographie textile sans encombrement visuel. |
+| **Paramètres de layout** | `max-w-[1280px]` pour la marketplace, `px-4 sm:px-6` en marges latérales, `scroll-margin-top: 5.5rem` sur ancres. |
 
 ---
 
@@ -89,64 +112,61 @@ Chargée via Google Fonts dans `index.html` et exposée dans `src/index.css` :
 
 | Champ | Description |
 |---|---|
-| **Valeur par élément** | Boutons principaux / badges pills : `rounded-full` (`9999px`) ou `rounded-xl` (`12px`) ; Cartes produits et panels : `rounded-2xl` (`16px`) à `rounded-3xl` (`24px`) ; Champs texte / sélecteurs : `rounded-xl` (`12px`). |
-| **Token CSS** | `⚠️ NON DÉFINI` (défini via classes utilitaires Tailwind v4). |
-| **Règle globale** | Géométrie organique adoucie (`12px`–`24px`) sans angles vifs (`0px`) ni arrondis excessifs sur grands blocs de formulaire. |
-| **Exceptions** | Avatars, pastilles statut et boutons icône circulaires utilisent `rounded-full`. |
+| **Valeur par élément** | Boutons d'action & champs texte/sélecteurs : `rounded-[10px]` (`10px`) ; cartes produits et sous-blocs filtres : `rounded-xl` (`12px`) ou `rounded-lg` (`8px`) ; grands panneaux, galeries & bannières : `rounded-2xl` (`16px`) ; badges d'état/prix : `rounded-md` (`6px`). |
+| **Règle zéro pill** | Aucun badge de métadonnée, prix ou tag n'utilise `rounded-full` — les badges restent en rectangle adouci (`rounded-md` / `rounded-lg`). |
+| **Exceptions** | Les pastilles circulaires de couleur (`ProductCard`, `ProductDetailView`, filtre couleur) et les boutons icône / fermetures modales circulaires utilisent `rounded-full`. |
 
 ---
 
 ### 6.7.5 — Composants UI
 
-#### Bouton Primaire (CTA Sombre / Argile)
+#### Bouton Primaire (CTA Moutarde / Terre d'Ombre)
 
 | Champ | Valeur |
 |---|---|
-| Nom | Bouton Primaire (`btn-primary` logique) |
-| Rôle | Action transactionnelle clé (commander, valider, payer, publier) |
-| Background | `#2B211B` (`--color-secondary`) ou `#8A5A36` (`--color-primary`) |
-| Couleur texte | `#FFFFFF` (`--color-surface-1`) |
-| Taille police | `14px` (`text-sm`) |
-| Poids police | `600` (`font-semibold`) |
+| Nom | Bouton Primaire |
+| Rôle | Action transactionnelle clé (ajouter au panier, valider, payer, publier) |
+| Background | `#C08A2E` (`--color-accent`) ou `#2B211B` (`--color-secondary`) |
+| Couleur texte | `#201F1C` sur Moutarde ; `#FDFCFB` sur Terre d'Ombre |
+| Taille police | `14px` (`text-sm`) ou `12px` (`text-xs` mobile) |
+| Poids police | `700` (`font-bold`) |
 | Letter-spacing | `0em` |
 | Casse | `none` (phrase normale) |
 | Padding | `12px 20px` (`px-5 py-3`) |
-| Border-radius | `12px` (`rounded-xl`) ou `9999px` (`rounded-full`) selon contexte |
-| Border | `none` |
-| Ombre | `var(--shadow-sm)` |
+| Border-radius | `10px` (`rounded-[10px]`) |
+| Border | `none` ou `1px solid #2B211B` |
+| Ombre | `.shadow-layer-sm` optionnelle |
 
 **États interactifs :**
-- **Default** : Fond `#2B211B` ou `#8A5A36`, texte `#FFFFFF`.
-- **Hover** : Passage à `#74492A` (`--color-primary-hover`) ou `#3D2F27`.
+- **Default** : Fond `#C08A2E` (texte `#201F1C`) ou `#2B211B` (texte `#FDFCFB`).
+- **Hover** : `#D4973B` (Moutarde Chaude) ou `#201F1C` (Encre Sombre).
 - **Focus-visible** : `outline: 2px solid #8A5A36; outline-offset: 2px;` (global `src/index.css`).
-- **Active** : Légère atténuation / retour visuel immédiat.
-- **Disabled** : `opacity-50` + `cursor-not-allowed`.
-- **Loading** : Icône `Loader2 animate-spin` + libellé explicite d'attente.
+- **Active** : `active:scale-[0.98]`.
+- **Disabled** : `opacity-50` ou `opacity-60` + blocage clic.
+- **Loading** : Icône `Loader2 animate-spin` + libellé explicite d'attente + `aria-busy="true"`.
 
 #### Carte Produit (`ProductCard` / Grille Catalogue)
 
 | Champ | Valeur |
 |---|---|
-| Nom | Carte Article Marketplace |
-| Rôle | Présentation synthétique d'un article (photo, état Neuf/Frip, prix FCFA, stock, boutique) |
+| Nom | `ProductCard` (`src/components/market/ProductCard.tsx`) |
+| Rôle | Présentation synthétique d'un article (photo, état `1 seul` / `Neuf` / `Rupture de stock`, distance km optionnelle, prix FCFA, pastille couleur, taille, boutique) |
 | Background | `#FFFFFF` (`--color-surface-1`) |
 | Couleur texte | `#201F1C` (`--color-text-high`), secondaire `#78716C` (`--color-text-muted`) |
-| Taille police | Titre `15px–16px`, prix `16px` tabular |
-| Poids police | `600` titre, `700` prix |
-| Letter-spacing | `0em` |
-| Casse | `none` |
-| Padding | `12px–16px` (`p-3` à `p-4`) |
-| Border-radius | `16px`–`24px` (`rounded-2xl` / `rounded-3xl`) |
+| Taille police | Titre `14px` (`text-sm`), prix `12px` tabular (`text-xs`) |
+| Poids police | `700` titre et badge prix |
+| Padding | `12px` mobile / `14px` desktop (`p-3 sm:p-3.5`) |
+| Border-radius | `12px` (`rounded-xl`) |
 | Border | `1px solid #E7E2D9` (`--color-border`) |
-| Ombre | `var(--shadow-sm)`, `hover:shadow-md` sur desktop |
+| Ombre | `hover:shadow-layer-sm` + `hover:border-[#C08A2E]` |
 
 **États interactifs :**
-- **Default** : Bordure `#E7E2D9`, visuel `aspect-[4/5]` `object-cover`.
-- **Hover** : Ombre élevée `--shadow-md`, léger zoom image (`scale-[1.03]`), bordure accentuée.
+- **Default** : Visuel `aspect-[4/5]` `object-cover` via `ResilientImage`, badge d'état en haut à gauche (`rounded-md`), pastille couleur + taille à droite du prix.
+- **Hover** : Déplacement `hover:-translate-y-0.5`, bordure `#C08A2E`, zoom image `scale-[1.03]`.
 - **Focus-visible** : Anneau `2px solid #8A5A36`.
 - **Active** : Navigation vers `/market/product/:id`.
-- **Disabled** : Badge « Épuisé » (`stockCount === 0`), ajout au panier bloqué.
-- **Loading** : `⚠️ NON DÉFINI` (données hydratées via snapshot Firestore / catalogue).
+- **Disabled / Épuisé** : Badge `Rupture de stock`, image atténuée (`opacity-65 grayscale-[25%]`).
+- **Loading** : Aperçu progressif `ResilientImage` combinant micro-aperçu LQIP 20px flouté + animation `.goma-skeleton-shimmer` (`src/index.css`).
 
 #### Champs de Saisie (`input`, `select`, `textarea`)
 
@@ -156,7 +176,7 @@ Chargée via Google Fonts dans `index.html` et exposée dans `src/index.css` :
 | Couleur texte | `#201F1C` (`--color-text-high`) |
 | Taille police | `16px` forcé sous `640px` (`@media (max-width: 639px)`) pour bloquer le zoom auto iOS Safari, `14px` sur desktop |
 | Border | `1px solid #E7E2D9` |
-| Border-radius | `12px` (`rounded-xl`) |
+| Border-radius | `10px` (`rounded-[10px]`) ou `8px` (`rounded-lg`) |
 | Focus-visible | `outline: 2px solid #8A5A36; outline-offset: 2px;` |
 
 ---
@@ -213,10 +233,10 @@ Chargée via Google Fonts dans `index.html` et exposée dans `src/index.css` :
 
 | Champ | Description |
 |---|---|
-| **Types autorisés** | Photographies réelles / visuels éditoriaux produits stockés localement (`/assets/...`) ou téléversés de façon authentifiée dans `/assets/uploads/` ou DataURL compressée. |
-| **Style** | Lumière naturelle chaude, tons sable/terre/lin, mise en scène atelier ou portée sobre. |
+| **Types autorisés** | Photographies réelles / visuels éditoriaux produits stockés dans `/src/assets/images/` (déclinés en `/optimized/images/*-{400,800,1200}.webp` + LQIP via `scripts/optimize-images.mjs` et `src/data/imageManifest.ts`), ou téléversés de façon authentifiée via `/api/uploads/product-image` vers `/uploads/products/` (compression WebP stricte `<= 110 Ko` ou repli DataURL). |
+| **Style** | Mise en scène atelier ou portée soignée ; les vêtements et accessoires reflètent fidèlement leurs vraies couleurs (du noir au multicolore wax) tandis que l'interface environnante reste Argile & Moutarde. |
 | **Restrictions** | Interdiction de dupliquer la même image sur deux articles distincts du catalogue initial ; interdiction de fallbacks aléatoires hors contexte. |
-| **Traitement** | `object-cover` centré, ratios `4:5` ou `1:1` sur fiches produit, overlay gradient sombre uniquement sous texte blanc lisible (`from-[#2B211B]/80`). |
+| **Traitement** | `ResilientImage.tsx` avec `<picture>` responsive + aperçu LQIP 20px + animation `.goma-skeleton-shimmer`, `object-cover` centré, ratios `4:5` ou `1:1` sur fiches produit. |
 
 ---
 
@@ -224,8 +244,8 @@ Chargée via Google Fonts dans `index.html` et exposée dans `src/index.css` :
 
 | Champ | Description |
 |---|---|
-| **Système de grille** | CSS Grid responsive (`grid-cols-2` mobile catalogue, `md:grid-cols-3`, `lg:grid-cols-4`). |
-| **Max-width** | `1280px` (`max-w-7xl`) pour la marketplace ; `1440px` max sur bannières vitrine. |
+| **Système de grille** | CSS Grid responsive (`grid-cols-2` mobile catalogue, `md:grid-cols-4` grille produit). |
+| **Max-width** | `1280px` (`max-w-[1280px]`) pour la marketplace ; `1200px–1440px` sur sections vitrine (`VitrineUniversSection`, `ScrollytellingSection`, `VitrineMaisonsSection`). |
 | **Breakpoints** | Tailwind standard : `sm` (`640px`), `md` (`768px`), `lg` (`1024px`), `xl` (`1280px`). |
 | **Comportements responsive** | Header desktop complet remplacé sous `md` par barre compacte + `MarketBottomNav` fixe en bas (`pb-24` de dégagement). |
 | **Philosophie** | `overflow-x: clip` sur `html, body` pour autoriser le `position: sticky` tout en interdisant le défilement horizontal accidentel. |
@@ -237,17 +257,17 @@ Chargée via Google Fonts dans `index.html` et exposée dans `src/index.css` :
 #### Do's (7 minimum)
 1. **Utiliser `font-mono-tabular` pour tout montant FCFA** — *Pourquoi* : garantit l'alignement vertical des prix dans les paniers et tableaux — *Si non respecté* : chiffres décalés dans les colonnes KPI vendeur/admin.
 2. **Conserver `overflow-x: clip` plutôt que `hidden`** — *Pourquoi* : permet aux barres sticky et headers de fonctionner sans scrollbar horizontale — *Si non respecté* : casse la navigation sticky de la vitrine et des filtres.
-3. **Maintenir des champs >= `16px` sur mobile** — *Pourquoi* : évite le zoom automatique d'iOS Safari sur les inputs — *Si non respecté* : zoom brutal cassant le cadrage du panier ou de l'assistant IA.
+3. **Maintenir des champs >= `16px` sur mobile** — *Pourquoi* : évite le zoom automatique d'iOS Safari sur les inputs — *Si non respecté* : zoom brutal cassant le cadrage du catalogue, des filtres ou du panier.
 4. **Distinguer visuellement `Neuf` et `Frip`** — *Pourquoi* : les pièces friperie sont des exemplaires uniques (`1 seul`) alors que le neuf gère du stock multiple — *Si non respecté* : confusion acheteur sur la disponibilité.
 5. **Respecter les fallbacks `.glass-surface-*` sous `@supports not`** — *Pourquoi* : assure la lisibilité sur navigateurs sans `backdrop-filter` — *Si non respecté* : texte illisible sur fond transparent.
 6. **Conserver `prefers-reduced-motion`** — *Pourquoi* : désactive transitions/animations pour les utilisateurs sensibles — *Si non respecté* : inconfort vestibulaire dans les animations Motion.
 7. **Utiliser des états vides explicites (0 donnée fictive)** — *Pourquoi* : reflète la réalité métier sans tromper l'utilisateur — *Si non respecté* : fausses commandes ou faux classements Meilleures ventes affichés à tort.
 
 #### Don'ts (7 minimum)
-1. **Ne jamais ajouter de valeurs hex arbitraires hors palette** — *Pourquoi* : brise l'identité Argile & Moutarde — *Si non respecté* : interface incohérente type modèle générique bleu/violet.
+1. **Ne jamais ajouter de valeurs hex arbitraires sur l'interface de marque (hors nuancier produits)** — *Pourquoi* : préserve l'identité Argile & Moutarde des composants UI tout en autorisant les 23 couleurs réelles sur les pastilles et filtres articles — *Si non respecté* : interface incohérente type modèle générique.
 2. **Ne jamais utiliser `window.alert` / `window.confirm`** — *Pourquoi* : bloqué/inadapté en iframe AI Studio et design mobile — *Si non respecté* : blocage silencieux des confirmations de commande ou suppression.
 3. **Ne jamais placer de texte gris muted `#78716C` en petit corps sur fond `#F2E9DA`** — *Pourquoi* : contraste insuffisant — *Si non respecté* : échec WCAG AA.
-4. **Ne jamais masquer le bouton `Compte` de la navigation mobile** — *Pourquoi* : empêche l'accès invité aux favoris et à la connexion — *Si non respecté* : perte des articles sauvegardés sur mobile.
+4. **Ne jamais masquer le bouton `Dressing` / `Compte` de la navigation mobile** — *Pourquoi* : empêche l'accès invité aux favoris, tailles préférées et à la connexion — *Si non respecté* : perte des articles sauvegardés sur mobile.
 5. **Ne jamais tronquer le texte des prix FCFA** — *Pourquoi* : un prix tronqué induit une erreur financière immédiate — *Si non respecté* : confusion client au checkout.
 6. **Ne jamais empiler plus de deux niveaux de z-index sans variable déclarée** — *Pourquoi* : évite que les toasts passent sous la barre de navigation — *Si non respecté* : alertes invisibles derrière le sticky header.
 7. **Ne jamais substituer l'image d'un produit inexistant par celle du premier produit** — *Pourquoi* : masque les erreurs 404 et fausse les partages sociaux — *Si non respecté* : fiche produit erronée partagée sur WhatsApp/Facebook.
@@ -298,5 +318,5 @@ Chargée via Google Fonts dans `index.html` et exposée dans `src/index.css` :
 
 ## Éléments à Définir
 
+- [x] Compléter l'état `loading` des visuels produit (implémenté via micro-aperçu LQIP + `.goma-skeleton-shimmer` dans `ResilientImage.tsx`).
 - [ ] Formaliser des variables CSS nommées pour les espacements (`--space-*`) et rayons (`--radius-*`) si un design system multi-apps est extrait ultérieurement.
-- [ ] Compléter l'état `loading` par squelettes (skeleton cards) lors du premier chargement asynchrone Firestore.

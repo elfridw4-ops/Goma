@@ -1,4 +1,6 @@
+import type { ProductColor } from '../types/marketplace';
 import { firebaseMarketplaceService } from '../services/firestoreMarketplace';
+import { detectDominantColorFromRgba } from './colorDetection';
 import { cacheLqipForUrl } from './imageOptimization';
 
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -11,6 +13,7 @@ export interface OptimizedUploadResult {
   width: number;
   height: number;
   compressedBytes: number;
+  suggestedColor?: ProductColor;
 }
 
 function estimateDataUrlBytes(dataUrl: string): number {
@@ -63,6 +66,7 @@ export async function compressAndUploadProductImageWithMeta(
             width: compressed.width,
             height: compressed.height,
             compressedBytes: compressed.compressedBytes,
+            suggestedColor: compressed.suggestedColor,
           };
         }
       }
@@ -77,6 +81,7 @@ export async function compressAndUploadProductImageWithMeta(
     width: compressed.width,
     height: compressed.height,
     compressedBytes: compressed.compressedBytes,
+    suggestedColor: compressed.suggestedColor,
   };
 }
 
@@ -135,6 +140,7 @@ function compressFileToStrictWebp(file: File): Promise<{
   width: number;
   height: number;
   compressedBytes: number;
+  suggestedColor?: ProductColor;
 }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -152,6 +158,28 @@ function compressFileToStrictWebp(file: File): Promise<{
             ? lqipWebp
             : lqipRender.canvas.toDataURL('image/jpeg', 0.45);
 
+          // 1b. Analyze 64px canvas sample for dominant / multicolor product swatch suggestion
+          let suggestedColor: ProductColor | undefined;
+          try {
+            const sampleRender = renderCanvasScaled(img, 64);
+            const sampleCtx = sampleRender.canvas.getContext('2d');
+            if (sampleCtx) {
+              const imageData = sampleCtx.getImageData(
+                0,
+                0,
+                sampleRender.width,
+                sampleRender.height,
+              );
+              suggestedColor = detectDominantColorFromRgba(
+                imageData.data,
+                sampleRender.width,
+                sampleRender.height,
+              ).color;
+            }
+          } catch {
+            // Color suggestion is best-effort only
+          }
+
           // 2. Strict WebP adaptive pass at 800px max, falling back to 640px if needed
           const pass800 = renderCanvasScaled(img, 800);
           const webp800 = encodeBestUnderLimit(
@@ -167,6 +195,7 @@ function compressFileToStrictWebp(file: File): Promise<{
               width: pass800.width,
               height: pass800.height,
               compressedBytes: webp800.bytes,
+              suggestedColor,
             });
             return;
           }
@@ -184,6 +213,7 @@ function compressFileToStrictWebp(file: File): Promise<{
               width: pass640.width,
               height: pass640.height,
               compressedBytes: webp640.bytes,
+              suggestedColor,
             });
             return;
           }
@@ -204,6 +234,7 @@ function compressFileToStrictWebp(file: File): Promise<{
             width: pass640.width,
             height: pass640.height,
             compressedBytes: jpgFallback.bytes,
+            suggestedColor,
           });
         } catch (err) {
           reject(
