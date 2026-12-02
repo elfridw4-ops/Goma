@@ -61,8 +61,12 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          globPatterns: [
+            '**/*.{js,css,html,ico,png,svg,woff,woff2,webp,jpg,jpeg,webmanifest}',
+          ],
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/@/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -93,13 +97,15 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/(?:optimized\/images|uploads\/products)\/.*\.(?:webp|jpg|jpeg|png)$/i,
-              handler: 'CacheFirst',
+              // Images optimisées, uploads produits et visuels statiques atelier
+              urlPattern:
+                /\/(?:optimized\/images|uploads\/products|src\/assets\/images|og\/images)\/.*\.(?:webp|jpg|jpeg|png|svg)$/i,
+              handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'goma-optimized-images',
+                cacheName: 'goma-product-and-atelier-images',
                 expiration: {
-                  maxEntries: 180,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                  maxEntries: 250,
+                  maxAgeSeconds: 60 * 60 * 24 * 30, // 30 jours
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -107,13 +113,14 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/src\/assets\/images\/.*\.(?:webp|jpg|jpeg|png)$/i,
-              handler: 'CacheFirst',
+              // Règle générale pour toute image (locales, CDN, badges)
+              urlPattern: /\.(?:png|jpg|jpeg|svg|webp|avif|ico|gif)$/i,
+              handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'goma-fallback-images',
+                cacheName: 'goma-all-images-cache',
                 expiration: {
-                  maxEntries: 60,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                  maxEntries: 300,
+                  maxAgeSeconds: 60 * 60 * 24 * 30, // 30 jours
                 },
                 cacheableResponse: {
                   statuses: [0, 200],

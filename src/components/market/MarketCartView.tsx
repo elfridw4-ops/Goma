@@ -15,6 +15,7 @@ import {
   ShoppingBag,
   Trash2,
   Truck,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type {
@@ -177,6 +178,14 @@ export function MarketCartView({
     e.preventDefault();
     if (submitting) return;
     setSubmitError(null);
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      soundFx.playError();
+      setSubmitError(
+        'Connexion Internet requise pour valider votre commande et réserver les stocks en direct. Vos articles restent précieusement enregistrés dans votre panier hors-ligne.',
+      );
+      return;
+    }
 
     const validationErrors = validateCheckoutForm(form);
     if (Object.keys(validationErrors).length > 0) {
@@ -875,6 +884,21 @@ export function MarketCartView({
                       ))}
                     </div>
                   </div>
+
+                  {typeof navigator !== 'undefined' && !navigator.onLine && (
+                    <div
+                      role="status"
+                      className="rounded-xl border border-[#C08A2E]/40 bg-[#F2E9DA] p-3 text-xs text-[#2B211B] flex items-start gap-2.5"
+                    >
+                      <WifiOff className="w-4 h-4 text-[#8A5A36] shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="space-y-1">
+                        <p className="font-semibold text-[#201F1C]">Mode hors-ligne actif</p>
+                        <p className="text-[#44403C] leading-relaxed">
+                          Vos articles restent bien conservés dans votre panier. Reconnectez-vous à Internet pour finaliser le paiement ou joignez l'atelier directement au +229 90 00 00 00.
+                        </p>
+                      </div>
+                    </div>
+                  )}
 
                   {submitError && (
                     <div

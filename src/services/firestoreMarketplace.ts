@@ -340,7 +340,11 @@ export const firebaseMarketplaceService = {
       },
       (err) => {
         onError?.(err);
-        handleFirestoreError(err, OperationType.LIST, 'products');
+        console.warn(
+          'Firestore mode hors-ligne ou indisponible (repli catalogue local) :',
+          err instanceof Error ? err.message : String(err),
+        );
+        onData(INITIAL_PRODUCTS.map(normalizeProduct));
       },
     );
   },
@@ -361,7 +365,11 @@ export const firebaseMarketplaceService = {
       },
       (err) => {
         onError?.(err);
-        handleFirestoreError(err, OperationType.LIST, 'shops');
+        console.warn(
+          'Firestore mode hors-ligne ou indisponible (repli boutiques locales) :',
+          err instanceof Error ? err.message : String(err),
+        );
+        onData(INITIAL_SHOPS);
       },
     );
   },
@@ -629,7 +637,10 @@ export const firebaseMarketplaceService = {
         );
       },
       (err) => {
-        handleFirestoreError(err, OperationType.LIST, 'orders');
+        console.warn(
+          'Commandes acheteur hors-ligne ou indisponibles :',
+          err instanceof Error ? err.message : String(err),
+        );
       },
     );
   },
@@ -651,7 +662,10 @@ export const firebaseMarketplaceService = {
         );
       },
       (err) => {
-        handleFirestoreError(err, OperationType.LIST, 'orders');
+        console.warn(
+          'Commandes vendeur hors-ligne ou indisponibles :',
+          err instanceof Error ? err.message : String(err),
+        );
       },
     );
   },
@@ -885,7 +899,12 @@ export const firebaseMarketplaceService = {
       q,
       (snap) =>
         onData(snap.docs.map((d) => ({ ...(d.data() as PayoutRequest), id: d.id }))),
-      (err) => handleFirestoreError(err, OperationType.LIST, 'payouts'),
+      (err) => {
+        console.warn(
+          'Décaissements hors-ligne ou indisponibles :',
+          err instanceof Error ? err.message : String(err),
+        );
+      },
     );
   },
 
