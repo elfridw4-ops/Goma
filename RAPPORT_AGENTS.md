@@ -68,3 +68,42 @@ L'ensemble du plan de correction validé (`P0` à `P4`) a été exécuté de fa�
   - `src/components/pwa/OfflineIndicator.tsx`, `src/components/market/MarketLoginView.tsx`, `src/App.tsx` : affichage de l'indicateur hors connexion sur la Vitrine et la Marketplace, garde Google Sign-In hors ligne, toast de rétablissement réseau.
 - **Vérification exécutée après dernières éditions code** : `23/23` tests unitaires (`npx --yes tsx --test src/utils/marketplaceLogic.test.ts src/utils/ogMeta.test.ts firestore.rules.test.ts`), `npm run lint`, `npm run build`, et tests Playwright réels hors connexion en dev (`390x844`) et en production (`1440x900`).
 
+---
+
+## 6. Mise à jour `2026-12-02` — Intégration Complète du Design System Dual-Theme (Variables CSS :root + Dark & Tailwind v4 @theme)
+
+- **Objectif** : Implémenter fidèlement les variables CSS fournies par l'utilisateur pour le Mode Clair (`:root`) et le Mode Sombre (`@media (prefers-color-scheme: dark)` + `.dark`), ainsi que la configuration Tailwind CSS v4 `@theme` (couleurs, espacements, rayons, ombres, typographies).
+- **Réalisations techniques** :
+  1. **Feuille de styles maîtresse (`src/index.css`)** :
+     - `:root` Clair : `--bg-canvas: #F2E9DA`, `--bg-surface-1: #FBF7EF`, `--bg-surface-2: #F0E6D6`, `--color-primary: #C08A2E`, `--color-secondary: #7A5B45`, `--color-accent: #D4A574`, `--color-border: #E4D9C6`, `--text-high: #2B211B`, `--text-medium: #5A4433`, `--text-muted: #9C8B78`, statut (`--status-success: #4E7C5B`, etc.), échelle d'espacement (`--space-1` à `--space-16`), rayons (`--radius-button: 12px`, `--radius-card: 18px`, `--radius-input: 12px`, `--radius-badge: 9999px`, `--radius-modal: 24px`), ombres portées et polices (`Bricolage Grotesque`, `Source Serif 4`, `JetBrains Mono`).
+     - Mode Sombre automatique & forcé : `@media (prefers-color-scheme: dark) { :root:not(.light) { ... } }` et classe `.dark` avec canvas `#1A120D`, surface-1 `#2B211B`, surface-2 `#3B2D23`, primary `#D4A574`, secondary `#A98A70`, accent `#E9C88F`, bordure `#453528`, texte `#F2E9DA`/`#C7B49E`.
+     - Bloc `@theme` Tailwind v4 mappant l'ensemble des variables et déclarant la variante `@custom-variant dark (&:where(.dark, .dark *));`.
+  2. **Gestion de Thème Sans Flash & Tests Unitaires (`src/utils/theme.ts`, `src/utils/theme.test.ts`, `src/utils/useTheme.ts`, `index.html`)** :
+     - 5 suites de tests unitaires couvrant la désérialisation, le repli système, la bascule et la persistance.
+     - Script synchrone pré-rendu dans `index.html` lisant `localStorage.getItem('goma_theme')` et appliquant immédiatement `.dark` ou `.light` sur `<html>` tout en synchronisant la balise `<meta name="theme-color">`.
+     - Hook React `useTheme()` synchronisant les événements cross-composants `goma:theme-change` et le listener `prefers-color-scheme`.
+  3. **Migration Universelle des Vues & Composants** :
+     - Vitrine (`VitrineHeader`, `HeroSection`, `VitrineUniversSection`, `ScrollytellingSection`, `VitrineMaisonsSection`, `ConversionFooter`, `OfflineIndicator`, `PWABanner`).
+     - Marketplace (`MarketHeader` avec toggle rapide, `MarketBottomNav`, `ProductCard`, `MarketHomeView`, `MarketBestSellersView`, `MarketCatalogueView`, `ProductDetailView`, `ProductSharePanel`, `MarketCartView`, `MarketLoginView`, `MarketAccountView` avec sélecteur 3-voies Système / Clair / Sombre, `MarketVendorView`, `MarketAdminView`).
+     - Préservation stricte des pastilles de couleurs réelles des 23 teintes textiles et des fonds blancs `p-1` pour la lisibilité des QR codes en mode sombre.
+  4. **Documentation & Charte Graphique** :
+     - Mise à jour de `docs/charte_graphique.md` (v1.2), de `docs/decisions_log.md` (ADR-009) et du présent rapport.
+- **Contrôles de validation exécutés** :
+  - **Tests unitaires** : `28/28` tests passés (`npx --yes tsx --test src/utils/theme.test.ts src/utils/marketplaceLogic.test.ts src/utils/ogMeta.test.ts firestore.rules.test.ts`).
+  - **Audit de style** : vérification grep confirmant 0 hexadécimal résiduel non tokenisé.
+  - **Compilation & Linting** : `compile_applet` et `lint_applet` sans aucune erreur.
+  - **Playwright Browser** : vérification sur navigateur Chromium réel (`1440x900` et mobile `390x844`) du chargement en mode clair (`#F2E9DA`), du basculement instantané en mode sombre (`#1A120D`, classe `.dark`, persistance), de la navigation catalogue et du sélecteur 3-voies sur Mon Dressing, avec 0 erreur console.
+
+---
+
+## 7. Mise à jour `2026-12-02` — Mode Clair par Défaut & Épuration de la Page d'Accueil
+
+- **Demande utilisateur** : Forcer le Mode Clair par défaut (indépendamment du thème sombre éventuel de l'OS/téléphone de l'utilisateur) et supprimer les boutons/options de changement de thème depuis la page d'accueil.
+- **Modifications appliquées** :
+  1. `src/utils/theme.ts` : `DEFAULT_THEME_PREFERENCE = 'light'`, `readStoredThemePreference()` et `parseThemePreference()` retombent sur `'light'`.
+  2. `index.html` : script inline pré-hydratation résolvant systématiquement vers `'light'` lorsque aucune préférence explicite n'a été enregistrée, bloquant toute conversion automatique vers le sombre via `prefers-color-scheme`.
+  3. `src/index.css` : suppression de l'écrasement global `:root:not(.light)` sous `@media (prefers-color-scheme: dark)`. Le mode sombre est désormais piloté de façon exclusive et déterministe par la classe `.dark`.
+  4. `src/components/vitrine/VitrineHeader.tsx` & `src/components/market/MarketHeader.tsx` : retrait complet du bouton toggle (icône lune/soleil) des barres d'en-tête de la page d'accueil Vitrine et de la Marketplace, restituant l'en-tête épuré d'origine.
+  5. `src/components/market/MarketAccountView.tsx` : conservation du sélecteur 3-voies dans l'espace paramètres/Mon Dressing (« Apparence de l'interface » : Système / Clair / Sombre), permettant aux utilisateurs qui le souhaitent d'activer le mode sombre depuis leur espace personnel.
+- **Validation** : 28/28 tests unitaires passés, `compile_applet` et `lint_applet` vérifiés sans erreur, validation Playwright en émulant un OS sombre (`set-color-scheme dark`) confirmant que la page d'accueil s'affiche strictement en mode clair (`#F2E9DA`) sans bouton de bascule visible.
+

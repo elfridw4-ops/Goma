@@ -35,6 +35,7 @@ import {
 } from './utils/marketplaceLogic';
 import { buildRouteJsonLd, resolveOgMeta } from './utils/ogMeta';
 import { soundFx } from './utils/soundService';
+import { useTheme } from './utils/useTheme';
 import { registerGomaWebMcpTools } from './utils/webMcp';
 import { VitrineHeader } from './components/vitrine/VitrineHeader';
 import { HeroSection } from './components/HeroSection';
@@ -146,6 +147,7 @@ interface ToastState {
 }
 
 export default function App() {
+  useTheme();
   const initialQueryState = useMemo(
     () => parseUrlSearchState(window.location.search),
     [],
@@ -1168,14 +1170,14 @@ export default function App() {
           withBottomNav
             ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-6'
             : 'bottom-4 md:bottom-6'
-        } right-4 z-[400] max-w-sm rounded-xl glass-surface-toast text-[#FDFCFB] px-4 py-3 text-xs sm:text-sm font-display font-semibold shadow-layer-lg flex items-center gap-3 border border-[#F2E9DA]/15`}
+        } right-4 z-[400] max-w-sm rounded-[var(--radius-button)] glass-surface-toast text-[#FBF7EF] px-4 py-3 text-xs sm:text-sm font-display font-semibold shadow-layer-lg flex items-center gap-3 border border-[#F2E9DA]/15`}
       >
         <span>{toast.message}</span>
         {toast.actionLabel && toast.onAction && (
           <button
             type="button"
             onClick={toast.onAction}
-            className="text-[#D4973B] underline underline-offset-2 shrink-0 cursor-pointer active:scale-[0.97] transition-transform"
+            className="text-[#D4A574] underline underline-offset-2 shrink-0 cursor-pointer active:scale-[0.97] transition-transform"
           >
             {toast.actionLabel}
           </button>
@@ -1184,7 +1186,7 @@ export default function App() {
           type="button"
           onClick={() => setToast(null)}
           aria-label="Fermer la notification"
-          className="ml-1 -mr-1 w-6 h-6 rounded-md inline-flex items-center justify-center text-[#F2E9DA]/75 hover:text-[#FDFCFB] hover:bg-[#FDFCFB]/10 shrink-0 cursor-pointer transition-colors"
+          className="ml-1 -mr-1 w-6 h-6 rounded-md inline-flex items-center justify-center text-[#F2E9DA]/75 hover:text-[#FBF7EF] hover:bg-[#FBF7EF]/10 shrink-0 cursor-pointer transition-colors"
         >
           <X className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
@@ -1194,10 +1196,10 @@ export default function App() {
   // --- VITRINE ---
   if (route.view === 'vitrine') {
     return (
-      <div id="app-shell" className="min-h-screen bg-[#FDFCFB] text-[#201F1C] relative">
+      <div id="app-shell" className="min-h-screen bg-bg-canvas text-text-high relative">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[400] focus:rounded-[10px] focus:bg-[#2B211B] focus:px-4 focus:py-2.5 focus:text-xs focus:font-display focus:font-semibold focus:text-[#FDFCFB] focus:shadow-layer-md"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[400] focus:rounded-[var(--radius-button)] focus:bg-text-high focus:px-4 focus:py-2.5 focus:text-xs focus:font-display focus:font-semibold focus:text-bg-surface-1 focus:shadow-layer-md"
         >
           Aller au contenu principal
         </a>
@@ -1282,11 +1284,11 @@ export default function App() {
     .filter((p): p is Product => Boolean(p));
 
   return (
-    <div className="min-h-screen bg-[#FDFCFB] text-[#201F1C] relative">
+    <div className="min-h-screen bg-bg-canvas text-text-high relative">
       <div id="app-shell">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[400] focus:rounded-[10px] focus:bg-[#2B211B] focus:px-4 focus:py-2.5 focus:text-xs focus:font-display focus:font-semibold focus:text-[#FDFCFB] focus:shadow-layer-md"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[400] focus:rounded-[var(--radius-button)] focus:bg-text-high focus:px-4 focus:py-2.5 focus:text-xs focus:font-display focus:font-semibold focus:text-bg-surface-1 focus:shadow-layer-md"
         >
           Aller au contenu principal
         </a>
@@ -1536,17 +1538,17 @@ export default function App() {
               data-testid="product-not-found-404"
               className="mx-auto max-w-[720px] px-4 sm:px-6 py-16 text-center space-y-5"
             >
-              <div className="w-14 h-14 rounded-2xl bg-[#F5F3EF] border border-[#E7E2D9] flex items-center justify-center mx-auto text-[#8A5A36]">
+              <div className="w-14 h-14 rounded-[var(--radius-card)] bg-bg-surface-1 border border-border flex items-center justify-center mx-auto text-secondary">
                 <PackageX className="w-7 h-7" aria-hidden="true" />
               </div>
               <div className="space-y-2">
-                <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#8A5A36]">
+                <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary">
                   Erreur 404 · Référence inconnue
                 </p>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C]">
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high">
                   Article introuvable
                 </h1>
-                <p className="font-body text-sm text-[#78716C] max-w-md mx-auto">
+                <p className="font-body text-sm text-text-medium max-w-md mx-auto">
                   Cette pièce (« {route.productId} ») n’existe plus ou a été retirée du catalogue Marketplace Goma.
                 </p>
               </div>
@@ -1558,14 +1560,14 @@ export default function App() {
                     setCatalogueFilterMode('all');
                     navigate({ view: 'market-catalogue' });
                   }}
-                  className="rounded-[10px] bg-[#C08A2E] px-5 py-3 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
+                  className="rounded-[var(--radius-button)] bg-primary px-5 py-3 text-sm font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
                 >
                   Parcourir le catalogue
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate({ view: 'market-home' })}
-                  className="rounded-[10px] border border-[#E7E2D9] bg-white px-5 py-3 text-sm font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer"
+                  className="rounded-[var(--radius-button)] border border-border bg-bg-surface-1 px-5 py-3 text-sm font-display font-semibold text-text-high hover:border-primary cursor-pointer"
                 >
                   Retour à l’accueil
                 </button>

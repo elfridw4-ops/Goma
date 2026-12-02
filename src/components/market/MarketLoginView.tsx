@@ -68,9 +68,9 @@ export function MarketLoginView({
 
   return (
     <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-6 sm:py-10 pb-28 md:pb-14">
-      <div className="grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden border border-[#E7E2D9] bg-white shadow-layer-md items-stretch">
-        {/* Left Editorial Lookbook Panel */}
-        <div className="lg:col-span-5 relative min-h-[240px] sm:min-h-[300px] lg:min-h-[580px] bg-[#2B211B] overflow-hidden flex flex-col justify-between p-6 sm:p-8 text-[#FDFCFB]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden border border-border bg-bg-surface-1 shadow-md items-stretch">
+        {/* Left Editorial Lookbook Panel (intentionnellement sombre sur photographie) */}
+        <div className="lg:col-span-5 relative min-h-[240px] sm:min-h-[300px] lg:min-h-[580px] bg-[#2B211B] overflow-hidden flex flex-col justify-between p-6 sm:p-8 text-[#FBF7EF]">
           <ResilientImage
             src={AUTH_LOOKBOOK_IMAGE}
             priority
@@ -80,14 +80,14 @@ export function MarketLoginView({
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#2B211B] via-[#2B211B]/55 to-[#2B211B]/35"
+            className="absolute inset-0 bg-gradient-to-t from-[#1A120D] via-[#2B211B]/60 to-[#2B211B]/40"
           />
 
           <div className="relative z-10 flex items-center gap-2.5">
             <GomaMarkIcon className="w-7 h-7 shrink-0" />
             <span
               translate="no"
-              className="font-display text-lg font-bold tracking-tight text-[#FDFCFB]"
+              className="font-display text-lg font-bold tracking-tight text-[#FBF7EF]"
             >
               Goma · Delano Collection
             </span>
@@ -95,7 +95,7 @@ export function MarketLoginView({
 
           <div className="relative z-10 space-y-5 mt-8">
             <div className="space-y-2">
-              <p className="font-mono-tabular text-[11px] uppercase tracking-[0.08em] text-[#D4973B]">
+              <p className="font-mono-tabular text-[11px] uppercase tracking-[0.08em] text-[#D4A574]">
                 Espace Membre Bénin
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-bold leading-tight [text-wrap:balance]">
@@ -105,15 +105,15 @@ export function MarketLoginView({
 
             <ul className="space-y-2.5 text-xs sm:text-sm text-[#F2E9DA] font-body">
               <li className="flex items-center gap-2.5">
-                <Heart className="w-4 h-4 text-[#D4973B] shrink-0" aria-hidden="true" />
+                <Heart className="w-4 h-4 text-[#D4A574] shrink-0" aria-hidden="true" />
                 <span>Synchronisation cloud de vos favoris locaux</span>
               </li>
               <li className="flex items-center gap-2.5">
-                <Truck className="w-4 h-4 text-[#D4973B] shrink-0" aria-hidden="true" />
+                <Truck className="w-4 h-4 text-[#D4A574] shrink-0" aria-hidden="true" />
                 <span>Livraison suivie à Cotonou, Calavi &amp; Porto-Novo</span>
               </li>
               <li className="flex items-center gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-[#D4973B] shrink-0" aria-hidden="true" />
+                <ShieldCheck className="w-4 h-4 text-[#D4A574] shrink-0" aria-hidden="true" />
                 <span>
                   Paiement sécurisé <span translate="no">FedaPay</span> (
                   <span translate="no">MTN Money</span>,{' '}
@@ -125,16 +125,16 @@ export function MarketLoginView({
         </div>
 
         {/* Right Firebase Google Auth Card */}
-        <div className="lg:col-span-7 p-6 sm:p-10 lg:p-12 flex flex-col justify-center bg-[#FDFCFB]">
+        <div className="lg:col-span-7 p-6 sm:p-10 lg:p-12 flex flex-col justify-center bg-bg-surface-1">
           <div className="mx-auto w-full max-w-md space-y-6">
             <div>
-              <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#8A5A36] mb-1">
+              <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary mb-1">
                 Authentification sécurisée
               </p>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C]">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high">
                 Connexion à votre espace <span translate="no">Goma</span>
               </h1>
-              <p className="font-body text-sm text-[#78716C] mt-1.5">
+              <p className="font-body text-sm text-text-medium mt-1.5">
                 Connectez-vous en un clic avec votre compte Google vérifié pour passer commande, synchroniser vos favoris ou demander l’ouverture d’une boutique vendeur.
               </p>
             </div>
@@ -142,13 +142,13 @@ export function MarketLoginView({
             {pendingGuestFavoritesCount > 0 && (
               <div
                 data-testid="pending-favorites-sync-notice"
-                className="rounded-xl border border-[#C08A2E]/40 bg-[#F2E9DA]/65 px-4 py-3 flex items-start gap-3"
+                className="rounded-xl border border-primary/40 bg-bg-surface-2 px-4 py-3 flex items-start gap-3"
               >
                 <Sparkles
-                  className="w-4 h-4 text-[#8A5A36] shrink-0 mt-0.5"
+                  className="w-4 h-4 text-secondary dark:text-primary shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
-                <p className="font-body text-xs leading-relaxed text-[#2B211B]">
+                <p className="font-body text-xs leading-relaxed text-text-high">
                   <strong>
                     {pendingGuestFavoritesCount}{' '}
                     {pendingGuestFavoritesCount > 1
@@ -164,7 +164,7 @@ export function MarketLoginView({
               <div
                 role="alert"
                 aria-live="polite"
-                className="rounded-xl border border-[#991B1B]/30 bg-[#FEF2F2] px-4 py-3 flex items-start gap-2.5 text-xs text-[#991B1B]"
+                className="rounded-xl border border-error/35 bg-error/10 px-4 py-3 flex items-start gap-2.5 text-xs text-error"
               >
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{errorMessage}</span>
@@ -177,10 +177,10 @@ export function MarketLoginView({
                 disabled={loading}
                 aria-busy={loading}
                 onClick={handleGoogleClick}
-                className="w-full min-h-[44px] rounded-xl border border-[#2B211B]/20 bg-white px-4 py-3.5 text-sm font-display font-bold text-[#201F1C] hover:border-[#C08A2E] hover:bg-[#F5F3EF] active:scale-[0.98] disabled:opacity-60 transition-[background-color,border-color,transform] duration-150 flex items-center justify-center gap-3 shadow-layer-sm cursor-pointer"
+                className="w-full min-h-[44px] rounded-xl border border-border bg-bg-surface-2 px-4 py-3.5 text-sm font-display font-bold text-text-high hover:border-primary hover:bg-bg-surface-1 active:scale-[0.98] disabled:opacity-60 transition-[background-color,border-color,transform] duration-150 flex items-center justify-center gap-3 shadow-sm cursor-pointer"
               >
                 {loading ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-[#8A5A36]" aria-hidden="true" />
+                  <Loader2 className="w-4 h-4 animate-spin text-secondary" aria-hidden="true" />
                 ) : (
                   <GoogleLogoIcon className="w-[18px] h-[18px] shrink-0" />
                 )}
@@ -191,20 +191,20 @@ export function MarketLoginView({
                 </span>
               </button>
 
-              <label className="inline-flex items-center gap-2.5 min-h-[44px] py-2 text-xs text-[#44403C] cursor-pointer">
+              <label className="inline-flex items-center gap-2.5 min-h-[44px] py-2 text-xs text-text-medium cursor-pointer">
                 <input
                   name="rememberMe"
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-5 h-5 accent-[#8A5A36] rounded cursor-pointer"
+                  className="w-5 h-5 accent-primary rounded cursor-pointer"
                 />
                 <span>Maintenir ma session ouverte sur cet appareil</span>
               </label>
             </div>
 
-            <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-4 space-y-1.5 text-xs text-[#44403C]">
-              <p className="font-display font-bold text-[#201F1C]">
+            <div className="rounded-xl border border-border bg-bg-surface-2 p-4 space-y-1.5 text-xs text-text-medium">
+              <p className="font-display font-bold text-text-high">
                 Protection de vos données (APDP · Bénin)
               </p>
               <p className="font-body leading-relaxed">
@@ -212,11 +212,11 @@ export function MarketLoginView({
               </p>
             </div>
 
-            <div className="text-center pt-2 border-t border-[#E7E2D9]">
+            <div className="text-center pt-2 border-t border-border">
               <button
                 type="button"
                 onClick={onContinueWithoutAccount}
-                className="min-h-[44px] px-3 font-display text-xs font-semibold text-[#44403C] underline underline-offset-4 hover:text-[#201F1C] cursor-pointer"
+                className="min-h-[44px] px-3 font-display text-xs font-semibold text-text-medium underline underline-offset-4 hover:text-text-high cursor-pointer"
               >
                 Parcourir la marketplace sans compte
               </button>

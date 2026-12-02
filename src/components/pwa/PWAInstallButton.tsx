@@ -54,12 +54,12 @@ export function PWAInstallButton({
         <button
           type="button"
           onClick={() => void handleAction()}
-          className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#2B211B] px-4 py-3 text-xs font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.97] transition-[background-color,transform] duration-150 ease-out cursor-pointer ${className}`}
+          className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[var(--radius-button)] bg-text-high px-4 py-3 text-xs font-display font-bold text-bg-surface-1 hover:opacity-90 active:scale-[0.97] transition-[opacity,transform] duration-150 ease-out cursor-pointer ${className}`}
         >
           {isIOS ? (
-            <Smartphone className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
+            <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
           ) : (
-            <Download className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+            <Download className="w-4 h-4 text-primary" aria-hidden="true" />
           )}
           <span>{getButtonText()}</span>
         </button>
@@ -71,9 +71,9 @@ export function PWAInstallButton({
         <button
           type="button"
           onClick={() => void handleAction()}
-          className={`min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 font-body text-xs text-[#F2E9DA]/80 hover:text-[#FDFCFB] transition-colors duration-150 ease-out cursor-pointer ${className}`}
+          className={`min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 font-body text-xs text-[#F2E9DA]/85 hover:text-[#FBF7EF] transition-colors duration-150 ease-out cursor-pointer ${className}`}
         >
-          <Download className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
+          <Download className="w-3.5 h-3.5 text-[#D4A574]" aria-hidden="true" />
           <span>{getButtonText()}</span>
         </button>
       );
@@ -83,9 +83,9 @@ export function PWAInstallButton({
       <button
         type="button"
         onClick={() => void handleAction()}
-        className={`${hasCustomDisplay ? '' : 'inline-flex '}items-center gap-1.5 rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out cursor-pointer ${className}`}
+        className={`${hasCustomDisplay ? '' : 'inline-flex '}items-center gap-1.5 rounded-[var(--radius-button)] border border-border bg-bg-surface-1 px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-primary active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out cursor-pointer ${className}`}
       >
-        <Download className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
+        <Download className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
         <span>{getButtonText()}</span>
       </button>
     );
@@ -102,15 +102,15 @@ export function PWAInstallButton({
           aria-labelledby="pwa-guide-title"
           className="fixed inset-0 z-[300] glass-surface-toast flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-sm rounded-2xl bg-[#FDFCFB] p-6 shadow-layer-lg border border-[#E7E2D9] space-y-4">
+          <div className="w-full max-w-sm rounded-[var(--radius-modal)] bg-bg-surface-1 p-6 shadow-layer-lg border border-border space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#2B211B] flex items-center justify-center text-[#F2E9DA]">
-                  <Smartphone className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+                <div className="w-8 h-8 rounded-lg bg-[#2B211B] border border-[#453528] flex items-center justify-center text-[#F2E9DA]">
+                  <Smartphone className="w-4 h-4 text-[#D4A574]" aria-hidden="true" />
                 </div>
                 <h3
                   id="pwa-guide-title"
-                  className="font-display text-base font-bold text-[#201F1C]"
+                  className="font-display text-base font-bold text-text-high"
                 >
                   Installer <span translate="no">Goma</span>
                 </h3>
@@ -120,27 +120,27 @@ export function PWAInstallButton({
                 type="button"
                 onClick={closeGuide}
                 aria-label="Fermer le guide d’installation"
-                className="w-11 h-11 sm:w-9 sm:h-9 rounded-lg inline-flex items-center justify-center text-[#78716C] hover:text-[#201F1C] hover:bg-[#F5F3EF] transition-colors duration-150 cursor-pointer"
+                className="w-11 h-11 sm:w-9 sm:h-9 rounded-lg inline-flex items-center justify-center text-text-medium hover:text-text-high hover:bg-bg-surface-2 transition-colors duration-150 cursor-pointer"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="space-y-3 font-body text-sm text-[#44403C]">
+            <div className="space-y-3 font-body text-sm text-text-medium">
               {isIOS ? (
                 <>
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-[#F2E9DA] text-[#2B211B] font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-high font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                       1
                     </span>
                     <p>
                       Touchez le bouton <strong>Partager</strong>{' '}
-                      <Share className="inline w-3.5 h-3.5 text-[#8A5A36] mx-0.5" aria-hidden="true" />{' '}
+                      <Share className="inline w-3.5 h-3.5 text-secondary mx-0.5" aria-hidden="true" />{' '}
                       dans la barre Safari.
                     </p>
                   </div>
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-[#F2E9DA] text-[#2B211B] font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-high font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                       2
                     </span>
                     <p>
@@ -149,7 +149,7 @@ export function PWAInstallButton({
                     </p>
                   </div>
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-[#F2E9DA] text-[#2B211B] font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-high font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                       3
                     </span>
                     <p>
@@ -161,7 +161,7 @@ export function PWAInstallButton({
               ) : (
                 <>
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-[#F2E9DA] text-[#2B211B] font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-high font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                       1
                     </span>
                     <p>
@@ -169,7 +169,7 @@ export function PWAInstallButton({
                     </p>
                   </div>
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-[#F2E9DA] text-[#2B211B] font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-high font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                       2
                     </span>
                     <p>
@@ -177,7 +177,7 @@ export function PWAInstallButton({
                     </p>
                   </div>
                   <div className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-[#F2E9DA] text-[#2B211B] font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-high font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                       3
                     </span>
                     <p>
@@ -191,7 +191,7 @@ export function PWAInstallButton({
             <button
               type="button"
               onClick={closeGuide}
-              className="w-full min-h-[44px] rounded-xl bg-[#2B211B] py-2.5 text-xs font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.97] transition-[background-color,transform] duration-150 ease-out cursor-pointer"
+              className="w-full min-h-[44px] rounded-[var(--radius-button)] bg-text-high py-2.5 text-xs font-display font-bold text-bg-surface-1 hover:opacity-90 active:scale-[0.97] transition-[opacity,transform] duration-150 ease-out cursor-pointer"
             >
               Compris
             </button>

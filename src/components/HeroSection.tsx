@@ -34,9 +34,9 @@ export function HeroSection({
     <section
       id="accueil"
       ref={heroRef}
-      className="relative w-full min-h-[100svh] overflow-hidden bg-[#2B211B] flex flex-col justify-end"
+      className="relative w-full min-h-[100svh] overflow-hidden bg-[#1A120D] flex flex-col justify-end"
     >
-      {/* Edge-to-edge full-viewport parallax showroom visual */}
+      {/* Visuel showroom plein écran avec parallaxe douce */}
       <motion.div
         style={shouldReduceMotion ? undefined : { y: imageY, scale: imageScale }}
         className="absolute inset-0"
@@ -50,11 +50,11 @@ export function HeroSection({
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#2B211B]/92 via-[#2B211B]/62 to-[#2B211B]/18"
+          className="absolute inset-0 bg-gradient-to-r from-[#1A120D]/92 via-[#2B211B]/65 to-[#1A120D]/20"
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#2B211B]/85 via-[#2B211B]/25 to-[#2B211B]/35"
+          className="absolute inset-0 bg-gradient-to-t from-[#1A120D]/88 via-[#2B211B]/25 to-[#1A120D]/35"
         />
       </motion.div>
 
@@ -68,12 +68,12 @@ export function HeroSection({
         className="relative z-10 w-full mx-auto max-w-[1200px] px-4 sm:px-6 pt-32 pb-10 sm:pb-14 lg:pb-16"
       >
         <div className="max-w-2xl">
-          <p className="text-xs sm:text-sm font-display font-semibold tracking-[0.06em] text-[#D4973B] mb-4">
+          <p className="text-xs sm:text-sm font-display font-semibold tracking-[0.06em] text-[#D4A574] mb-4">
             <span translate="no">Goma Marketplace</span> ·{' '}
             <span translate="no">Delano Collection</span>
           </p>
 
-          <h1 className="font-display text-[clamp(2.25rem,4.5vw,3.75rem)] font-bold leading-[1.05] tracking-[-0.03em] text-[#FDFCFB] [text-wrap:balance] mb-5">
+          <h1 className="font-display text-[clamp(2.25rem,4.5vw,3.75rem)] font-bold leading-[1.05] tracking-[-0.03em] text-[#FBF7EF] [text-wrap:balance] mb-5">
             <span translate="no">DELANO COLLECTION</span>, votre référence en vêtements et accessoires.
           </h1>
 
@@ -86,7 +86,7 @@ export function HeroSection({
             <button
               type="button"
               onClick={onEnterMarketplace}
-              className="inline-flex items-center gap-2.5 rounded-[10px] bg-[#C08A2E] px-6 py-3.5 text-sm sm:text-base font-display font-semibold text-[#201F1C] whitespace-nowrap shrink-0 hover:bg-[#D4973B] active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-[#FDFCFB] focus-visible:outline-offset-2 cursor-pointer"
+              className="inline-flex items-center gap-2.5 rounded-[var(--radius-button)] bg-primary px-6 py-3.5 text-sm sm:text-base font-display font-semibold text-[#2B211B] whitespace-nowrap shrink-0 hover:bg-accent active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-[#FBF7EF] focus-visible:outline-offset-2 cursor-pointer"
             >
               <span>Accéder à la marketplace</span>
               <ArrowRight className="w-4 h-4 stroke-[2]" aria-hidden="true" />
@@ -95,7 +95,7 @@ export function HeroSection({
             <button
               type="button"
               onClick={onDiscoverVitrine}
-              className="inline-flex items-center gap-2 rounded-[10px] border border-[#F2E9DA]/45 glass-surface-dark px-5 py-3.5 text-sm sm:text-base font-display font-semibold text-[#FDFCFB] whitespace-nowrap shrink-0 hover:border-[#D4973B] active:scale-[0.97] transition-[border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-[#D4973B] focus-visible:outline-offset-2 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-[var(--radius-button)] border border-[#F2E9DA]/45 glass-surface-dark px-5 py-3.5 text-sm sm:text-base font-display font-semibold text-[#FBF7EF] whitespace-nowrap shrink-0 hover:border-[#E9C88F] active:scale-[0.97] transition-[border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-[#D4A574] focus-visible:outline-offset-2 cursor-pointer"
             >
               <span>Découvrir la vitrine</span>
             </button>
@@ -113,7 +113,7 @@ export function HeroSection({
 
           <a
             href="#univers"
-            className="inline-flex items-center gap-2 font-display text-xs font-semibold text-[#D4973B] hover:text-[#FDFCFB] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 font-display text-xs font-semibold text-[#D4A574] hover:text-[#FBF7EF] transition-colors whitespace-nowrap shrink-0"
           >
             <span>Explorer l’univers Delano</span>
             <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />

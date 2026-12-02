@@ -95,19 +95,19 @@ export function MarketAdminView({
       <div className="mx-auto max-w-[780px] px-4 sm:px-6 py-12">
         <div
           data-testid="admin-rbac-guard"
-          className="rounded-2xl border border-[#E7E2D9] bg-white p-8 text-center space-y-4"
+          className="rounded-card border border-border bg-bg-surface-1 p-8 text-center space-y-4 shadow-sm"
         >
-          <ShieldAlert className="w-10 h-10 text-[#991B1B] mx-auto" aria-hidden="true" />
-          <h1 className="font-display text-2xl font-bold text-[#201F1C]">
+          <ShieldAlert className="w-10 h-10 text-error mx-auto" aria-hidden="true" />
+          <h1 className="font-display text-2xl font-bold text-text-high">
             Console Administration verrouillée
           </h1>
-          <p className="font-body text-sm text-[#44403C]">
+          <p className="font-body text-sm text-text-medium">
             Connectez-vous avec un compte administrateur autorisé pour accéder à la supervision de la plateforme.
           </p>
           <button
             type="button"
             onClick={onGoLogin}
-            className="rounded-[10px] bg-[#2B211B] px-5 py-3 text-sm font-display font-bold text-[#FDFCFB] cursor-pointer"
+            className="rounded-button bg-text-high px-5 py-3 text-sm font-display font-bold text-bg-surface-1 hover:opacity-90 cursor-pointer"
           >
             Se connecter
           </button>
@@ -121,19 +121,19 @@ export function MarketAdminView({
       <div className="mx-auto max-w-[780px] px-4 sm:px-6 py-12">
         <div
           data-testid="admin-rbac-guard"
-          className="rounded-2xl border border-[#E7E2D9] bg-white p-8 text-center space-y-4"
+          className="rounded-card border border-border bg-bg-surface-1 p-8 text-center space-y-4 shadow-sm"
         >
-          <Shield className="w-10 h-10 text-[#991B1B] mx-auto" aria-hidden="true" />
-          <h1 className="font-display text-2xl font-bold text-[#201F1C]">
+          <Shield className="w-10 h-10 text-error mx-auto" aria-hidden="true" />
+          <h1 className="font-display text-2xl font-bold text-text-high">
             Accès refusé — Droits insuffisants
           </h1>
-          <p className="font-body text-sm text-[#44403C]">
+          <p className="font-body text-sm text-text-medium">
             Votre rôle actuel (<strong>{session.role}</strong>) ne permet pas d’accéder au panneau d’administration Goma.
           </p>
           <button
             type="button"
             onClick={onGoMarketHome}
-            className="rounded-[10px] bg-[#C08A2E] px-5 py-3 text-sm font-display font-bold text-[#201F1C] cursor-pointer"
+            className="rounded-button bg-primary px-5 py-3 text-sm font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
           >
             Retour à la marketplace
           </button>
@@ -158,12 +158,12 @@ export function MarketAdminView({
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-6 sm:py-10 space-y-6 pb-24 md:pb-14">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E7E2D9] pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-5">
         <div>
-          <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#8A5A36] mb-1">
+          <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary mb-1">
             Console {isSuperAdmin ? 'Super Admin' : 'Admin'} · {session.email}
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C]">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high">
             Supervision Marketplace <span translate="no">Goma</span>
           </h1>
         </div>
@@ -173,7 +173,7 @@ export function MarketAdminView({
           disabled={loading}
           aria-busy={loading}
           onClick={() => void loadOverview()}
-          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] self-start sm:self-auto cursor-pointer"
+          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-button border border-border bg-bg-surface-1 px-4 py-2 text-xs font-display font-semibold text-text-high hover:border-secondary self-start sm:self-auto cursor-pointer"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
@@ -211,8 +211,8 @@ export function MarketAdminView({
             }}
             className={`min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-lg text-xs font-display font-semibold whitespace-nowrap cursor-pointer ${
               tab === t.id
-                ? 'bg-[#2B211B] text-[#FDFCFB]'
-                : 'bg-[#F5F3EF] text-[#44403C] hover:text-[#201F1C]'
+                ? 'bg-text-high text-bg-surface-1'
+                : 'bg-bg-surface-2 text-text-medium hover:text-text-high'
             }`}
           >
             {t.label}
@@ -224,7 +224,7 @@ export function MarketAdminView({
         <div
           role="alert"
           aria-live="polite"
-          className="rounded-xl border border-[#991B1B]/30 bg-[#FEF2F2] px-4 py-3 text-xs text-[#991B1B]"
+          className="rounded-xl border border-error/35 bg-error/10 px-4 py-3 text-xs text-error"
         >
           {errorMsg}
         </div>
@@ -234,48 +234,48 @@ export function MarketAdminView({
       {tab === 'overview' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-[#E7E2D9] bg-white p-4">
-              <p className="font-mono-tabular text-[11px] uppercase text-[#78716C]">
+            <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm">
+              <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
                 GMV Commandes
               </p>
-              <p className="font-mono-tabular text-2xl font-extrabold text-[#C08A2E] mt-1">
+              <p className="font-mono-tabular text-2xl font-extrabold text-secondary dark:text-primary mt-1">
                 {formatPriceFcfa(gmvTotal)}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E7E2D9] bg-white p-4">
-              <p className="font-mono-tabular text-[11px] uppercase text-[#78716C]">
+            <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm">
+              <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
                 Boutiques actives / en attente
               </p>
-              <p className="font-mono-tabular text-2xl font-extrabold text-[#201F1C] mt-1">
+              <p className="font-mono-tabular text-2xl font-extrabold text-text-high mt-1">
                 {shops.filter((s) => s.status === 'active').length} /{' '}
                 {shops.filter((s) => s.status === 'pending_verification').length}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E7E2D9] bg-white p-4">
-              <p className="font-mono-tabular text-[11px] uppercase text-[#78716C]">
+            <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm">
+              <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
                 Litiges / Retraits ouverts
               </p>
-              <p className="font-mono-tabular text-2xl font-extrabold text-[#8A5A36] mt-1">
+              <p className="font-mono-tabular text-2xl font-extrabold text-secondary mt-1">
                 {orders.filter((o) => o.fulfillmentStatus === 'disputed').length} /{' '}
                 {payouts.filter((p) => p.status === 'requested').length}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E7E2D9] bg-white p-4">
-              <p className="font-mono-tabular text-[11px] uppercase text-[#78716C]">
+            <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm">
+              <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
                 Utilisateurs inscrits
               </p>
-              <p className="font-mono-tabular text-2xl font-extrabold text-[#201F1C] mt-1">
+              <p className="font-mono-tabular text-2xl font-extrabold text-text-high mt-1">
                 {users.length}
               </p>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-card border border-border bg-bg-surface-2 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <p className="font-display text-sm font-bold text-[#201F1C]">
+              <p className="font-display text-sm font-bold text-text-high">
                 Initialisation Firestore (Catalogue de référence)
               </p>
-              <p className="font-body text-xs text-[#44403C]">
+              <p className="font-body text-xs text-text-medium">
                 Si la collection Firestore products est vide, synchronisez les 32 articles initiaux et 3 boutiques vérifiées en un clic.
               </p>
             </div>
@@ -294,12 +294,12 @@ export function MarketAdminView({
                   setBusyKey(null);
                 }
               }}
-              className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-[10px] bg-[#2B211B] px-4 py-2.5 text-xs font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-button bg-text-high px-4 py-2.5 text-xs font-display font-bold text-bg-surface-1 hover:opacity-90 shrink-0 cursor-pointer"
             >
               {busyKey === 'seed' ? (
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Database className="w-4 h-4 text-[#D4973B]" aria-hidden="true" />
+                <Database className="w-4 h-4 text-primary" aria-hidden="true" />
               )}
               <span>
                 {busyKey === 'seed'
@@ -315,27 +315,27 @@ export function MarketAdminView({
       {tab === 'shops' && (
         <div className="space-y-3">
           {shops.length === 0 ? (
-            <p className="text-sm text-[#78716C]">Aucune boutique enregistrée.</p>
+            <p className="text-sm text-text-medium">Aucune boutique enregistrée.</p>
           ) : (
             shops.map((shop) => (
               <div
                 key={shop.id}
-                className="rounded-xl border border-[#E7E2D9] bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="rounded-xl border border-border bg-bg-surface-1 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <Store className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
+                    <Store className="w-4 h-4 text-secondary" aria-hidden="true" />
                     <p
                       translate="no"
-                      className="font-display text-sm font-bold text-[#201F1C]"
+                      className="font-display text-sm font-bold text-text-high"
                     >
                       {shop.name}
                     </p>
-                    <span className="rounded bg-[#F2E9DA] px-2 py-0.5 font-mono-tabular text-[11px] font-semibold text-[#8A5A36]">
+                    <span className="rounded border border-primary/35 bg-primary/18 px-2 py-0.5 font-mono-tabular text-[11px] font-semibold text-secondary dark:text-primary">
                       {shop.status || 'active'}
                     </span>
                   </div>
-                  <p className="font-body text-xs text-[#78716C]">
+                  <p className="font-body text-xs text-text-medium">
                     {shop.city} · {shop.specialty}
                   </p>
                 </div>
@@ -370,14 +370,14 @@ export function MarketAdminView({
                                 setBusyKey(null);
                               }
                             }}
-                            className="min-h-[44px] sm:min-h-0 rounded-lg bg-[#991B1B] px-3 py-1.5 text-xs font-display font-bold text-white cursor-pointer"
+                            className="min-h-[44px] sm:min-h-0 rounded-lg bg-error px-3 py-1.5 text-xs font-display font-bold text-[#FBF7EF] hover:opacity-90 cursor-pointer"
                           >
                             Confirmer
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmActionKey(null)}
-                            className="min-h-[44px] sm:min-h-0 rounded-lg border border-[#E7E2D9] px-2.5 py-1.5 text-xs font-display font-semibold text-[#44403C] cursor-pointer"
+                            className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1.5 text-xs font-display font-semibold text-text-medium hover:text-text-high cursor-pointer"
                           >
                             Annuler
                           </button>
@@ -406,7 +406,7 @@ export function MarketAdminView({
                             setBusyKey(null);
                           }
                         }}
-                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-[#E7E2D9] bg-[#F5F3EF] px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#C08A2E] disabled:opacity-45 cursor-pointer"
+                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary disabled:opacity-45 cursor-pointer"
                       >
                         {act.destructive ? `${act.label}…` : act.label}
                       </button>
@@ -422,9 +422,9 @@ export function MarketAdminView({
       {/* Catalog & Reviews */}
       {tab === 'catalog' && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4 space-y-3">
+          <div className="rounded-card border border-border bg-bg-surface-1 p-4 space-y-3 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <p className="font-display text-sm font-bold text-[#201F1C]">
+              <p className="font-display text-sm font-bold text-text-high">
                 Modération des avis clients par article
               </p>
               <label htmlFor="admin-review-product" className="sr-only">
@@ -435,7 +435,7 @@ export function MarketAdminView({
                 name="reviewProductId"
                 value={selectedReviewProductId}
                 onChange={(e) => void handleLoadReviews(e.target.value)}
-                className="rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-base sm:text-xs text-[#201F1C]"
+                className="rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 text-base sm:text-xs text-text-high"
               >
                 <option value="">Sélectionner un article…</option>
                 {products.map((p) => (
@@ -447,7 +447,7 @@ export function MarketAdminView({
             </div>
 
             {selectedReviewProductId && productReviews.length === 0 && (
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-text-medium">
                 Aucun avis Firestore enregistré pour cet article.
               </p>
             )}
@@ -455,13 +455,13 @@ export function MarketAdminView({
             {productReviews.map((rev) => (
               <div
                 key={rev.id}
-                className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-3 flex items-center justify-between gap-3"
+                className="rounded-xl border border-border bg-bg-surface-2 p-3 flex items-center justify-between gap-3"
               >
                 <div className="text-xs">
-                  <p className="font-display font-bold text-[#201F1C]">
+                  <p className="font-display font-bold text-text-high">
                     {rev.author} · {rev.rating}/5 ({rev.status ?? 'visible'})
                   </p>
-                  <p className="font-body text-[#44403C]">{rev.comment}</p>
+                  <p className="font-body text-text-medium">{rev.comment}</p>
                 </div>
                 <button
                   type="button"
@@ -476,7 +476,7 @@ export function MarketAdminView({
                     );
                     await handleLoadReviews(selectedReviewProductId);
                   }}
-                  className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 rounded-lg border border-[#E7E2D9] bg-white px-2.5 py-1 text-xs font-display font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-1 px-2.5 py-1 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
                 >
                   <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{rev.status === 'hidden' ? 'Afficher' : 'Masquer'}</span>
@@ -492,13 +492,13 @@ export function MarketAdminView({
               return (
                 <div
                   key={p.id}
-                  className="rounded-xl border border-[#E7E2D9] bg-white p-3.5 flex items-center justify-between gap-3"
+                  className="rounded-xl border border-border bg-bg-surface-1 p-3.5 flex items-center justify-between gap-3 shadow-sm"
                 >
                   <div className="min-w-0">
-                    <p className="font-display text-sm font-bold text-[#201F1C] truncate">
+                    <p className="font-display text-sm font-bold text-text-high truncate">
                       {p.name}
                     </p>
-                    <p className="font-mono-tabular text-xs text-[#78716C]">
+                    <p className="font-mono-tabular text-xs text-text-medium">
                       <span translate="no">{p.shopName}</span> ·{' '}
                       <span className="whitespace-nowrap">
                         {formatPriceFcfa(p.priceFcfa)}
@@ -510,7 +510,7 @@ export function MarketAdminView({
                     <button
                       type="button"
                       onClick={() => setConfirmActionKey(archiveKey)}
-                      className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 rounded-lg border border-[#991B1B]/30 px-3 py-1.5 text-xs font-display font-semibold text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 rounded-lg border border-error/35 px-3 py-1.5 text-xs font-display font-semibold text-error hover:bg-error/10 cursor-pointer shrink-0"
                     >
                       <Archive className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Archiver…</span>
@@ -525,14 +525,14 @@ export function MarketAdminView({
                           await firebaseMarketplaceService.archiveProduct(p.id);
                           await loadOverview();
                         }}
-                        className="min-h-[44px] sm:min-h-0 rounded-lg bg-[#991B1B] px-3 py-1.5 text-xs font-display font-bold text-white cursor-pointer"
+                        className="min-h-[44px] sm:min-h-0 rounded-lg bg-error px-3 py-1.5 text-xs font-display font-bold text-[#FBF7EF] hover:opacity-90 cursor-pointer"
                       >
                         Confirmer
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmActionKey(null)}
-                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-[#E7E2D9] px-2.5 py-1.5 text-xs font-display font-semibold text-[#44403C] cursor-pointer"
+                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1.5 text-xs font-display font-semibold text-text-medium hover:text-text-high cursor-pointer"
                       >
                         Annuler
                       </button>
@@ -549,7 +549,7 @@ export function MarketAdminView({
       {tab === 'orders' && (
         <div className="space-y-3">
           {orders.length === 0 ? (
-            <p className="text-sm text-[#78716C]">Aucune commande enregistrée.</p>
+            <p className="text-sm text-text-medium">Aucune commande enregistrée.</p>
           ) : (
             orders.map((o) => {
               const refundKey = `refund:${o.id}`;
@@ -557,15 +557,15 @@ export function MarketAdminView({
               return (
                 <div
                   key={o.id || o.orderNumber}
-                  className="rounded-xl border border-[#E7E2D9] bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded-xl border border-border bg-bg-surface-1 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm"
                 >
                   <div className="space-y-0.5">
-                    <p className="font-mono-tabular text-xs font-bold text-[#8A5A36]">
+                    <p className="font-mono-tabular text-xs font-bold text-secondary">
                       {o.orderNumber} · {o.customerName} ({o.city})
                     </p>
-                    <p className="font-body text-xs text-[#44403C]">
+                    <p className="font-body text-xs text-text-medium">
                       Paiement : {o.paymentStatus} · Expédition : {o.fulfillmentStatus} ·{' '}
-                      <strong className="whitespace-nowrap">
+                      <strong className="whitespace-nowrap text-text-high">
                         {formatPriceFcfa(o.totalFcfa)}
                       </strong>
                     </p>
@@ -582,7 +582,7 @@ export function MarketAdminView({
                           );
                           await loadOverview();
                         }}
-                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-[#E7E2D9] bg-[#F5F3EF] px-2.5 py-1 text-xs font-display font-semibold cursor-pointer"
+                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
                       >
                         Marquer payé
                       </button>
@@ -596,7 +596,7 @@ export function MarketAdminView({
                           );
                           await loadOverview();
                         }}
-                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-[#E7E2D9] bg-[#F5F3EF] px-2.5 py-1 text-xs font-display font-semibold cursor-pointer"
+                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
                       >
                         Clôturer livrée
                       </button>
@@ -604,7 +604,7 @@ export function MarketAdminView({
                         <button
                           type="button"
                           onClick={() => setConfirmActionKey(refundKey)}
-                          className="min-h-[44px] sm:min-h-0 rounded-lg border border-[#991B1B]/30 px-2.5 py-1 text-xs font-display font-semibold text-[#991B1B] cursor-pointer"
+                          className="min-h-[44px] sm:min-h-0 rounded-lg border border-error/35 px-2.5 py-1 text-xs font-display font-semibold text-error hover:bg-error/10 cursor-pointer"
                         >
                           Rembourser…
                         </button>
@@ -624,14 +624,14 @@ export function MarketAdminView({
                               );
                               await loadOverview();
                             }}
-                            className="min-h-[44px] sm:min-h-0 rounded-lg bg-[#991B1B] px-2.5 py-1 text-xs font-display font-bold text-white cursor-pointer"
+                            className="min-h-[44px] sm:min-h-0 rounded-lg bg-error px-2.5 py-1 text-xs font-display font-bold text-[#FBF7EF] hover:opacity-90 cursor-pointer"
                           >
                             Confirmer
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmActionKey(null)}
-                            className="min-h-[44px] sm:min-h-0 rounded-lg border border-[#E7E2D9] px-2.5 py-1 text-xs font-display font-semibold text-[#44403C] cursor-pointer"
+                            className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1 text-xs font-display font-semibold text-text-medium hover:text-text-high cursor-pointer"
                           >
                             Annuler
                           </button>
@@ -650,21 +650,21 @@ export function MarketAdminView({
       {tab === 'payouts' && (
         <div className="space-y-3">
           {payouts.length === 0 ? (
-            <p className="text-sm text-[#78716C]">Aucune demande de retrait.</p>
+            <p className="text-sm text-text-medium">Aucune demande de retrait.</p>
           ) : (
             payouts.map((p) => (
               <div
                 key={p.id}
-                className="rounded-xl border border-[#E7E2D9] bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="rounded-xl border border-border bg-bg-surface-1 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm"
               >
                 <div>
-                  <p className="font-mono-tabular text-sm font-bold text-[#201F1C]">
+                  <p className="font-mono-tabular text-sm font-bold text-text-high">
                     <span className="whitespace-nowrap">
                       {formatPriceFcfa(p.amountFcfa)}
                     </span>{' '}
                     · <span translate="no">{p.provider}</span> ({p.mobileMoneyNumber})
                   </p>
-                  <p className="font-mono-tabular text-xs text-[#78716C]">
+                  <p className="font-mono-tabular text-xs text-text-medium">
                     Boutique {p.shopId} · Statut : {p.status}
                   </p>
                 </div>
@@ -687,14 +687,14 @@ export function MarketAdminView({
                               );
                               await loadOverview();
                             }}
-                            className="min-h-[44px] sm:min-h-0 rounded-lg bg-[#991B1B] px-3 py-1.5 text-xs font-display font-bold text-white cursor-pointer"
+                            className="min-h-[44px] sm:min-h-0 rounded-lg bg-error px-3 py-1.5 text-xs font-display font-bold text-[#FBF7EF] hover:opacity-90 cursor-pointer"
                           >
                             Confirmer
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmActionKey(null)}
-                            className="min-h-[44px] sm:min-h-0 rounded-lg border border-[#E7E2D9] px-2.5 py-1.5 text-xs font-display font-semibold text-[#44403C] cursor-pointer"
+                            className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1.5 text-xs font-display font-semibold text-text-medium hover:text-text-high cursor-pointer"
                           >
                             Annuler
                           </button>
@@ -718,7 +718,7 @@ export function MarketAdminView({
                           );
                           await loadOverview();
                         }}
-                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-[#E7E2D9] bg-[#F5F3EF] px-3 py-1.5 text-xs font-display font-semibold disabled:opacity-45 cursor-pointer"
+                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary disabled:opacity-45 cursor-pointer"
                       >
                         {st === 'approved'
                           ? 'Approuver'
@@ -745,15 +745,15 @@ export function MarketAdminView({
             return (
               <div
                 key={u.id}
-                className="rounded-xl border border-[#E7E2D9] bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="rounded-xl border border-border bg-bg-surface-1 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm"
               >
                 <div className="flex items-center gap-3">
-                  <Users className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
+                  <Users className="w-4 h-4 text-secondary" aria-hidden="true" />
                   <div>
-                    <p className="font-display text-sm font-bold text-[#201F1C]">
+                    <p className="font-display text-sm font-bold text-text-high">
                       {u.fullName}
                     </p>
-                    <p className="font-mono-tabular text-xs text-[#78716C]">
+                    <p className="font-mono-tabular text-xs text-text-medium">
                       Rôle : {u.role} · Statut : {u.status}
                     </p>
                   </div>
@@ -773,14 +773,14 @@ export function MarketAdminView({
                           );
                           await loadOverview();
                         }}
-                        className="min-h-[44px] sm:min-h-0 rounded-lg bg-[#991B1B] px-3 py-1.5 text-xs font-display font-bold text-white cursor-pointer"
+                        className="min-h-[44px] sm:min-h-0 rounded-lg bg-error px-3 py-1.5 text-xs font-display font-bold text-[#FBF7EF] hover:opacity-90 cursor-pointer"
                       >
                         Confirmer suspension
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmActionKey(null)}
-                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-[#E7E2D9] px-2.5 py-1.5 text-xs font-display font-semibold text-[#44403C] cursor-pointer"
+                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1.5 text-xs font-display font-semibold text-text-medium hover:text-text-high cursor-pointer"
                       >
                         Annuler
                       </button>
@@ -800,7 +800,7 @@ export function MarketAdminView({
                         );
                         await loadOverview();
                       }}
-                      className="min-h-[44px] sm:min-h-0 rounded-lg border border-[#E7E2D9] bg-[#F5F3EF] px-3 py-1.5 text-xs font-display font-semibold cursor-pointer"
+                      className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
                     >
                       {u.status === 'suspended' ? 'Réactiver' : 'Suspendre…'}
                     </button>
@@ -823,7 +823,7 @@ export function MarketAdminView({
                         );
                         await loadOverview();
                       }}
-                      className="rounded-lg border border-[#E7E2D9] bg-white px-2.5 py-1.5 text-base sm:text-xs font-display font-semibold text-[#201F1C]"
+                      className="rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1.5 text-base sm:text-xs font-display font-semibold text-text-high"
                     >
                       <option value="buyer">buyer</option>
                       <option value="vendor">vendor</option>
@@ -842,24 +842,24 @@ export function MarketAdminView({
       {tab === 'audit' && (
         <div className="space-y-2">
           {auditLogs.length === 0 ? (
-            <p className="text-sm text-[#78716C]">Aucune trace enregistrée.</p>
+            <p className="text-sm text-text-medium">Aucune trace enregistrée.</p>
           ) : (
             auditLogs.map((log) => (
               <div
                 key={log.id}
-                className="rounded-xl border border-[#E7E2D9] bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                className="rounded-xl border border-border bg-bg-surface-1 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs shadow-sm"
               >
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#8A5A36] shrink-0" aria-hidden="true" />
-                  <span className="font-mono-tabular font-bold text-[#201F1C]">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
+                  <span className="font-mono-tabular font-bold text-text-high">
                     {log.action}
                   </span>
-                  <span className="text-[#44403C]">
+                  <span className="text-text-medium">
                     {log.targetCollection}/{log.targetId}
                     {log.details ? ` · ${log.details}` : ''}
                   </span>
                 </div>
-                <span className="font-mono-tabular text-[#78716C] shrink-0">
+                <span className="font-mono-tabular text-text-medium shrink-0">
                   {log.actorRole} · {log.createdAt.slice(0, 16).replace('T', ' ')}
                 </span>
               </div>

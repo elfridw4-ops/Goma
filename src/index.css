@@ -1,53 +1,125 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --color-primary: #8A5A36;
-  --color-primary-hover: #74492A;
-  --color-secondary: #2B211B;
-  --color-accent: #C08A2E;
-  --color-accent-warm: #D4973B;
-  --color-clay: #7A5B45;
-  --color-sand: #F2E9DA;
-  --color-canvas: #FDFCFB;
-  --color-surface-1: #FFFFFF;
-  --color-surface-2: #F5F3EF;
-  --color-border: #E7E2D9;
-  --color-text-high: #201F1C;
-  --color-text-medium: #44403C;
-  --color-text-muted: #78716C;
-
-  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
-  --font-body: 'Source Serif 4', Georgia, 'Times New Roman', serif;
-  --font-mono: 'JetBrains Mono', Consolas, 'Courier New', monospace;
-}
-
+/* ==========================================================================
+   Variables CSS — :root (clair) + dark-mode (système & bascule manuelle .dark)
+   ========================================================================== */
 :root {
-  --bg-canvas: #FDFCFB;
-  --bg-surface-1: #FFFFFF;
-  --bg-surface-2: #F5F3EF;
-  --bg-sand: #F2E9DA;
-  --bg-umber: #2B211B;
-  --color-primary: #8A5A36;
-  --color-secondary: #2B211B;
-  --color-accent: #C08A2E;
-  --color-clay: #7A5B45;
-  --color-border: #E7E2D9;
-  --color-focus: #8A5A36;
-  --text-high: #201F1C;
-  --text-medium: #44403C;
-  --text-muted: #78716C;
+  color-scheme: light;
 
-  /* Declared systemic z-index scale */
+  --bg-canvas: #F2E9DA;
+  --bg-surface-1: #FBF7EF;
+  --bg-surface-2: #F0E6D6;
+  --color-primary: #C08A2E;
+  --color-secondary: #7A5B45;
+  --color-accent: #D4A574;
+  --color-border: #E4D9C6;
+  --text-high: #2B211B;
+  --text-medium: #5A4433;
+  --text-muted: #9C8B78;
+  --status-success: #4E7C5B;
+  --status-warning: #C08A2E;
+  --status-error: #B5432E;
+  --status-info: #7A5B45;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --radius-button: 12px;
+  --radius-card: 18px;
+  --radius-input: 12px;
+  --radius-badge: 9999px;
+  --radius-modal: 24px;
+
+  --font-display: 'Bricolage Grotesque', sans-serif;
+  --font-body: 'Source Serif 4', serif;
+  --font-mono: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+
+  --shadow-sm: 0 1px 2px 0 rgba(43, 33, 27, 0.06), 0 1px 3px 1px rgba(43, 33, 27, 0.04);
+  --shadow-md: 0 4px 8px -2px rgba(43, 33, 27, 0.08), 0 2px 4px -2px rgba(43, 33, 27, 0.06);
+  --shadow-lg: 0 12px 24px -4px rgba(43, 33, 27, 0.12), 0 4px 8px -4px rgba(43, 33, 27, 0.08);
+
+  /* Couche de focus & échelle z-index déclarée */
+  --color-focus: var(--color-primary);
   --z-background: 0;
   --z-default: 1;
   --z-sticky: 100;
   --z-dropdown: 200;
   --z-modal: 300;
   --z-toast: 400;
+}
 
-  --shadow-sm: 0 1px 2px 0 rgba(43, 33, 27, 0.05), 0 1px 3px 1px rgba(43, 33, 27, 0.03);
-  --shadow-md: 0 4px 6px -1px rgba(43, 33, 27, 0.07), 0 2px 4px -2px rgba(43, 33, 27, 0.05);
-  --shadow-lg: 0 10px 25px -4px rgba(43, 33, 27, 0.14), 0 4px 10px -4px rgba(43, 33, 27, 0.07);
+/* Mode Sombre : appliqué via la classe .dark sur <html> (activée quand l'utilisateur choisit 'Sombre' ou 'Système' en mode sombre) */
+
+.dark {
+  color-scheme: dark;
+
+  --bg-canvas: #1A120D;
+  --bg-surface-1: #2B211B;
+  --bg-surface-2: #3B2D23;
+  --color-primary: #D4A574;
+  --color-secondary: #A98A70;
+  --color-accent: #E9C88F;
+  --color-border: #453528;
+  --text-high: #F2E9DA;
+  --text-medium: #C7B49E;
+  --text-muted: #8D7A66;
+  --status-success: #6FA87E;
+  --status-warning: #D4A574;
+  --status-error: #D4654A;
+  --status-info: #A98A70;
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, 0.5), 0 4px 8px -4px rgba(0, 0, 0, 0.4);
+}
+
+/* ==========================================================================
+   Configuration Tailwind CSS (@theme)
+   ========================================================================== */
+@theme {
+  --color-bg-canvas: var(--bg-canvas);
+  --color-bg-surface-1: var(--bg-surface-1);
+  --color-bg-surface-2: var(--bg-surface-2);
+  --color-primary: var(--color-primary);
+  --color-secondary: var(--color-secondary);
+  --color-accent: var(--color-accent);
+  --color-border: var(--color-border);
+  --color-text-high: var(--text-high);
+  --color-text-medium: var(--text-medium);
+  --color-text-muted: var(--text-muted);
+  --color-success: var(--status-success);
+  --color-warning: var(--status-warning);
+  --color-error: var(--status-error);
+  --color-info: var(--status-info);
+
+  --spacing-1: var(--space-1);
+  --spacing-2: var(--space-2);
+  --spacing-3: var(--space-3);
+  --spacing-4: var(--space-4);
+  --spacing-6: var(--space-6);
+  --spacing-8: var(--space-8);
+  --spacing-12: var(--space-12);
+  --spacing-16: var(--space-16);
+
+  --radius-button: var(--radius-button);
+  --radius-card: var(--radius-card);
+  --radius-input: var(--radius-input);
+  --radius-badge: var(--radius-badge);
+  --radius-modal: var(--radius-modal);
+
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
 }
 
 @layer base {
@@ -74,13 +146,13 @@
     scroll-margin-top: 5.5rem;
   }
 
-  /* Global accessible focus ring aligned with Argile & Moutarde palette */
+  /* Anneau de focus accessible aligné sur les jetons Goma */
   :focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
 
-  /* Prevent iOS Safari automatic zoom on < 16px form fields */
+  /* Prévention du zoom automatique iOS Safari sous 16px */
   @media (max-width: 639px) {
     input,
     select,
@@ -89,10 +161,10 @@
     }
   }
 
-  /* Explicit select background/text colors for Windows high-contrast / dark mode resilience */
+  /* Fond/texte explicites des selects compatibles mode clair & sombre */
   select {
-    background-color: #FFFFFF;
-    color: #201F1C;
+    background-color: var(--bg-surface-1);
+    color: var(--text-high);
   }
 
   h1, h2, h3, h4 {
@@ -112,7 +184,7 @@
     letter-spacing: -0.018em;
   }
 
-  /* Cross-browser SVG wrapper transform origin (Safari compatibility) */
+  /* Origine de transformation SVG compatible Safari */
   svg g {
     transform-box: fill-box;
     transform-origin: center;
@@ -154,45 +226,64 @@
   contain: layout paint;
 }
 
-/* Translucent glass surfaces with mandatory opaque @supports fallbacks */
+/* Surfaces verre dépoli adaptatives clair / sombre avec repli @supports */
 .glass-surface-light {
-  background-color: rgba(242, 233, 218, 0.72);
+  background-color: rgba(251, 247, 239, 0.82);
   -webkit-backdrop-filter: blur(20px) saturate(1.55);
   backdrop-filter: blur(20px) saturate(1.55);
 }
 
+.dark .glass-surface-light {
+  background-color: rgba(26, 18, 13, 0.84);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .glass-surface-light {
+    background-color: rgba(26, 18, 13, 0.84);
+  }
+}
+
 .glass-surface-dark {
-  background-color: rgba(43, 33, 27, 0.52);
+  background-color: rgba(43, 33, 27, 0.62);
   -webkit-backdrop-filter: blur(20px) saturate(1.5);
   backdrop-filter: blur(20px) saturate(1.5);
 }
 
 .glass-surface-toast {
-  background-color: rgba(43, 33, 27, 0.92);
+  background-color: rgba(43, 33, 27, 0.94);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
 
+.dark .glass-surface-toast {
+  background-color: rgba(59, 45, 35, 0.96);
+}
+
 @supports not (backdrop-filter: blur(1px)) {
   .glass-surface-light {
-    background-color: rgba(242, 233, 218, 0.96);
+    background-color: var(--bg-surface-1);
   }
   .glass-surface-dark {
     background-color: rgba(43, 33, 27, 0.94);
   }
   .glass-surface-toast {
-    background-color: rgba(43, 33, 27, 0.98);
+    background-color: #2B211B;
   }
 }
 
-/* Subtle organic grain texture preventing digital banding */
+/* Grain organique discret sans sur-assombrir le mode sombre */
 .grain-overlay {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
   opacity: 0.03;
   mix-blend-mode: multiply;
 }
 
-/* Progressive image reveal & warm Argile/Sable skeleton shimmer (compositor-only) */
+.dark .grain-overlay {
+  opacity: 0.04;
+  mix-blend-mode: soft-light;
+}
+
+/* Squelette progressif & shimmer adaptatif clair / sombre */
 .goma-img-reveal {
   transition-property: opacity, transform;
   transition-duration: 200ms, 300ms;
@@ -200,11 +291,11 @@
 }
 
 .goma-skeleton-base {
-  background-color: #f5f3ef;
+  background-color: var(--bg-surface-2);
 }
 
 .goma-skeleton-lqip-veil {
-  background-color: rgba(245, 243, 239, 0.28);
+  background-color: color-mix(in srgb, var(--bg-surface-2) 32%, transparent);
 }
 
 .goma-skeleton-shimmer {
@@ -220,7 +311,7 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(253, 252, 251, 0.45) 50%,
+    color-mix(in srgb, var(--bg-surface-1) 48%, transparent) 50%,
     transparent 100%
   );
   animation: goma-shimmer-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;

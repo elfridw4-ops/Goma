@@ -39,14 +39,14 @@ export function VitrineUniversSection({
   onEnterMarketplace,
 }: VitrineUniversSectionProps) {
   return (
-    <section id="univers" className="scroll-mt-24 py-20 sm:py-28 bg-[#FDFCFB]">
+    <section id="univers" className="scroll-mt-24 py-20 sm:py-28 bg-bg-canvas">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-[#E7E2D9] mb-12">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-border mb-12">
           <div className="max-w-xl">
-            <p className="text-xs font-display font-semibold tracking-[0.06em] text-[#8A5A36] mb-2">
+            <p className="text-xs font-display font-semibold tracking-[0.06em] text-secondary mb-2">
               Vitrine éditoriale · <span translate="no">Delano Collection</span>
             </p>
-            <h2 className="font-display text-[clamp(1.75rem,3vw,2.45rem)] font-bold leading-[1.12] text-[#201F1C] [text-wrap:balance]">
+            <h2 className="font-display text-[clamp(1.75rem,3vw,2.45rem)] font-bold leading-[1.12] text-text-high [text-wrap:balance]">
               Une vitrine de caractère, une marketplace complète à portée de clic.
             </h2>
           </div>
@@ -54,18 +54,20 @@ export function VitrineUniversSection({
           <button
             type="button"
             onClick={onEnterMarketplace}
-            className="inline-flex items-center gap-2 font-display text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
+            className="inline-flex items-center gap-2 font-display text-sm font-semibold text-secondary hover:text-text-high transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
           >
             <span>Entrer dans la marketplace</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Non-transactional asymmetric editorial showcase (breaks generic 3-equal-card grid and removes decorative 01/02/03) */}
+        {/* Présentation éditoriale asymétrique */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-x-8 gap-y-12 items-start">
           {SHOWCASE_UNIVERSES.map((item, idx) => (
             <article key={item.id} className={`${item.gridClass} space-y-4`}>
-              <div className={`${item.aspectClass} rounded-xl overflow-hidden bg-[#F5F3EF]`}>
+              <div
+                className={`${item.aspectClass} rounded-[var(--radius-card)] overflow-hidden bg-bg-surface-2 shadow-layer-sm`}
+              >
                 <ResilientImage
                   src={item.imageUrl}
                   sizes={idx === 0 ? '(max-width: 767px) 100vw, 50vw' : '(max-width: 767px) 100vw, 25vw'}
@@ -74,13 +76,13 @@ export function VitrineUniversSection({
                 />
               </div>
               <div className="space-y-1.5">
-                <p className="font-mono-tabular text-xs text-[#8A5A36]">
+                <p className="font-mono-tabular text-xs text-secondary">
                   {item.tag}
                 </p>
-                <h3 className="font-display text-lg font-bold text-[#201F1C]">
+                <h3 className="font-display text-lg font-bold text-text-high">
                   {item.title}
                 </h3>
-                <p className="font-body text-sm leading-relaxed text-[#44403C] max-w-[46ch]">
+                <p className="font-body text-sm leading-relaxed text-text-medium max-w-[46ch]">
                   {item.detail}
                 </p>
               </div>

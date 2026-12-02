@@ -108,9 +108,9 @@ export function PWABanner() {
     <aside
       aria-label="Installation de l'application Goma"
       data-testid="pwa-install-banner"
-      className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-4 sm:max-w-md z-[200] rounded-2xl border border-[#C08A2E]/40 bg-[#2B211B] text-[#FDFCFB] p-4 shadow-layer-lg flex items-start gap-3.5 animate-in fade-in slide-in-from-bottom-4 duration-300"
+      className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-4 sm:max-w-md z-[200] rounded-[var(--radius-card)] border border-primary/40 bg-[#2B211B] dark:bg-bg-surface-2 text-[#FBF7EF] p-4 shadow-layer-lg flex items-start gap-3.5 animate-in fade-in slide-in-from-bottom-4 duration-300"
     >
-      <div className="w-10 h-10 rounded-xl bg-[#C08A2E] text-[#201F1C] flex items-center justify-center shrink-0 mt-0.5">
+      <div className="w-10 h-10 rounded-[var(--radius-button)] bg-primary text-[#2B211B] flex items-center justify-center shrink-0 mt-0.5">
         {updateAvailable ? (
           <RefreshCw className="w-5 h-5 animate-spin" aria-hidden="true" />
         ) : isIOS ? (
@@ -121,7 +121,7 @@ export function PWABanner() {
       </div>
 
       <div className="flex-1 min-w-0 space-y-1">
-        <h3 className="font-display text-sm font-bold text-[#FDFCFB]">
+        <h3 className="font-display text-sm font-bold text-[#FBF7EF]">
           {updateAvailable
             ? 'Mise à jour disponible · Goma'
             : 'Ajouter Goma à l’écran d’accueil'}
@@ -133,10 +133,10 @@ export function PWABanner() {
         </p>
 
         {showIOSGuide && isIOS && !updateAvailable && (
-          <div className="mt-2 rounded-xl border border-[#F2E9DA]/20 bg-black/25 p-2.5 text-xs text-[#F2E9DA] space-y-1">
+          <div className="mt-2 rounded-[var(--radius-button)] border border-[#F2E9DA]/20 bg-[#1A120D]/55 p-2.5 text-xs text-[#F2E9DA] space-y-1">
             <p>
               1. Touchez <strong>Partager</strong>{' '}
-              <Share className="inline w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />{' '}
+              <Share className="inline w-3.5 h-3.5 text-[#D4A574]" aria-hidden="true" />{' '}
               en bas de Safari.
             </p>
             <p>
@@ -150,7 +150,7 @@ export function PWABanner() {
           <button
             type="button"
             onClick={() => void handleUpdateOrInstall()}
-            className="rounded-lg bg-[#C08A2E] px-3.5 py-2 min-h-[38px] text-xs font-display font-bold text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.97] transition-transform cursor-pointer"
+            className="rounded-[var(--radius-button)] bg-primary px-3.5 py-2 min-h-[38px] text-xs font-display font-bold text-[#2B211B] hover:bg-accent active:scale-[0.97] transition-[background-color,transform] cursor-pointer"
           >
             {updateAvailable
               ? 'Mettre à jour maintenant'
@@ -164,7 +164,7 @@ export function PWABanner() {
           <button
             type="button"
             onClick={handleDismiss}
-            className="rounded-lg border border-[#F2E9DA]/30 bg-transparent px-3 py-2 min-h-[38px] text-xs font-display font-semibold text-[#F2E9DA] hover:bg-white/10 active:scale-[0.97] transition-colors cursor-pointer"
+            className="rounded-[var(--radius-button)] border border-[#F2E9DA]/30 bg-transparent px-3 py-2 min-h-[38px] text-xs font-display font-semibold text-[#F2E9DA] hover:bg-[#FBF7EF]/10 active:scale-[0.97] transition-colors cursor-pointer"
           >
             Refuser / Plus tard
           </button>
@@ -175,7 +175,7 @@ export function PWABanner() {
         type="button"
         onClick={handleDismiss}
         aria-label="Fermer la notification"
-        className="text-[#F2E9DA]/70 hover:text-white p-1 rounded-lg cursor-pointer shrink-0"
+        className="text-[#F2E9DA]/75 hover:text-[#FBF7EF] p-1 rounded-lg cursor-pointer shrink-0"
       >
         <X className="w-4 h-4" aria-hidden="true" />
       </button>

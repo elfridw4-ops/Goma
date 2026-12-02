@@ -44,18 +44,18 @@ export function VitrineHeader({ onEnterMarketplace }: VitrineHeaderProps) {
     >
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-3 sm:pt-4">
         <div
-          className={`flex items-center justify-between gap-3 md:gap-8 rounded-2xl border px-4 sm:px-5 py-3 shadow-layer-sm transition-colors duration-300 ${
+          className={`flex items-center justify-between gap-2.5 md:gap-8 rounded-2xl border px-4 sm:px-5 py-3 shadow-layer-sm transition-colors duration-300 ${
             isLightGlass
-              ? 'glass-surface-light border-[#2B211B]/12 text-[#201F1C]'
-              : 'glass-surface-dark border-[#F2E9DA]/20 text-[#FDFCFB]'
+              ? 'glass-surface-light border-border text-text-high'
+              : 'glass-surface-dark border-[#F2E9DA]/20 text-[#FBF7EF]'
           }`}
         >
           {/* Zone 1: Brand mark + single-line wordmark */}
           <a
             href="#accueil"
             translate="no"
-            className={`inline-flex items-center gap-2 font-display text-xl font-bold tracking-tight whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#C08A2E] focus-visible:outline-offset-2 rounded ${
-              isLightGlass ? 'text-[#2B211B]' : 'text-[#FDFCFB]'
+            className={`inline-flex items-center gap-2 font-display text-xl font-bold tracking-tight whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 rounded ${
+              isLightGlass ? 'text-text-high' : 'text-[#FBF7EF]'
             }`}
           >
             <GomaMarkIcon className="w-6 h-6 shrink-0" />
@@ -66,32 +66,32 @@ export function VitrineHeader({ onEnterMarketplace }: VitrineHeaderProps) {
           <nav
             aria-label="Navigation vitrine"
             className={`hidden md:flex items-center gap-7 text-sm font-medium ${
-              isLightGlass ? 'text-[#44403C]' : 'text-[#F2E9DA]/90'
+              isLightGlass ? 'text-text-medium' : 'text-[#F2E9DA]/90'
             }`}
           >
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
-                className={`group relative py-1 whitespace-nowrap shrink-0 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-[#C08A2E] focus-visible:outline-offset-4 rounded ${
-                  isLightGlass ? 'hover:text-[#2B211B]' : 'hover:text-[#FDFCFB]'
+                className={`group relative py-1 whitespace-nowrap shrink-0 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-4 rounded ${
+                  isLightGlass ? 'hover:text-text-high' : 'hover:text-[#FBF7EF]'
                 }`}
               >
                 <span>{link.label}</span>
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute bottom-0 left-0 h-[1.5px] w-full origin-left scale-x-0 bg-[#C08A2E] transition-transform duration-200 ease-out group-hover:scale-x-100"
+                  className="pointer-events-none absolute bottom-0 left-0 h-[1.5px] w-full origin-left scale-x-0 bg-primary transition-transform duration-200 ease-out group-hover:scale-x-100"
                 />
               </a>
             ))}
           </nav>
 
-          {/* Zone 3: Single primary portal action into the marketplace */}
+          {/* Zone 3: Primary portal action & mobile menu toggle */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onEnterMarketplace}
-              className="inline-flex items-center gap-1.5 sm:gap-2 rounded-[10px] bg-[#C08A2E] px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-display font-semibold text-[#201F1C] whitespace-nowrap shrink-0 hover:bg-[#D4973B] active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-[#FDFCFB] focus-visible:outline-offset-2 cursor-pointer"
+              className="inline-flex items-center gap-1.5 sm:gap-2 rounded-[var(--radius-button)] bg-primary px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-display font-semibold text-[#2B211B] whitespace-nowrap shrink-0 hover:bg-accent active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-[#FBF7EF] focus-visible:outline-offset-2 cursor-pointer"
             >
               <span className="sm:hidden">Marketplace</span>
               <span className="hidden sm:inline">Accéder à la marketplace</span>
@@ -103,10 +103,10 @@ export function VitrineHeader({ onEnterMarketplace }: VitrineHeaderProps) {
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
               aria-expanded={mobileMenuOpen}
-              className={`md:hidden inline-flex items-center justify-center w-11 h-11 rounded-[10px] border transition-colors duration-150 cursor-pointer ${
+              className={`md:hidden inline-flex items-center justify-center w-10 h-10 rounded-[var(--radius-button)] border transition-colors duration-150 cursor-pointer ${
                 isLightGlass
-                  ? 'border-[#2B211B]/15 bg-[#FDFCFB]/60 text-[#2B211B] hover:bg-[#FDFCFB]/85'
-                  : 'border-[#F2E9DA]/25 bg-[#2B211B]/50 text-[#FDFCFB] hover:bg-[#2B211B]/75'
+                  ? 'border-border bg-bg-surface-1/80 text-text-high hover:bg-bg-surface-2'
+                  : 'border-[#F2E9DA]/25 bg-[#1A120D]/55 text-[#FBF7EF] hover:bg-[#1A120D]/80'
               }`}
             >
               {mobileMenuOpen ? (
@@ -121,14 +121,14 @@ export function VitrineHeader({ onEnterMarketplace }: VitrineHeaderProps) {
         {mobileMenuOpen && (
           <nav
             aria-label="Navigation vitrine mobile"
-            className="md:hidden mt-2 rounded-2xl border border-[#2B211B]/12 glass-surface-light p-4 shadow-layer-md flex flex-col gap-1"
+            className="md:hidden mt-2 rounded-2xl border border-border glass-surface-light p-4 shadow-layer-md flex flex-col gap-1"
           >
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-3 text-base font-medium text-[#201F1C] rounded-[10px] hover:bg-[#FDFCFB]/50 transition-colors"
+                className="px-3 py-3 text-base font-medium text-text-high rounded-[var(--radius-button)] hover:bg-bg-surface-2/70 transition-colors"
               >
                 {link.label}
               </a>

@@ -42,11 +42,11 @@ export function ResilientImage({
         role={decorative ? undefined : 'img'}
         aria-label={decorative ? undefined : alt}
         aria-hidden={decorative || undefined}
-        className={`flex flex-col items-center justify-center bg-[#F2E9DA] text-[#7A5B45] p-6 text-center ${className}`}
+        className={`flex flex-col items-center justify-center bg-bg-surface-2 text-secondary p-6 text-center ${className}`}
       >
         <ImageOff className="w-7 h-7 mb-2 stroke-[1.5]" aria-hidden="true" />
         {!decorative && (
-          <span className="font-display text-sm font-semibold text-[#2B211B]">
+          <span className="font-display text-sm font-semibold text-text-high">
             {alt}
           </span>
         )}

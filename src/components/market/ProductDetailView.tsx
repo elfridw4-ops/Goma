@@ -281,7 +281,7 @@ export function ProductDetailView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
         {/* Left: Sticky Photo Gallery */}
         <div className="lg:col-span-7 lg:sticky lg:top-8 space-y-3">
-          <div className="relative aspect-[4/5] sm:aspect-square rounded-2xl overflow-hidden bg-[#F5F3EF] border border-[#E7E2D9]">
+          <div className="relative aspect-[4/5] sm:aspect-square rounded-2xl overflow-hidden bg-bg-surface-2 border border-border">
             <ResilientImage
               src={currentImage}
               lqip={product.imageBlurMap?.[currentImage]}
@@ -296,7 +296,7 @@ export function ProductDetailView({
                 type="button"
                 onClick={onBack}
                 aria-label="Retour"
-                className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-[#FDFCFB]/92 border border-[#E7E2D9] text-[#201F1C] hover:bg-white active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer"
+                className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-bg-surface-1/92 border border-border text-text-high hover:bg-bg-surface-1 active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -309,11 +309,11 @@ export function ProductDetailView({
                     isWishlisted ? 'Retirer des favoris' : 'Ajouter aux favoris'
                   }
                   aria-pressed={isWishlisted}
-                  className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-[#FDFCFB]/92 border border-[#E7E2D9] text-[#201F1C] hover:bg-white active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer"
+                  className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-bg-surface-1/92 border border-border text-text-high hover:bg-bg-surface-1 active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
                   <Heart
                     className={`w-4 h-4 ${
-                      isWishlisted ? 'fill-[#8A5A36] text-[#8A5A36]' : ''
+                      isWishlisted ? 'fill-primary text-primary' : ''
                     }`}
                     aria-hidden="true"
                   />
@@ -327,10 +327,10 @@ export function ProductDetailView({
                       ? 'Lien de la pièce copié'
                       : 'Copier le lien de cette pièce'
                   }
-                  className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-[#FDFCFB]/92 border border-[#E7E2D9] text-[#201F1C] hover:bg-white active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer"
+                  className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-bg-surface-1/92 border border-border text-text-high hover:bg-bg-surface-1 active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
                   {shareCopied ? (
-                    <Check className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
+                    <Check className="w-4 h-4 text-secondary" aria-hidden="true" />
                   ) : (
                     <Share2 className="w-4 h-4" aria-hidden="true" />
                   )}
@@ -340,7 +340,7 @@ export function ProductDetailView({
                   type="button"
                   onClick={() => setZoomOpen(true)}
                   aria-label="Agrandir la photo"
-                  className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-[#FDFCFB]/92 border border-[#E7E2D9] text-[#201F1C] hover:bg-white active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer"
+                  className="inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-bg-surface-1/92 border border-border text-text-high hover:bg-bg-surface-1 active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
                   <ZoomIn className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -356,7 +356,7 @@ export function ProductDetailView({
                     : `En stock (${product.stockCount})`}
               </span>
 
-              <span className="rounded-md bg-[#2B211B]/80 px-2.5 py-1 font-mono-tabular text-[11px] text-[#FDFCFB]">
+              <span className="rounded-md bg-[#2B211B]/80 px-2.5 py-1 font-mono-tabular text-[11px] text-[#FBF7EF]">
                 {imageIdx + 1}/{images.length}
               </span>
             </div>
@@ -371,7 +371,7 @@ export function ProductDetailView({
                   onClick={() => setImageIdx(idx)}
                   aria-label={`Photo ${idx + 1}`}
                   className={`w-20 h-24 sm:w-24 sm:h-28 shrink-0 rounded-xl overflow-hidden border-2 transition-colors cursor-pointer ${
-                    idx === imageIdx ? 'border-[#C08A2E]' : 'border-[#E7E2D9]'
+                    idx === imageIdx ? 'border-primary' : 'border-border'
                   }`}
                 >
                   <ResilientImage
@@ -390,21 +390,21 @@ export function ProductDetailView({
         {/* Right: Purchase & Verification Module */}
         <div className="lg:col-span-5 space-y-6">
           <div className="space-y-3">
-            <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#8A5A36]">
+            <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary">
               {product.segment} · Réf. {product.reference}
             </p>
 
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C] leading-tight">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high leading-tight">
               {product.name}
             </h1>
 
             {(prevProduct || nextProduct) && (
-              <div className="flex items-center justify-between gap-4 text-xs text-[#78716C] pt-1">
+              <div className="flex items-center justify-between gap-4 text-xs text-text-medium pt-1">
                 {prevProduct ? (
                   <button
                     type="button"
                     onClick={() => onSelectProduct(prevProduct)}
-                    className="inline-flex items-center gap-1 hover:text-[#201F1C] truncate cursor-pointer"
+                    className="inline-flex items-center gap-1 hover:text-text-high truncate cursor-pointer"
                   >
                     <ChevronLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span className="truncate">{prevProduct.name}</span>
@@ -416,7 +416,7 @@ export function ProductDetailView({
                   <button
                     type="button"
                     onClick={() => onSelectProduct(nextProduct)}
-                    className="inline-flex items-center gap-1 hover:text-[#201F1C] truncate cursor-pointer"
+                    className="inline-flex items-center gap-1 hover:text-text-high truncate cursor-pointer"
                   >
                     <span className="truncate">{nextProduct.name}</span>
                     <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -426,10 +426,10 @@ export function ProductDetailView({
             )}
 
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1">
-              <span className="font-mono-tabular text-2xl font-extrabold text-[#C08A2E]">
+              <span className="font-mono-tabular text-2xl font-extrabold text-secondary dark:text-primary">
                 {formatPriceFcfa(product.priceFcfa)}
               </span>
-              <span className="font-body text-xs sm:text-sm text-[#78716C]">
+              <span className="font-body text-xs sm:text-sm text-text-medium">
                 Livraison offerte dès{' '}
                 <span className="whitespace-nowrap">25 000 F</span> (sinon{' '}
                 <span className="whitespace-nowrap">1 000 F</span>) · Retrait boutique{' '}
@@ -440,8 +440,8 @@ export function ProductDetailView({
 
           {/* 4-card attributes */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-3">
-              <p className="font-mono-tabular text-[10px] uppercase text-[#78716C] mb-1">
+            <div className="rounded-xl border border-border bg-bg-surface-2 p-3">
+              <p className="font-mono-tabular text-[10px] uppercase text-text-medium mb-1">
                 Taille
               </p>
               {product.sizes.length > 1 ? (
@@ -450,7 +450,7 @@ export function ProductDetailView({
                   aria-label="Choisir la taille"
                   value={selectedSize}
                   onChange={(e) => setSelectedSize(e.target.value)}
-                  className="w-full rounded bg-white px-1.5 py-1 font-display text-base sm:text-sm font-bold text-[#8A5A36] cursor-pointer"
+                  className="w-full rounded bg-bg-surface-1 border border-border px-1.5 py-1 font-display text-base sm:text-sm font-bold text-secondary dark:text-primary cursor-pointer"
                 >
                   {product.sizes.map((s) => (
                     <option key={s} value={s}>
@@ -459,54 +459,54 @@ export function ProductDetailView({
                   ))}
                 </select>
               ) : (
-                <p className="font-display text-sm font-bold text-[#C08A2E]">
+                <p className="font-display text-sm font-bold text-secondary dark:text-primary">
                   {selectedSize}
                 </p>
               )}
             </div>
 
-            <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-3">
-              <p className="font-mono-tabular text-[10px] uppercase text-[#78716C] mb-1">
+            <div className="rounded-xl border border-border bg-bg-surface-2 p-3">
+              <p className="font-mono-tabular text-[10px] uppercase text-text-medium mb-1">
                 Couleur
               </p>
-              <p className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#201F1C] truncate">
+              <p className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-text-high truncate">
                 <span
                   aria-hidden="true"
-                  className="w-3 h-3 rounded-full border border-[#201F1C]/25 shrink-0"
+                  className="w-3 h-3 rounded-full border border-text-high/25 shrink-0"
                   style={colorSwatchStyle}
                 />
                 <span>{colorName}</span>
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-3">
-              <p className="font-mono-tabular text-[10px] uppercase text-[#78716C] mb-1">
+            <div className="rounded-xl border border-border bg-bg-surface-2 p-3">
+              <p className="font-mono-tabular text-[10px] uppercase text-text-medium mb-1">
                 Catégorie
               </p>
-              <p className="font-display text-sm font-bold text-[#201F1C] truncate">
+              <p className="font-display text-sm font-bold text-text-high truncate">
                 {product.segment}
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-3">
-              <p className="font-mono-tabular text-[10px] uppercase text-[#78716C] mb-1">
+            <div className="rounded-xl border border-border bg-bg-surface-2 p-3">
+              <p className="font-mono-tabular text-[10px] uppercase text-text-medium mb-1">
                 Référence
               </p>
-              <p className="font-mono-tabular text-sm font-bold text-[#201F1C] truncate">
+              <p className="font-mono-tabular text-sm font-bold text-text-high truncate">
                 {product.reference}
               </p>
             </div>
           </div>
 
           {/* Restock Alert Banner */}
-          <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF]/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-xl border border-border bg-bg-surface-2/85 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5 min-w-0 flex-1">
-              <p className="font-display text-xs font-bold text-[#201F1C]">
+              <p className="font-display text-xs font-bold text-text-high">
                 {isOutOfStock
                   ? 'Article temporairement épuisé'
                   : 'Suivi de disponibilité Mon Dressing'}
               </p>
-              <p className="font-body text-[11px] text-[#5C4433]">
+              <p className="font-body text-[11px] text-text-medium">
                 {hasRestockAlert
                   ? 'Alerte active : vous serez prévenu dès le prochain réapprovisionnement.'
                   : 'Activez une alerte pour être averti dès qu’un nouvel exemplaire arrive.'}
@@ -519,14 +519,14 @@ export function ProductDetailView({
               onClick={() => onToggleRestockAlert(product.id)}
               className={`inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold cursor-pointer active:scale-[0.97] transition-[background-color,border-color,transform] shrink-0 ${
                 hasRestockAlert
-                  ? 'border-[#C08A2E] bg-[#C08A2E] text-[#201F1C]'
-                  : 'border-[#E7E2D9] bg-white text-[#2B211B] hover:border-[#8A5A36]'
+                  ? 'border-primary bg-primary text-[#2B211B]'
+                  : 'border-border bg-bg-surface-1 text-text-high hover:border-secondary'
               }`}
             >
               {hasRestockAlert ? (
                 <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
               ) : (
-                <Bell className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
+                <Bell className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
               )}
               <span>
                 {hasRestockAlert
@@ -542,7 +542,7 @@ export function ProductDetailView({
               type="button"
               disabled={isOutOfStock}
               onClick={() => onAddToCart(product, selectedSize)}
-              className="flex-1 rounded-[10px] bg-[#C08A2E] px-5 py-3.5 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.98] disabled:opacity-50 transition-[background-color,transform] duration-150 cursor-pointer"
+              className="flex-1 rounded-[10px] bg-primary px-5 py-3.5 text-sm font-display font-bold text-[#2B211B] hover:bg-accent active:scale-[0.98] disabled:opacity-50 transition-[background-color,transform] duration-150 cursor-pointer"
             >
               {isOutOfStock
                 ? 'Rupture de stock'
@@ -553,24 +553,24 @@ export function ProductDetailView({
               type="button"
               disabled={isOutOfStock}
               onClick={() => onBuyNow(product, selectedSize)}
-              className="rounded-[10px] border border-[#2B211B] bg-[#2B211B] px-5 py-3.5 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.98] disabled:opacity-50 transition-[background-color,transform] duration-150 cursor-pointer"
+              className="rounded-[10px] border border-text-high bg-text-high px-5 py-3.5 text-sm font-display font-bold text-bg-surface-1 hover:opacity-90 active:scale-[0.98] disabled:opacity-50 transition-[opacity,transform] duration-150 cursor-pointer"
             >
               Acheter
             </button>
           </div>
 
           {/* Shop Card */}
-          <div className="rounded-xl border border-[#E7E2D9] bg-white p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+          <div className="rounded-xl border border-border bg-bg-surface-1 p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-xl bg-[#F2E9DA] border border-[#E7E2D9] flex items-center justify-center font-display text-sm font-bold text-[#2B211B] shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-bg-surface-2 border border-border flex items-center justify-center font-display text-sm font-bold text-text-high shrink-0">
                 {product.shopName.slice(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <p translate="no" className="font-display text-sm font-bold text-[#201F1C]">
+                <p translate="no" className="font-display text-sm font-bold text-text-high">
                   {product.shopName}
                 </p>
-                <p className="flex items-center gap-1 font-mono-tabular text-xs text-[#78716C]">
-                  <Star className="w-3.5 h-3.5 text-[#C08A2E] fill-[#C08A2E] shrink-0" aria-hidden="true" />
+                <p className="flex items-center gap-1 font-mono-tabular text-xs text-text-medium">
+                  <Star className="w-3.5 h-3.5 text-primary fill-primary shrink-0" aria-hidden="true" />
                   <span>
                     {shop
                       ? `${shop.rating.toFixed(1).replace('.', ',')} · ${shop.city}`
@@ -583,26 +583,26 @@ export function ProductDetailView({
             <button
               type="button"
               onClick={() => onViewShop(product.shopId)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[#E7E2D9] bg-[#FDFCFB] px-3 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold text-text-high hover:border-secondary active:scale-[0.97] transition-[border-color,transform] duration-150 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Store className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
+              <Store className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
               <span>Voir la boutique</span>
             </button>
           </div>
 
           {/* Delivery & Pickup Checker */}
-          <div className="rounded-xl border border-[#E7E2D9] bg-white p-4 space-y-3">
+          <div className="rounded-xl border border-border bg-bg-surface-1 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Truck className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
+                <Truck className="w-4 h-4 text-secondary" aria-hidden="true" />
                 <label
                   htmlFor="delivery-city-select"
-                  className="font-display text-sm font-bold text-[#201F1C]"
+                  className="font-display text-sm font-bold text-text-high"
                 >
                   Livraison ou Retrait boutique
                 </label>
               </div>
-              <div className="inline-flex rounded-lg border border-[#E7E2D9] bg-[#F5F3EF] p-0.5 text-[11px] font-display font-semibold">
+              <div className="inline-flex rounded-lg border border-border bg-bg-surface-2 p-0.5 text-[11px] font-display font-semibold">
                 <button
                   type="button"
                   aria-pressed={deliveryMode === 'delivery'}
@@ -612,8 +612,8 @@ export function ProductDetailView({
                   }}
                   className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-0 rounded-md cursor-pointer ${
                     deliveryMode === 'delivery'
-                      ? 'bg-[#2B211B] text-[#FDFCFB]'
-                      : 'text-[#44403C]'
+                      ? 'bg-text-high text-bg-surface-1'
+                      : 'text-text-medium hover:text-text-high'
                   }`}
                 >
                   Livraison
@@ -629,8 +629,8 @@ export function ProductDetailView({
                   }}
                   className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-0 rounded-md cursor-pointer ${
                     deliveryMode === 'pickup'
-                      ? 'bg-[#2B211B] text-[#FDFCFB]'
-                      : 'text-[#44403C]'
+                      ? 'bg-text-high text-bg-surface-1'
+                      : 'text-text-medium hover:text-text-high'
                   }`}
                 >
                   Retrait (0 F)
@@ -654,7 +654,7 @@ export function ProductDetailView({
                   toolparamdescription="Ville de livraison au Bénin"
                   value={selectedCity}
                   onChange={(e) => setSelectedCity(e.target.value)}
-                  className="flex-1 rounded-[10px] border border-[#E7E2D9] bg-[#FDFCFB] px-3 py-2.5 text-base sm:text-sm text-[#201F1C] focus:border-[#8A5A36]"
+                  className="flex-1 rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2.5 text-base sm:text-sm text-text-high focus:border-secondary"
                 >
                   {BENIN_CITIES.map((city) => (
                     <option key={city} value={city}>
@@ -665,7 +665,7 @@ export function ProductDetailView({
 
                 <button
                   type="submit"
-                  className="rounded-[10px] bg-[#C08A2E] px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-display font-bold uppercase tracking-wide text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.97] transition-[background-color,transform] duration-150 shrink-0 cursor-pointer"
+                  className="rounded-[10px] bg-primary px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-display font-bold uppercase tracking-wide text-[#2B211B] hover:bg-accent active:scale-[0.97] transition-[background-color,transform] duration-150 shrink-0 cursor-pointer"
                 >
                   Vérifier
                 </button>
@@ -678,14 +678,14 @@ export function ProductDetailView({
                 aria-live="polite"
                 className={`font-body text-xs leading-relaxed ${
                   deliveryCheck.deliverable
-                    ? 'text-[#2B211B] font-medium'
-                    : 'text-[#991B1B]'
+                    ? 'text-text-high font-medium'
+                    : 'text-error'
                 }`}
               >
                 {deliveryCheck.message}
               </p>
             ) : (
-              <p className="font-body text-xs text-[#78716C]">
+              <p className="font-body text-xs text-text-medium">
                 Livraison 1 000 F à Cotonou &amp; Calavi (offerte dès 25 000 F) · Retrait gratuit 0 F à Haie Vive &amp; Calavi.
               </p>
             )}
@@ -699,28 +699,28 @@ export function ProductDetailView({
           />
 
           {/* Détail de la pièce */}
-          <div className="space-y-2 pt-2 border-t border-[#E7E2D9]">
-            <h2 className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#78716C]">
+          <div className="space-y-2 pt-2 border-t border-border">
+            <h2 className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-text-medium">
               Détail de la pièce
             </h2>
-            <p className="font-body text-sm sm:text-base leading-relaxed text-[#201F1C] max-w-[65ch]">
+            <p className="font-body text-sm sm:text-base leading-relaxed text-text-high max-w-[65ch]">
               {product.description}
             </p>
-            <p className="font-body text-xs text-[#78716C]">
+            <p className="font-body text-xs text-text-medium">
               Matière : {product.material} · Origine : {product.origin}
             </p>
           </div>
 
           {/* Moyens de paiement */}
           <div className="space-y-2.5">
-            <h2 className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#78716C]">
+            <h2 className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-text-medium">
               Moyens de paiement
             </h2>
             <div className="flex flex-wrap gap-2">
               {product.paymentMethods.map((method) => (
                 <span
                   key={method}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#E7E2D9] bg-[#F5F3EF] px-3 py-1.5 font-display text-xs font-semibold text-[#201F1C]"
+                  className="inline-flex items-center gap-2 rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 font-display text-xs font-semibold text-text-high"
                 >
                   <PaymentMethodIcon method={method} className="w-4 h-4 shrink-0" />
                   <span
@@ -738,16 +738,16 @@ export function ProductDetailView({
           </div>
 
           {/* Avis clients + Formulaire */}
-          <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-4 space-y-4">
+          <div className="rounded-xl border border-border bg-bg-surface-2 p-4 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold text-[#201F1C]">
+              <h2 className="font-display text-sm font-bold text-text-high">
                 Avis acheteurs ({allReviews.length})
               </h2>
             </div>
 
             {allReviews.length === 0 ? (
-              <div className="flex items-center gap-2 text-xs font-body text-[#44403C]">
-                <Star className="w-4 h-4 text-[#C08A2E] fill-[#C08A2E] shrink-0" aria-hidden="true" />
+              <div className="flex items-center gap-2 text-xs font-body text-text-medium">
+                <Star className="w-4 h-4 text-primary fill-primary shrink-0" aria-hidden="true" />
                 <span>Aucun avis pour le moment sur cette pièce.</span>
               </div>
             ) : (
@@ -755,30 +755,30 @@ export function ProductDetailView({
                 {allReviews.map((rev) => (
                   <div
                     key={rev.id}
-                    className="space-y-1 border-b border-[#E7E2D9]/80 last:border-b-0 pb-2.5 last:pb-0"
+                    className="space-y-1 border-b border-border/80 last:border-b-0 pb-2.5 last:pb-0"
                   >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-display font-bold text-[#201F1C]">
+                      <span className="font-display font-bold text-text-high">
                         {rev.author}
                       </span>
-                      <span className="font-mono-tabular text-[#78716C]">
+                      <span className="font-mono-tabular text-text-medium">
                         {rev.rating}/5 · {rev.date}
                       </span>
                     </div>
-                    <p className="font-body text-xs text-[#44403C]">{rev.comment}</p>
+                    <p className="font-body text-xs text-text-medium">{rev.comment}</p>
                   </div>
                 ))}
               </div>
             )}
 
             {onSubmitReview && (
-              <div className="pt-2 border-t border-[#E7E2D9]">
+              <div className="pt-2 border-t border-border">
                 {session ? (
                   <form onSubmit={handleReviewSubmit} noValidate className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="pdp-review-rating"
-                        className="text-xs font-display font-semibold text-[#201F1C]"
+                        className="text-xs font-display font-semibold text-text-high"
                       >
                         Laisser un avis vérifié
                       </label>
@@ -787,7 +787,7 @@ export function ProductDetailView({
                         name="rating"
                         value={reviewRating}
                         onChange={(e) => setReviewRating(Number(e.target.value))}
-                        className="rounded-lg border border-[#E7E2D9] bg-white px-2.5 py-1 text-base sm:text-xs font-mono-tabular text-[#201F1C]"
+                        className="rounded-lg border border-border bg-bg-surface-1 px-2.5 py-1 text-base sm:text-xs font-mono-tabular text-text-high"
                       >
                         <option value={5}>5 / 5 — Excellent</option>
                         <option value={4}>4 / 5 — Très bien</option>
@@ -817,11 +817,11 @@ export function ProductDetailView({
                           reviewError ? 'pdp-review-error' : 'pdp-review-hint'
                         }
                         placeholder="Votre ressenti sur la coupe, la matière et la livraison…"
-                        className="w-full rounded-lg border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-xs text-[#201F1C]"
+                        className="w-full rounded-lg border border-border bg-bg-surface-1 px-3 py-2 text-base sm:text-xs text-text-high placeholder:text-text-muted"
                       />
                       <p
                         id="pdp-review-hint"
-                        className="mt-1 text-[11px] font-mono-tabular text-[#78716C]"
+                        className="mt-1 text-[11px] font-mono-tabular text-text-medium"
                       >
                         {formatSubmitShortcutHint('pour publier votre avis')}
                       </p>
@@ -830,7 +830,7 @@ export function ProductDetailView({
                       <p
                         id="pdp-review-error"
                         aria-live="polite"
-                        className="text-xs text-[#991B1B]"
+                        className="text-xs text-error"
                         role="alert"
                       >
                         {reviewError}
@@ -840,7 +840,7 @@ export function ProductDetailView({
                       type="submit"
                       disabled={reviewSubmitting}
                       aria-busy={reviewSubmitting}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#2B211B] px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold text-[#FDFCFB] hover:bg-[#201F1C] disabled:opacity-60 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-text-high px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold text-bg-surface-1 hover:opacity-90 disabled:opacity-60 active:scale-[0.97] transition-[opacity,transform] duration-150 cursor-pointer"
                     >
                       {reviewSubmitting && (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -851,13 +851,13 @@ export function ProductDetailView({
                     </button>
                   </form>
                 ) : (
-                  <div className="flex items-center justify-between gap-2 text-xs text-[#44403C]">
+                  <div className="flex items-center justify-between gap-2 text-xs text-text-medium">
                     <span>Connectez-vous pour publier un avis sur cette pièce.</span>
                     {onRequireLogin && (
                       <button
                         type="button"
                         onClick={onRequireLogin}
-                        className="inline-flex items-center min-h-[44px] sm:min-h-0 px-2 font-display font-semibold text-[#8A5A36] underline underline-offset-4 cursor-pointer shrink-0"
+                        className="inline-flex items-center min-h-[44px] sm:min-h-0 px-2 font-display font-semibold text-secondary underline underline-offset-4 cursor-pointer shrink-0"
                       >
                         Se connecter
                       </button>
@@ -871,10 +871,10 @@ export function ProductDetailView({
       </div>
 
       {similarProducts.length > 0 && (
-        <section aria-labelledby="similar-heading" className="mt-14 pt-10 border-t border-[#E7E2D9] space-y-5">
+        <section aria-labelledby="similar-heading" className="mt-14 pt-10 border-t border-border space-y-5">
           <h2
             id="similar-heading"
-            className="font-display text-xl font-bold text-[#201F1C]"
+            className="font-display text-xl font-bold text-text-high"
           >
             Pièces similaires
           </h2>
@@ -893,12 +893,12 @@ export function ProductDetailView({
       )}
 
       {/* Mobile Sticky Purchase Bar */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-[100] glass-surface-light border-t border-[#2B211B]/12 px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] flex items-center gap-2">
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-[100] glass-surface-light border-t border-border px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] flex items-center gap-2">
         <button
           type="button"
           disabled={isOutOfStock}
           onClick={() => onAddToCart(product, selectedSize)}
-          className="flex-1 min-h-[44px] rounded-[10px] bg-[#C08A2E] px-3 py-2.5 text-xs font-display font-bold leading-tight text-[#201F1C] disabled:opacity-50 active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
+          className="flex-1 min-h-[44px] rounded-[10px] bg-primary px-3 py-2.5 text-xs font-display font-bold leading-tight text-[#2B211B] disabled:opacity-50 active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
         >
           {isOutOfStock ? (
             'Rupture de stock'
@@ -916,7 +916,7 @@ export function ProductDetailView({
           type="button"
           disabled={isOutOfStock}
           onClick={() => onBuyNow(product, selectedSize)}
-          className="min-h-[44px] rounded-[10px] border border-[#2B211B] bg-[#2B211B] px-4 py-2.5 text-xs font-display font-bold text-[#FDFCFB] disabled:opacity-50 shrink-0 active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
+          className="min-h-[44px] rounded-[10px] border border-text-high bg-text-high px-4 py-2.5 text-xs font-display font-bold text-bg-surface-1 disabled:opacity-50 shrink-0 active:scale-[0.98] transition-[opacity,transform] duration-150 cursor-pointer"
         >
           Acheter
         </button>
@@ -935,11 +935,11 @@ export function ProductDetailView({
               type="button"
               onClick={closeZoom}
               aria-label="Fermer l’agrandissement"
-              className="absolute top-4 right-4 w-11 h-11 rounded-full bg-white text-[#201F1C] flex items-center justify-center shadow-layer-md active:scale-[0.95] transition-transform cursor-pointer"
+              className="absolute top-4 right-4 w-11 h-11 rounded-full bg-bg-surface-1 border border-border text-text-high hover:bg-bg-surface-2 flex items-center justify-center shadow-md active:scale-[0.95] transition-transform cursor-pointer"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
-            <div className="max-w-5xl w-full h-[78vh] sm:h-[85vh] rounded-2xl overflow-hidden bg-[#F5F3EF] shadow-layer-lg">
+            <div className="max-w-5xl w-full h-[78vh] sm:h-[85vh] rounded-2xl overflow-hidden bg-bg-surface-2 border border-border shadow-lg">
               <ResilientImage
                 src={currentImage}
                 lqip={product.imageBlurMap?.[currentImage]}

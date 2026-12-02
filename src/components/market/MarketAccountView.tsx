@@ -11,12 +11,16 @@ import {
   Loader2,
   LogOut,
   MapPin,
+  Monitor,
+  Moon,
   Package,
+  Palette,
   QrCode,
   Ruler,
   Shield,
   Smartphone,
   Store,
+  Sun,
   User,
 } from 'lucide-react';
 import { AUTH_LOOKBOOK_IMAGE } from '../../data/catalog';
@@ -35,6 +39,7 @@ import {
   formatPriceFcfa,
 } from '../../utils/marketplaceLogic';
 import { downloadOrderInvoicePdf } from '../../utils/pdfInvoice';
+import { useTheme } from '../../utils/useTheme';
 import { useUnsavedChangesWarning } from '../../utils/uiHelpers';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { ResilientImage } from '../ResilientImage';
@@ -124,6 +129,7 @@ export function MarketAccountView({
   onApplyVendor,
 }: MarketAccountViewProps) {
   const [activeTab, setActiveTab] = useState<DressingTab>(initialTab);
+  const { themePreference, setThemePreference } = useTheme();
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -369,16 +375,16 @@ export function MarketAccountView({
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-10 space-y-8 pb-24 md:pb-14">
-      {/* Mon Dressing Header Banner */}
+      {/* Mon Dressing Header Banner (carte éditoriale sombre sur lookbook) */}
       {session ? (
-        <div className="overflow-hidden rounded-2xl border border-[#E7E2D9] bg-[#2B211B] text-[#FDFCFB] grid grid-cols-1 md:grid-cols-12 items-stretch">
+        <div className="overflow-hidden rounded-2xl border border-border bg-[#2B211B] text-[#FBF7EF] grid grid-cols-1 md:grid-cols-12 items-stretch">
           <div className="md:col-span-8 p-6 sm:p-8 flex flex-col justify-between gap-5">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-[#C08A2E] text-[#201F1C] flex items-center justify-center font-display text-xl font-bold shrink-0">
+              <div className="w-14 h-14 rounded-2xl bg-primary text-[#2B211B] flex items-center justify-center font-display text-xl font-bold shrink-0">
                 {session.fullName.slice(0, 2).toUpperCase()}
               </div>
               <div>
-                <p className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#D4973B] mb-0.5 whitespace-nowrap">
+                <p className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#D4A574] mb-0.5 whitespace-nowrap">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     Mon Dressing ·{' '}
@@ -406,7 +412,7 @@ export function MarketAccountView({
                 <button
                   type="button"
                   onClick={onGoVendor}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#C08A2E] px-4 py-2.5 text-xs font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-primary px-4 py-2.5 text-xs font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
                 >
                   <Store className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Espace Vendeur</span>
@@ -416,7 +422,7 @@ export function MarketAccountView({
                 <button
                   type="button"
                   onClick={onGoAdmin}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#F2E9DA]/35 bg-[#FDFCFB]/15 px-4 py-2.5 text-xs font-display font-bold text-[#FDFCFB] hover:bg-[#FDFCFB]/25 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#F2E9DA]/35 bg-[#FBF7EF]/15 px-4 py-2.5 text-xs font-display font-bold text-[#FBF7EF] hover:bg-[#FBF7EF]/25 cursor-pointer"
                 >
                   <Shield className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Administration</span>
@@ -425,7 +431,7 @@ export function MarketAccountView({
               <button
                 type="button"
                 onClick={() => void onSignOut()}
-                className="inline-flex items-center gap-2 rounded-[10px] border border-[#F2E9DA]/30 bg-[#FDFCFB]/12 px-4 py-2.5 text-xs font-display font-semibold text-[#FDFCFB] hover:bg-[#991B1B] hover:border-[#991B1B] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-[10px] border border-[#F2E9DA]/30 bg-[#FBF7EF]/12 px-4 py-2.5 text-xs font-display font-semibold text-[#FBF7EF] hover:bg-[#B5432E] hover:border-[#B5432E] transition-colors cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Se déconnecter</span>
@@ -433,7 +439,7 @@ export function MarketAccountView({
             </div>
           </div>
 
-          <div className="relative h-52 sm:h-60 md:h-auto md:min-h-[220px] md:col-span-4 bg-[#1E1A16] overflow-hidden order-first md:order-last">
+          <div className="relative h-52 sm:h-60 md:h-auto md:min-h-[220px] md:col-span-4 bg-[#1A120D] overflow-hidden order-first md:order-last">
             <ResilientImage
               src={AUTH_LOOKBOOK_IMAGE}
               decorative
@@ -444,8 +450,8 @@ export function MarketAccountView({
           </div>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-[#E7E2D9] bg-[#2B211B] text-[#FDFCFB] grid grid-cols-1 md:grid-cols-12 items-stretch">
-          <div className="relative h-60 sm:h-72 md:h-auto md:min-h-[270px] lg:min-h-[300px] md:col-span-5 bg-[#1E1A16] overflow-hidden">
+        <div className="overflow-hidden rounded-2xl border border-border bg-[#2B211B] text-[#FBF7EF] grid grid-cols-1 md:grid-cols-12 items-stretch">
+          <div className="relative h-60 sm:h-72 md:h-auto md:min-h-[270px] lg:min-h-[300px] md:col-span-5 bg-[#1A120D] overflow-hidden">
             <ResilientImage
               src={AUTH_LOOKBOOK_IMAGE}
               alt="Sélection mode et lookbook Goma Delano Collection"
@@ -457,7 +463,7 @@ export function MarketAccountView({
 
           <div className="md:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center gap-5">
             <div className="flex items-start gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-[#C08A2E] text-[#201F1C] flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-primary text-[#2B211B] flex items-center justify-center shrink-0">
                 <User className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="space-y-1.5">
@@ -474,7 +480,7 @@ export function MarketAccountView({
               <button
                 type="button"
                 onClick={onGoLogin}
-                className="rounded-[10px] bg-[#C08A2E] px-5 py-3 min-h-[44px] sm:min-h-0 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.98] transition-[background-color,transform] duration-150 shrink-0 cursor-pointer"
+                className="rounded-[10px] bg-primary px-5 py-3 min-h-[44px] sm:min-h-0 text-sm font-display font-bold text-[#2B211B] hover:bg-accent active:scale-[0.98] transition-[background-color,transform] duration-150 shrink-0 cursor-pointer"
               >
                 Se connecter avec Google
               </button>
@@ -487,7 +493,7 @@ export function MarketAccountView({
       <div
         role="tablist"
         aria-label="Sections de Mon Dressing"
-        className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#E7E2D9]"
+        className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-border"
       >
         {tabs.map((tab) => (
           <button
@@ -498,8 +504,8 @@ export function MarketAccountView({
             onClick={() => setActiveTab(tab.id)}
             className={`px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-t-xl text-xs sm:text-sm font-display font-semibold whitespace-nowrap cursor-pointer transition-colors ${
               activeTab === tab.id
-                ? 'bg-[#2B211B] text-[#FDFCFB]'
-                : 'text-[#44403C] hover:text-[#201F1C]'
+                ? 'bg-text-high text-bg-surface-1'
+                : 'text-text-medium hover:text-text-high'
             }`}
           >
             {tab.label}
@@ -513,16 +519,16 @@ export function MarketAccountView({
           <section aria-labelledby="account-wishlist-heading" className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Heart className="w-4 h-4 text-[#8A5A36] fill-[#8A5A36]" aria-hidden="true" />
+                <Heart className="w-4 h-4 text-primary fill-primary" aria-hidden="true" />
                 <h2
                   id="account-wishlist-heading"
-                  className="font-display text-lg font-bold text-[#201F1C]"
+                  className="font-display text-lg font-bold text-text-high"
                 >
                   Mes favoris ({wishlistedProducts.length})
                 </h2>
               </div>
 
-              <span className="font-mono-tabular text-xs text-[#78716C]">
+              <span className="font-mono-tabular text-xs text-text-medium">
                 {session
                   ? 'Synchronisés dans le cloud Firebase'
                   : 'Sauvegarde locale · Connexion requise pour synchroniser'}
@@ -530,14 +536,14 @@ export function MarketAccountView({
             </div>
 
             {!session && wishlistedProducts.length > 0 && (
-              <div className="rounded-xl border border-[#C08A2E]/35 bg-[#F2E9DA]/60 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <p className="font-body text-xs text-[#2B211B]">
+              <div className="rounded-xl border border-primary/35 bg-bg-surface-2 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="font-body text-xs text-text-high">
                   Ces pièces sont enregistrées sur cet appareil. Connectez-vous pour les conserver sur votre compte Goma.
                 </p>
                 <button
                   type="button"
                   onClick={onGoLogin}
-                  className="rounded-lg bg-[#2B211B] px-3.5 py-2 text-xs font-display font-semibold text-[#FDFCFB] hover:bg-[#201F1C] shrink-0 cursor-pointer"
+                  className="rounded-lg bg-text-high px-3.5 py-2 text-xs font-display font-semibold text-bg-surface-1 hover:opacity-90 shrink-0 cursor-pointer"
                 >
                   Synchroniser maintenant
                 </button>
@@ -545,7 +551,7 @@ export function MarketAccountView({
             )}
 
             {wishlistedProducts.length === 0 ? (
-              <p className="font-body text-sm text-[#78716C] border-t border-[#E7E2D9] pt-4">
+              <p className="font-body text-sm text-text-medium border-t border-border pt-4">
                 Ajoutez vos pièces coup de cœur en cliquant sur le cœur depuis le catalogue ou une fiche produit.
               </p>
             ) : (
@@ -559,7 +565,7 @@ export function MarketAccountView({
                       onSelect={onSelectProduct}
                     />
                     {restockedProductIds.includes(item.id) && (
-                      <p className="rounded-md bg-[#F2E9DA] px-2 py-1 text-[11px] font-display font-bold text-[#8A5A36] text-center">
+                      <p className="rounded-md bg-primary/18 border border-primary/35 px-2 py-1 text-[11px] font-display font-bold text-secondary dark:text-primary text-center">
                         De retour en stock !
                       </p>
                     )}
@@ -572,14 +578,14 @@ export function MarketAccountView({
           {/* Alertes de réapprovisionnement suivies */}
           <section
             aria-labelledby="restock-alerts-heading"
-            className="rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF]/80 p-5 space-y-4"
+            className="rounded-2xl border border-border bg-bg-surface-2/85 p-5 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <BellRing className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+                <BellRing className="w-4 h-4 text-primary" aria-hidden="true" />
                 <h2
                   id="restock-alerts-heading"
-                  className="font-display text-base font-bold text-[#201F1C]"
+                  className="font-display text-base font-bold text-text-high"
                 >
                   Alertes de réapprovisionnement ({watchedRestockProducts.length})
                 </h2>
@@ -587,7 +593,7 @@ export function MarketAccountView({
             </div>
 
             {watchedRestockProducts.length === 0 ? (
-              <p className="font-body text-xs text-[#5C4433]">
+              <p className="font-body text-xs text-text-medium">
                 Sur une fiche produit épuisée ou favorite, cliquez sur « Me prévenir du réapprovisionnement » pour recevoir une alerte dès le retour en stock.
               </p>
             ) : (
@@ -598,14 +604,14 @@ export function MarketAccountView({
                   return (
                     <div
                       key={`alert-${item.id}`}
-                      className="rounded-xl border border-[#E7E2D9] bg-white p-3.5 flex items-center justify-between gap-3"
+                      className="rounded-xl border border-border bg-bg-surface-1 p-3.5 flex items-center justify-between gap-3"
                     >
                       <button
                         type="button"
                         onClick={() => onSelectProduct(item)}
                         className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
                       >
-                        <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-xl overflow-hidden bg-[#F5F3EF] shrink-0">
+                        <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-xl overflow-hidden bg-bg-surface-2 shrink-0">
                           <ResilientImage
                             src={item.images[0]}
                             lqip={item.imageBlurMap?.[item.images[0]]}
@@ -615,10 +621,10 @@ export function MarketAccountView({
                           />
                         </div>
                         <div className="min-w-0">
-                          <p className="font-display text-sm font-bold text-[#201F1C] truncate">
+                          <p className="font-display text-sm font-bold text-text-high truncate">
                             {item.name}
                           </p>
-                          <p className="font-mono-tabular text-[11px] text-[#78716C]">
+                          <p className="font-mono-tabular text-[11px] text-text-medium">
                             {isRestocked
                               ? `Disponible (${item.stockCount} en stock)`
                               : 'En attente de réapprovisionnement'}
@@ -629,7 +635,7 @@ export function MarketAccountView({
                       <button
                         type="button"
                         onClick={() => onToggleRestockAlert(item.id)}
-                        className="rounded-lg border border-[#E7E2D9] px-2.5 py-1.5 min-h-[38px] sm:min-h-0 text-[11px] font-display font-semibold text-[#44403C] hover:border-[#991B1B] hover:text-[#991B1B] shrink-0 cursor-pointer"
+                        className="rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1.5 min-h-[38px] sm:min-h-0 text-[11px] font-display font-semibold text-text-medium hover:border-error hover:text-error shrink-0 cursor-pointer"
                       >
                         Désactiver
                       </button>
@@ -647,21 +653,21 @@ export function MarketAccountView({
         <section
           aria-labelledby="dressing-sizes-heading"
           data-testid="dressing-sizes-panel"
-          className="rounded-2xl border border-[#E7E2D9] bg-white p-5 sm:p-6 space-y-6"
+          className="rounded-2xl border border-border bg-bg-surface-1 p-5 sm:p-6 space-y-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-[#8A5A36] mb-1">
-                <Ruler className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+              <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary mb-1">
+                <Ruler className="w-4 h-4 text-primary" aria-hidden="true" />
                 <span>Mensurations &amp; Proximité</span>
               </div>
               <h2
                 id="dressing-sizes-heading"
-                className="font-display text-lg font-bold text-[#201F1C]"
+                className="font-display text-lg font-bold text-text-high"
               >
                 Mes tailles préférées
               </h2>
-              <p className="font-body text-xs text-[#78716C] mt-0.5">
+              <p className="font-body text-xs text-text-medium mt-0.5">
                 Utilisées pour filtrer le catalogue en un tap via le bouton « Mes tailles ».
               </p>
             </div>
@@ -670,7 +676,7 @@ export function MarketAccountView({
               <button
                 type="button"
                 onClick={onGoCatalogue}
-                className="rounded-[10px] bg-[#C08A2E] px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
+                className="rounded-[10px] bg-primary px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
               >
                 Voir le catalogue à mes tailles
               </button>
@@ -679,7 +685,7 @@ export function MarketAccountView({
 
           <div className="space-y-4">
             <div className="space-y-2">
-              <p className="font-mono-tabular text-[11px] font-semibold uppercase text-[#5C4433]">
+              <p className="font-mono-tabular text-[11px] font-semibold uppercase text-text-medium">
                 Vêtements (Haut, Robes, Vestes)
               </p>
               <div className="flex flex-wrap gap-2">
@@ -693,11 +699,11 @@ export function MarketAccountView({
                       onClick={() => togglePreferredSize(size)}
                       className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-mono-tabular font-bold cursor-pointer transition-colors ${
                         selected
-                          ? 'border-[#2B211B] bg-[#2B211B] text-[#FDFCFB]'
-                          : 'border-[#E7E2D9] bg-[#FDFCFB] text-[#201F1C] hover:border-[#8A5A36]'
+                          ? 'border-text-high bg-text-high text-bg-surface-1'
+                          : 'border-border bg-bg-surface-2 text-text-high hover:border-secondary'
                       }`}
                     >
-                      {selected && <Check className="w-3.5 h-3.5 text-[#D4973B]" aria-hidden="true" />}
+                      {selected && <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" />}
                       <span>{size}</span>
                     </button>
                   );
@@ -706,7 +712,7 @@ export function MarketAccountView({
             </div>
 
             <div className="space-y-2">
-              <p className="font-mono-tabular text-[11px] font-semibold uppercase text-[#5C4433]">
+              <p className="font-mono-tabular text-[11px] font-semibold uppercase text-text-medium">
                 Pointures chaussures (EU)
               </p>
               <div className="flex flex-wrap gap-2">
@@ -720,11 +726,11 @@ export function MarketAccountView({
                       onClick={() => togglePreferredSize(size)}
                       className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-mono-tabular font-bold cursor-pointer transition-colors ${
                         selected
-                          ? 'border-[#2B211B] bg-[#2B211B] text-[#FDFCFB]'
-                          : 'border-[#E7E2D9] bg-[#FDFCFB] text-[#201F1C] hover:border-[#8A5A36]'
+                          ? 'border-text-high bg-text-high text-bg-surface-1'
+                          : 'border-border bg-bg-surface-2 text-text-high hover:border-secondary'
                       }`}
                     >
-                      {selected && <Check className="w-3.5 h-3.5 text-[#D4973B]" aria-hidden="true" />}
+                      {selected && <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" />}
                       <span>{size}</span>
                     </button>
                   );
@@ -733,7 +739,7 @@ export function MarketAccountView({
             </div>
 
             <div className="space-y-2">
-              <p className="font-mono-tabular text-[11px] font-semibold uppercase text-[#5C4433]">
+              <p className="font-mono-tabular text-[11px] font-semibold uppercase text-text-medium">
                 Enfant &amp; Accessoires
               </p>
               <div className="flex flex-wrap gap-2">
@@ -747,11 +753,11 @@ export function MarketAccountView({
                       onClick={() => togglePreferredSize(size)}
                       className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-mono-tabular font-bold cursor-pointer transition-colors ${
                         selected
-                          ? 'border-[#2B211B] bg-[#2B211B] text-[#FDFCFB]'
-                          : 'border-[#E7E2D9] bg-[#FDFCFB] text-[#201F1C] hover:border-[#8A5A36]'
+                          ? 'border-text-high bg-text-high text-bg-surface-1'
+                          : 'border-border bg-bg-surface-2 text-text-high hover:border-secondary'
                       }`}
                     >
-                      {selected && <Check className="w-3.5 h-3.5 text-[#D4973B]" aria-hidden="true" />}
+                      {selected && <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" />}
                       <span>{size}</span>
                     </button>
                   );
@@ -759,10 +765,10 @@ export function MarketAccountView({
               </div>
             </div>
 
-            <div className="pt-4 border-t border-[#E7E2D9] max-w-md space-y-1.5">
+            <div className="pt-4 border-t border-border max-w-md space-y-1.5">
               <label
                 htmlFor="dressing-neighborhood-select"
-                className="block text-xs font-display font-semibold text-[#201F1C]"
+                className="block text-xs font-display font-semibold text-text-high"
               >
                 Quartier favori au Bénin (calcul des distances)
               </label>
@@ -775,7 +781,7 @@ export function MarketAccountView({
                   });
                   setSizesSavedFeedback('Quartier favori mis à jour.');
                 }}
-                className="w-full rounded-[10px] border border-[#E7E2D9] bg-[#FDFCFB] px-3 py-2 text-base sm:text-sm text-[#201F1C] cursor-pointer"
+                className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high cursor-pointer"
               >
                 {BENIN_DISTRICTS.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -789,7 +795,7 @@ export function MarketAccountView({
               <p
                 role="status"
                 aria-live="polite"
-                className="text-xs font-body text-[#8A5A36]"
+                className="text-xs font-body text-secondary"
               >
                 {sizesSavedFeedback}
               </p>
@@ -805,10 +811,10 @@ export function MarketAccountView({
             <section aria-labelledby="account-orders-heading" className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Package className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
+                  <Package className="w-4 h-4 text-secondary" aria-hidden="true" />
                   <h2
                     id="account-orders-heading"
-                    className="font-display text-lg font-bold text-[#201F1C]"
+                    className="font-display text-lg font-bold text-text-high"
                   >
                     Mes commandes &amp; Factures PDF ({orders.length})
                   </h2>
@@ -819,14 +825,14 @@ export function MarketAccountView({
                 <p
                   role="status"
                   aria-live="polite"
-                  className="rounded-xl border border-[#C08A2E]/40 bg-[#F2E9DA]/60 px-4 py-2.5 text-xs font-body text-[#2B211B]"
+                  className="rounded-xl border border-primary/40 bg-primary/15 px-4 py-2.5 text-xs font-body text-text-high"
                 >
                   {orderFeedback}
                 </p>
               )}
 
               {orders.length === 0 ? (
-                <p className="font-body text-sm text-[#78716C] border-t border-[#E7E2D9] pt-4">
+                <p className="font-body text-sm text-text-medium border-t border-border pt-4">
                   Aucune commande enregistrée sur votre compte pour le moment.
                 </p>
               ) : (
@@ -842,17 +848,17 @@ export function MarketAccountView({
                     return (
                       <div
                         key={orderKey}
-                        className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5 space-y-3"
+                        className="rounded-2xl border border-border bg-bg-surface-1 p-4 sm:p-5 space-y-3"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div>
-                            <p className="font-mono-tabular text-xs font-bold text-[#8A5A36]">
+                            <p className="font-mono-tabular text-xs font-bold text-secondary">
                               {order.orderNumber} · {order.city} ·{' '}
                               {order.deliveryMode === 'pickup'
                                 ? 'Retrait boutique'
                                 : 'Livraison'}
                             </p>
-                            <p className="font-body text-sm text-[#201F1C] mt-0.5">
+                            <p className="font-body text-sm text-text-high mt-0.5">
                               {order.itemCount}{' '}
                               {order.itemCount > 1 ? 'pièces' : 'pièce'} ·{' '}
                               {PAYMENT_METHOD_LABELS[order.paymentMethod]} (
@@ -868,22 +874,22 @@ export function MarketAccountView({
                           </div>
 
                           <div className="flex items-center gap-3">
-                            <span className="rounded-md bg-[#F5F3EF] border border-[#E7E2D9] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[#2B211B]">
+                            <span className="rounded-md bg-bg-surface-2 border border-border px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-text-high">
                               {FULFILLMENT_LABELS[status]}
                             </span>
-                            <span className="font-mono-tabular text-sm font-bold text-[#C08A2E] whitespace-nowrap">
+                            <span className="font-mono-tabular text-sm font-bold text-secondary dark:text-primary whitespace-nowrap">
                               {formatPriceFcfa(order.totalFcfa)}
                             </span>
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E7E2D9]">
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
                           <button
                             type="button"
                             onClick={() => downloadOrderInvoicePdf(order)}
-                            className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 rounded-lg border border-[#2B211B] bg-[#2B211B] px-3 py-1.5 text-xs font-display font-semibold text-[#FDFCFB] hover:bg-[#201F1C] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 rounded-lg border border-text-high bg-text-high px-3 py-1.5 text-xs font-display font-semibold text-bg-surface-1 hover:opacity-90 cursor-pointer"
                           >
-                            <FileText className="w-3.5 h-3.5 text-[#D4973B]" aria-hidden="true" />
+                            <FileText className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                             <span>Facture PDF</span>
                           </button>
 
@@ -891,9 +897,9 @@ export function MarketAccountView({
                             type="button"
                             aria-expanded={isQrOpen}
                             onClick={() => void handleToggleOrderQr(order)}
-                            className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 rounded-lg border border-[#E7E2D9] bg-[#F5F3EF] px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
                           >
-                            <QrCode className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
+                            <QrCode className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
                             <span>{isQrOpen ? 'Masquer QR' : 'Afficher QR'}</span>
                           </button>
 
@@ -902,7 +908,7 @@ export function MarketAccountView({
                               type="button"
                               disabled={orderBusyId === order.id}
                               onClick={() => setConfirmCancelOrderId(order.id!)}
-                              className="min-h-[40px] sm:min-h-0 rounded-lg border border-[#991B1B]/30 px-3 py-1.5 text-xs font-display font-semibold text-[#991B1B] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
+                              className="min-h-[40px] sm:min-h-0 rounded-lg border border-error/35 px-3 py-1.5 text-xs font-display font-semibold text-error hover:bg-error/10 disabled:opacity-50 cursor-pointer"
                             >
                               Annuler…
                             </button>
@@ -917,7 +923,7 @@ export function MarketAccountView({
                                 onClick={() =>
                                   void handleOrderMutation(order.id, 'cancelled')
                                 }
-                                className="min-h-[40px] sm:min-h-0 rounded-lg bg-[#991B1B] px-3 py-1.5 text-xs font-display font-bold text-white hover:bg-[#7F1D1D] disabled:opacity-50 cursor-pointer"
+                                className="min-h-[40px] sm:min-h-0 rounded-lg bg-error px-3 py-1.5 text-xs font-display font-bold text-[#FBF7EF] hover:opacity-90 disabled:opacity-50 cursor-pointer"
                               >
                                 {orderBusyId === order.id
                                   ? 'Annulation…'
@@ -926,7 +932,7 @@ export function MarketAccountView({
                               <button
                                 type="button"
                                 onClick={() => setConfirmCancelOrderId(null)}
-                                className="min-h-[40px] sm:min-h-0 rounded-lg border border-[#E7E2D9] px-3 py-1.5 text-xs font-display font-semibold text-[#44403C] hover:border-[#8A5A36] cursor-pointer"
+                                className="min-h-[40px] sm:min-h-0 rounded-lg border border-border px-3 py-1.5 text-xs font-display font-semibold text-text-medium hover:border-secondary cursor-pointer"
                               >
                                 Garder
                               </button>
@@ -941,32 +947,32 @@ export function MarketAccountView({
                               onClick={() =>
                                 void handleOrderMutation(order.id, 'disputed')
                               }
-                              className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-0 rounded-lg border border-[#E7E2D9] px-3 py-1.5 text-xs font-display font-semibold text-[#44403C] hover:border-[#8A5A36] disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-0 rounded-lg border border-border px-3 py-1.5 text-xs font-display font-semibold text-text-medium hover:border-secondary disabled:opacity-50 cursor-pointer"
                             >
-                              <AlertTriangle className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
+                              <AlertTriangle className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                               <span>Signaler un litige</span>
                             </button>
                           )}
                         </div>
 
                         {isQrOpen && (
-                          <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-3 flex items-center gap-4">
+                          <div className="rounded-xl border border-border bg-bg-surface-2 p-3 flex items-center gap-4">
                             {qrMap[orderKey] ? (
                               <img
                                 src={qrMap[orderKey]}
                                 alt={`QR code ${order.orderNumber}`}
-                                className="w-24 h-24 rounded-lg bg-white p-1 border border-[#E7E2D9]"
+                                className="w-24 h-24 rounded-lg bg-white p-1 border border-border"
                               />
                             ) : (
-                              <div className="w-24 h-24 rounded-lg bg-white flex items-center justify-center text-[#8A5A36]">
+                              <div className="w-24 h-24 rounded-lg bg-bg-surface-1 flex items-center justify-center text-secondary">
                                 <QrCode className="w-8 h-8" aria-hidden="true" />
                               </div>
                             )}
                             <div className="space-y-1 text-xs">
-                              <p className="font-mono-tabular font-bold text-[#201F1C]">
+                              <p className="font-mono-tabular font-bold text-text-high">
                                 {order.qrToken || `GOMA-QR-${order.orderNumber}`}
                               </p>
-                              <p className="font-body text-[#44403C]">
+                              <p className="font-body text-text-medium">
                                 Code à présenter au point relais ou au livreur lors de la remise.
                               </p>
                             </div>
@@ -983,20 +989,20 @@ export function MarketAccountView({
           {/* Historique de navigation : Pièces consultées récemment */}
           <section
             aria-labelledby="recently-viewed-heading"
-            className="space-y-4 pt-2 border-t border-[#E7E2D9]"
+            className="space-y-4 pt-2 border-t border-border"
           >
             <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
+              <Clock className="w-4 h-4 text-secondary" aria-hidden="true" />
               <h2
                 id="recently-viewed-heading"
-                className="font-display text-lg font-bold text-[#201F1C]"
+                className="font-display text-lg font-bold text-text-high"
               >
                 Pièces consultées récemment ({recentlyViewedProducts.length})
               </h2>
             </div>
 
             {recentlyViewedProducts.length === 0 ? (
-              <p className="font-body text-sm text-[#78716C]">
+              <p className="font-body text-sm text-text-medium">
                 Les pièces que vous ouvrez dans le catalogue apparaissent ici pour un accès rapide.
               </p>
             ) : (
@@ -1018,12 +1024,12 @@ export function MarketAccountView({
 
       {/* Profile Tab */}
       {session && activeTab === 'profile' && (
-        <section className="rounded-2xl border border-[#E7E2D9] bg-white p-5 sm:p-6 space-y-4">
+        <section className="rounded-2xl border border-border bg-bg-surface-1 p-5 sm:p-6 space-y-4">
           <div>
-            <h2 className="font-display text-lg font-bold text-[#201F1C]">
+            <h2 className="font-display text-lg font-bold text-text-high">
               Informations personnelles &amp; adresse
             </h2>
-            <p className="font-body text-xs text-[#78716C]">
+            <p className="font-body text-xs text-text-medium">
               Ces coordonnées restent strictement privées (APDP) et pré-remplissent vos commandes.
             </p>
           </div>
@@ -1032,7 +1038,7 @@ export function MarketAccountView({
             <div>
               <label
                 htmlFor="prof-name"
-                className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                className="block text-xs font-display font-semibold text-text-high mb-1"
               >
                 Nom complet
               </label>
@@ -1043,13 +1049,13 @@ export function MarketAccountView({
                 autoComplete="name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
               />
             </div>
             <div>
               <label
                 htmlFor="prof-phone"
-                className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                className="block text-xs font-display font-semibold text-text-high mb-1"
               >
                 Téléphone (Bénin)
               </label>
@@ -1063,13 +1069,13 @@ export function MarketAccountView({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+229 97 00 00 00"
-                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm font-mono-tabular text-[#201F1C]"
+                className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high placeholder:text-text-muted"
               />
             </div>
             <div>
               <label
                 htmlFor="prof-city"
-                className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                className="block text-xs font-display font-semibold text-text-high mb-1"
               >
                 Ville par défaut
               </label>
@@ -1079,7 +1085,7 @@ export function MarketAccountView({
                 autoComplete="address-level2"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
               >
                 {BENIN_CITIES.filter((c) => c !== 'Autre ville').map((c) => (
                   <option key={c} value={c}>
@@ -1091,7 +1097,7 @@ export function MarketAccountView({
             <div>
               <label
                 htmlFor="prof-address"
-                className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                className="block text-xs font-display font-semibold text-text-high mb-1"
               >
                 Quartier &amp; repère habituel
               </label>
@@ -1103,7 +1109,7 @@ export function MarketAccountView({
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Haie Vive, Akpakpa, Calavi…"
-                className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
               />
             </div>
             <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
@@ -1111,7 +1117,7 @@ export function MarketAccountView({
                 type="submit"
                 disabled={profileSaving}
                 aria-busy={profileSaving}
-                className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-[10px] bg-[#2B211B] px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-[10px] bg-text-high px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-bg-surface-1 hover:opacity-90 disabled:opacity-60 cursor-pointer"
               >
                 {profileSaving && (
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -1121,7 +1127,7 @@ export function MarketAccountView({
                 </span>
               </button>
               {profileFeedback && (
-                <p role="status" aria-live="polite" className="text-xs font-body text-[#8A5A36]">
+                <p role="status" aria-live="polite" className="text-xs font-body text-secondary">
                   {profileFeedback}
                 </p>
               )}
@@ -1132,14 +1138,14 @@ export function MarketAccountView({
 
       {/* Become Vendor Tab */}
       {session && activeTab === 'become_vendor' && (
-        <section className="rounded-2xl border border-[#E7E2D9] bg-white p-5 sm:p-6 space-y-4">
+        <section className="rounded-2xl border border-border bg-bg-surface-1 p-5 sm:p-6 space-y-4">
           {userShop ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-lg font-bold text-[#201F1C]">
+                <h2 className="font-display text-lg font-bold text-text-high">
                   Boutique : <span translate="no">{userShop.name}</span>
                 </h2>
-                <span className="rounded-md bg-[#F2E9DA] px-2.5 py-1 font-mono-tabular text-xs font-semibold text-[#8A5A36]">
+                <span className="rounded-md bg-bg-surface-2 border border-border px-2.5 py-1 font-mono-tabular text-xs font-semibold text-secondary">
                   {userShop.status === 'active'
                     ? 'Active & vérifiée'
                     : userShop.status === 'pending_verification'
@@ -1149,17 +1155,17 @@ export function MarketAccountView({
                         : 'Refusée'}
                 </span>
               </div>
-              <p className="font-body text-sm text-[#44403C]">
+              <p className="font-body text-sm text-text-medium">
                 {userShop.city} · {userShop.specialty}
               </p>
-              <p className="font-body text-xs text-[#78716C]">
+              <p className="font-body text-xs text-text-medium">
                 {userShop.description}
               </p>
               {userShop.status === 'active' && (
                 <button
                   type="button"
                   onClick={onGoVendor}
-                  className="min-h-[44px] sm:min-h-0 rounded-[10px] bg-[#C08A2E] px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
+                  className="min-h-[44px] sm:min-h-0 rounded-[10px] bg-primary px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
                 >
                   Ouvrir mon Tableau de Bord Vendeur
                 </button>
@@ -1168,10 +1174,10 @@ export function MarketAccountView({
           ) : (
             <>
               <div>
-                <h2 className="font-display text-lg font-bold text-[#201F1C]">
+                <h2 className="font-display text-lg font-bold text-text-high">
                   Ouvrir une boutique vendeur sur <span translate="no">Goma</span>
                 </h2>
-                <p className="font-body text-xs text-[#78716C]">
+                <p className="font-body text-xs text-text-medium">
                   Votre demande est examinée par la modération <span translate="no">Goma</span> avant activation du droit de publication.
                 </p>
               </div>
@@ -1180,7 +1186,7 @@ export function MarketAccountView({
                 <div>
                   <label
                     htmlFor="bv-name"
-                    className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                    className="block text-xs font-display font-semibold text-text-high mb-1"
                   >
                     Nom de l’atelier ou boutique
                   </label>
@@ -1192,13 +1198,13 @@ export function MarketAccountView({
                     value={shopName}
                     onChange={(e) => setShopName(e.target.value)}
                     placeholder="Atelier Zongo Couture"
-                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                    className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="bv-city"
-                    className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                    className="block text-xs font-display font-semibold text-text-high mb-1"
                   >
                     Ville d’activité
                   </label>
@@ -1208,7 +1214,7 @@ export function MarketAccountView({
                     autoComplete="address-level2"
                     value={shopCity}
                     onChange={(e) => setShopCity(e.target.value)}
-                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                    className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
                   >
                     {BENIN_CITIES.filter((c) => c !== 'Autre ville').map((c) => (
                       <option key={c} value={c}>
@@ -1220,7 +1226,7 @@ export function MarketAccountView({
                 <div>
                   <label
                     htmlFor="bv-specialty"
-                    className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                    className="block text-xs font-display font-semibold text-text-high mb-1"
                   >
                     Spécialité
                   </label>
@@ -1230,13 +1236,13 @@ export function MarketAccountView({
                     type="text"
                     value={shopSpecialty}
                     onChange={(e) => setShopSpecialty(e.target.value)}
-                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                    className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="bv-phone"
-                    className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                    className="block text-xs font-display font-semibold text-text-high mb-1"
                   >
                     Téléphone professionnel
                   </label>
@@ -1250,13 +1256,13 @@ export function MarketAccountView({
                     value={shopPhone}
                     onChange={(e) => setShopPhone(e.target.value)}
                     placeholder="+229 97 00 00 00"
-                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm font-mono-tabular text-[#201F1C]"
+                    className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high placeholder:text-text-muted"
                   />
                 </div>
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="bv-desc"
-                    className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                    className="block text-xs font-display font-semibold text-text-high mb-1"
                   >
                     Présentation de vos pièces
                   </label>
@@ -1267,16 +1273,16 @@ export function MarketAccountView({
                     value={shopDescription}
                     onChange={(e) => setShopDescription(e.target.value)}
                     placeholder="Décrivez votre univers (neuf, friperie premier choix, maroquinerie…) et votre rythme d’expédition."
-                    className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                    className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
                   />
                 </div>
                 {vendorError && (
-                  <p className="sm:col-span-2 text-xs text-[#991B1B]" role="alert" aria-live="polite">
+                  <p className="sm:col-span-2 text-xs text-error" role="alert" aria-live="polite">
                     {vendorError}
                   </p>
                 )}
                 {vendorFeedback && (
-                  <p className="sm:col-span-2 text-xs text-[#8A5A36]" role="status" aria-live="polite">
+                  <p className="sm:col-span-2 text-xs text-secondary" role="status" aria-live="polite">
                     {vendorFeedback}
                   </p>
                 )}
@@ -1285,7 +1291,7 @@ export function MarketAccountView({
                     type="submit"
                     disabled={vendorApplying}
                     aria-busy={vendorApplying}
-                    className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-[10px] bg-[#C08A2E] px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-[10px] bg-primary px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#2B211B] hover:bg-accent disabled:opacity-60 cursor-pointer"
                   >
                     {vendorApplying && (
                       <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -1308,16 +1314,16 @@ export function MarketAccountView({
         <button
           type="button"
           onClick={onGoCatalogue}
-          className="text-left rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF] p-5 space-y-1.5 hover:border-[#C08A2E] transition-colors cursor-pointer"
+          className="text-left rounded-2xl border border-border bg-bg-surface-2 p-5 space-y-1.5 hover:border-primary transition-colors cursor-pointer"
         >
-          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-[#8A5A36]">
-            <MapPin className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
+            <MapPin className="w-4 h-4 text-primary" aria-hidden="true" />
             <span>Catalogue &amp; Proximité</span>
           </div>
-          <p className="font-display text-base font-bold text-[#201F1C]">
+          <p className="font-display text-base font-bold text-text-high">
             Explorer avec mes tailles
           </p>
-          <p className="font-body text-xs text-[#44403C]">
+          <p className="font-body text-xs text-text-medium">
             Filtrez par taille, couleur, budget FCFA et distance réelle autour de vous.
           </p>
         </button>
@@ -1325,18 +1331,18 @@ export function MarketAccountView({
         <button
           type="button"
           onClick={() => (isVendorOrAdmin ? onGoVendor() : setActiveTab('become_vendor'))}
-          className="text-left rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF] p-5 space-y-1.5 hover:border-[#C08A2E] transition-colors cursor-pointer"
+          className="text-left rounded-2xl border border-border bg-bg-surface-2 p-5 space-y-1.5 hover:border-primary transition-colors cursor-pointer"
         >
-          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-[#8A5A36]">
-            <Store className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
+            <Store className="w-4 h-4 text-primary" aria-hidden="true" />
             <span>Espace Vendeur</span>
           </div>
-          <p className="font-display text-base font-bold text-[#201F1C]">
+          <p className="font-display text-base font-bold text-text-high">
             {isVendorOrAdmin
               ? 'Gérer ma boutique & mon stock'
               : 'Mettre en vente une pièce'}
           </p>
-          <p className="font-body text-xs text-[#44403C]">
+          <p className="font-body text-xs text-text-medium">
             {isVendorOrAdmin
               ? 'Publiez vos photos WebP, suivez vos commandes et demandez vos retraits.'
               : 'Réservé aux vendeurs vérifiés Goma (demande activable ci-dessus).'}
@@ -1344,17 +1350,69 @@ export function MarketAccountView({
         </button>
       </div>
 
-      {/* PWA Mobile Installation Section */}
-      <div className="rounded-2xl border border-[#E7E2D9] bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Apparence : Système / Clair / Sombre */}
+      <section
+        aria-labelledby="account-theme-heading"
+        className="rounded-2xl border border-border bg-bg-surface-1 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-[#8A5A36]">
-            <Smartphone className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
+            <Palette className="w-4 h-4 text-primary" aria-hidden="true" />
+            <span>Apparence de l’interface</span>
+          </div>
+          <h2 id="account-theme-heading" className="font-display text-base font-bold text-text-high">
+            Mode d’affichage (Clair / Sombre)
+          </h2>
+          <p className="font-body text-xs text-text-medium">
+            Palette Argile &amp; Moutarde adaptée au plein soleil ou à la lecture nocturne.
+          </p>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Choisir le thème d’affichage"
+          className="inline-flex items-center rounded-[12px] border border-border bg-bg-surface-2 p-1 self-start sm:self-center shrink-0"
+        >
+          {(
+            [
+              { id: 'system', label: 'Système', Icon: Monitor },
+              { id: 'light', label: 'Clair', Icon: Sun },
+              { id: 'dark', label: 'Sombre', Icon: Moon },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const active = themePreference === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                data-testid={`account-theme-${id}`}
+                aria-pressed={active}
+                onClick={() => setThemePreference(id)}
+                className={`inline-flex items-center gap-1.5 rounded-[9px] px-3 py-2 min-h-[40px] sm:min-h-0 text-xs font-display font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-primary text-[#2B211B] shadow-sm'
+                    : 'text-text-medium hover:text-text-high'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* PWA Mobile Installation Section */}
+      <div className="rounded-2xl border border-border bg-bg-surface-1 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
+            <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
             <span>Application mobile Goma</span>
           </div>
-          <p className="font-display text-base font-bold text-[#201F1C]">
+          <p className="font-display text-base font-bold text-text-high">
             Installer sur votre écran d’accueil
           </p>
-          <p className="font-body text-xs text-[#44403C]">
+          <p className="font-body text-xs text-text-medium">
             Accès instantané plein écran, catalogue fluide et notifications de suivi au Bénin.
           </p>
         </div>

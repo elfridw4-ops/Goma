@@ -34,13 +34,13 @@ export function OfflineIndicator({ hasBottomNav = true }: OfflineIndicatorProps)
       role="status"
       aria-live="polite"
       data-testid="pwa-offline-indicator"
-      className={`fixed ${bottomOffsetClass} left-4 right-4 sm:right-auto z-[250] inline-flex items-center gap-2.5 rounded-xl border border-[#C08A2E]/35 bg-[#2B211B] px-4 py-2.5 text-xs font-display font-medium text-[#FDFCFB] shadow-layer-lg`}
+      className={`fixed ${bottomOffsetClass} left-4 right-4 sm:right-auto z-[250] inline-flex items-center gap-2.5 rounded-[var(--radius-button)] border border-primary/40 bg-[#2B211B] dark:bg-bg-surface-2 px-4 py-2.5 text-xs font-display font-medium text-[#FBF7EF] shadow-layer-lg`}
     >
       <span
         aria-hidden="true"
-        className="inline-flex rounded-full h-2.5 w-2.5 bg-[#C08A2E] shrink-0"
+        className="inline-flex rounded-full h-2.5 w-2.5 bg-[#D4A574] shrink-0"
       />
-      <WifiOff className="w-3.5 h-3.5 text-[#C08A2E] shrink-0" aria-hidden="true" />
+      <WifiOff className="w-3.5 h-3.5 text-[#D4A574] shrink-0" aria-hidden="true" />
       <span>Mode hors ligne actif · Catalogue en cache disponible</span>
     </div>
   );

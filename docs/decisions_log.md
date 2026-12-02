@@ -112,6 +112,22 @@
   1. Page d'erreur hors ligne statique `/offline.html` — Rejetée car l'utilisateur souhaite naviguer et interagir avec toute la plateforme sans connexion.
 - **Conséquences** :
   - Positives : Navigation, rechargement direct sur toute route (`/`, `/market`, `/market/catalogue`, `/market/product/:id`, `/market/cart`, `/market/account`), panier et favoris fonctionnent sans connexion en dev comme en production, avec précache allégé.
-- **Documents impactés** : `vite.config.ts`, `src/main.tsx`, `src/lib/firebase.ts`, `src/utils/offlineHelpers.ts`, `src/services/marketplaceStorage.ts`, `src/services/firestoreMarketplace.ts`, `src/components/pwa/OfflineIndicator.tsx`, `src/components/market/MarketLoginView.tsx`, `src/App.tsx`, `README.md`, `docs/tasks_tracking.md`, `RAPPORT_AGENTS.md`.
+---
+### ADR-009 — Système de Design Variables CSS & Tailwind v4 `@theme` (Clair :root & Sombre .dark / prefers-color-scheme)
+- **Date** : 02/12/2026
+- **Statut** : Acceptée
+- **Contexte** : L'utilisateur a fourni le système de variables CSS officiel pour le Mode Clair (`:root`) et le Mode Sombre (`@media (prefers-color-scheme: dark)` & `.dark`), ainsi que le mapping Tailwind CSS v4 `@theme` (couleurs, espacements, rayons, ombres, polices). L'application doit supporter le basculement transparent (Système / Clair / Sombre), respecter les ratios WCAG AA, maintenir le découplage avec le nuancier produit de 23 teintes, et éliminer tout style hexadécimal hardcodé non synchronisé.
+- **Décision** :
+  1. Déclarer dans `src/index.css` les tokens complets `:root`, `@media (prefers-color-scheme: dark) { :root:not(.light) { ... } }`, `.dark`, et le bloc `@theme` Tailwind v4 avec `@custom-variant dark (&:where(.dark, .dark *));`.
+  2. Créer `src/utils/theme.ts` et `src/utils/useTheme.ts` pour la gestion réactive et multi-onglets de `goma_theme` (`system` | `light` | `dark`), avec script synchrone inline dans `index.html` pour bloquer tout flash de style non stylé (FOUC) et aligner `<meta name="theme-color">`.
+  3. Migrer l'ensemble des composants Vitrine et Marketplace vers les tokens sémantiques (`bg-bg-canvas`, `bg-bg-surface-1`, `bg-bg-surface-2`, `border-border`, `text-text-high`, `text-text-medium`, `text-secondary`, etc.).
+  4. Préserver les fonds blancs `p-1`/`p-1.5` derrière les QR codes de commande et de reçu pour garantir la lecture par les scanners en mode sombre.
+  5. Offrir un sélecteur 3-voies dans l'en-tête et sur la page Mon Dressing (`/market/account`).
+- **Alternatives envisagées** :
+  1. Forcer un seul mode clair ou sombre universel — Rejetée car l'utilisateur a expressément demandé les deux modes et la configuration Tailwind.
+  2. Inverser les couleurs par filtre CSS `invert()` — Rejetée car elle altère les photographies des vêtements.
+- **Conséquences** :
+  - Positives : Expérience de lecture confortable en plein jour et de nuit, conformité WCAG AA (> 4.8:1 pour les textes), préservation intégrale des 23 couleurs d'articles.
+- **Documents impactés** : `src/index.css`, `src/utils/theme.ts`, `src/utils/useTheme.ts`, `index.html`, `src/components/**`, `docs/charte_graphique.md`, `RAPPORT_AGENTS.md`.
 ---
 

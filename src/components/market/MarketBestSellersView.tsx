@@ -63,16 +63,16 @@ export function MarketBestSellersView({
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-10 space-y-8 pb-24 md:pb-14">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E7E2D9] pb-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-6">
         <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#8A5A36]">
-            <Flame className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary">
+            <Flame className="w-4 h-4 text-primary" aria-hidden="true" />
             <span>Classement vérifié sur commandes réelles</span>
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C]">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high">
             Meilleures ventes · Top 50
           </h1>
-          <p className="font-body text-sm text-[#44403C]">
+          <p className="font-body text-sm text-text-medium">
             Période : {result.periodLabel} · Comparatif automatique par rapport à la période précédente (N-1).
           </p>
         </div>
@@ -80,16 +80,16 @@ export function MarketBestSellersView({
         <div
           role="group"
           aria-label="Critère de classement"
-          className="inline-flex items-center rounded-[10px] border border-[#E7E2D9] bg-[#F5F3EF] p-0.5 self-start md:self-auto"
+          className="inline-flex items-center rounded-[var(--radius-button)] border border-border bg-bg-surface-2 p-0.5 self-start md:self-auto"
         >
           <button
             type="button"
             aria-pressed={metric === 'quantity'}
             onClick={() => setMetric('quantity')}
-            className={`px-3 py-1.5 rounded-[8px] text-xs font-display font-semibold cursor-pointer transition-colors ${
+            className={`px-3 py-1.5 rounded-[9px] text-xs font-display font-semibold cursor-pointer transition-colors ${
               metric === 'quantity'
-                ? 'bg-[#2B211B] text-[#FDFCFB]'
-                : 'text-[#44403C] hover:text-[#201F1C]'
+                ? 'bg-text-high text-bg-surface-1'
+                : 'text-text-medium hover:text-text-high'
             }`}
           >
             Par quantité vendue
@@ -98,10 +98,10 @@ export function MarketBestSellersView({
             type="button"
             aria-pressed={metric === 'revenue'}
             onClick={() => setMetric('revenue')}
-            className={`px-3 py-1.5 rounded-[8px] text-xs font-display font-semibold cursor-pointer transition-colors ${
+            className={`px-3 py-1.5 rounded-[9px] text-xs font-display font-semibold cursor-pointer transition-colors ${
               metric === 'revenue'
-                ? 'bg-[#2B211B] text-[#FDFCFB]'
-                : 'text-[#44403C] hover:text-[#201F1C]'
+                ? 'bg-text-high text-bg-surface-1'
+                : 'text-text-medium hover:text-text-high'
             }`}
           >
             Par CA (FCFA)
@@ -109,7 +109,7 @@ export function MarketBestSellersView({
         </div>
       </div>
 
-      {/* Period Filters & Summary KPIs */}
+      {/* Filtres de période & KPIs */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {PERIOD_OPTIONS.map((opt) => (
@@ -118,10 +118,10 @@ export function MarketBestSellersView({
               type="button"
               aria-pressed={period === opt.value}
               onClick={() => setPeriod(opt.value)}
-              className={`rounded-[10px] border px-3 py-1.5 text-xs font-display font-semibold transition-colors cursor-pointer ${
+              className={`rounded-[var(--radius-button)] border px-3 py-1.5 text-xs font-display font-semibold transition-colors cursor-pointer ${
                 period === opt.value
-                  ? 'border-[#C08A2E] bg-[#F2E9DA] text-[#2B211B]'
-                  : 'border-[#E7E2D9] bg-white text-[#44403C] hover:border-[#8A5A36]'
+                  ? 'border-primary bg-primary text-[#2B211B]'
+                  : 'border-border bg-bg-surface-1 text-text-medium hover:border-primary'
               }`}
             >
               {opt.label}
@@ -130,11 +130,11 @@ export function MarketBestSellersView({
         </div>
 
         {period === 'custom' && (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-3">
+          <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-border bg-bg-surface-1 p-3">
             <div>
               <label
                 htmlFor="bs-start-date"
-                className="block text-[11px] font-display font-semibold text-[#44403C] mb-1"
+                className="block text-[11px] font-display font-semibold text-text-medium mb-1"
               >
                 Date de début
               </label>
@@ -144,13 +144,13 @@ export function MarketBestSellersView({
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-base sm:text-xs font-mono-tabular text-[#201F1C]"
+                className="rounded-[var(--radius-input)] border border-border bg-bg-surface-2 px-3 py-1.5 text-base sm:text-xs font-mono-tabular text-text-high"
               />
             </div>
             <div>
               <label
                 htmlFor="bs-end-date"
-                className="block text-[11px] font-display font-semibold text-[#44403C] mb-1"
+                className="block text-[11px] font-display font-semibold text-text-medium mb-1"
               >
                 Date de fin
               </label>
@@ -160,59 +160,59 @@ export function MarketBestSellersView({
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-base sm:text-xs font-mono-tabular text-[#201F1C]"
+                className="rounded-[var(--radius-input)] border border-border bg-bg-surface-2 px-3 py-1.5 text-base sm:text-xs font-mono-tabular text-text-high"
               />
             </div>
           </div>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-xl border border-[#E7E2D9] bg-white p-4">
-            <p className="font-mono-tabular text-[11px] uppercase text-[#78716C]">
+          <div className="rounded-[var(--radius-card)] border border-border bg-bg-surface-1 p-4 shadow-layer-sm">
+            <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
               Pièces classées
             </p>
-            <p className="font-mono-tabular text-2xl font-extrabold text-[#201F1C] mt-1">
+            <p className="font-mono-tabular text-2xl font-extrabold text-text-high mt-1">
               {result.entries.length}
             </p>
           </div>
-          <div className="rounded-xl border border-[#E7E2D9] bg-white p-4">
-            <p className="font-mono-tabular text-[11px] uppercase text-[#78716C]">
+          <div className="rounded-[var(--radius-card)] border border-border bg-bg-surface-1 p-4 shadow-layer-sm">
+            <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
               Unités vendues ({result.periodLabel})
             </p>
-            <p className="font-mono-tabular text-2xl font-extrabold text-[#8A5A36] mt-1">
+            <p className="font-mono-tabular text-2xl font-extrabold text-secondary mt-1">
               {result.totalUnitsSold}
             </p>
           </div>
-          <div className="rounded-xl border border-[#E7E2D9] bg-white p-4">
-            <p className="font-mono-tabular text-[11px] uppercase text-[#78716C]">
+          <div className="rounded-[var(--radius-card)] border border-border bg-bg-surface-1 p-4 shadow-layer-sm">
+            <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
               Chiffre d’affaires validé
             </p>
-            <p className="font-mono-tabular text-2xl font-extrabold text-[#C08A2E] mt-1">
+            <p className="font-mono-tabular text-2xl font-extrabold text-text-high mt-1">
               {formatPriceFcfa(result.totalRevenueFcfa)}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Empty State vs Top 50 Leaderboard */}
+      {/* État vide ou Top 50 */}
       {result.entries.length === 0 ? (
         <div
           data-testid="bestsellers-empty-state"
-          className="rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF] p-10 text-center space-y-4"
+          className="rounded-[var(--radius-card)] border border-border bg-bg-surface-1 p-10 text-center space-y-4 shadow-layer-sm"
         >
-          <div className="w-12 h-12 rounded-2xl bg-white border border-[#E7E2D9] flex items-center justify-center mx-auto text-[#8A5A36]">
+          <div className="w-12 h-12 rounded-[var(--radius-button)] bg-bg-surface-2 border border-border flex items-center justify-center mx-auto text-secondary">
             <Sparkles className="w-6 h-6" aria-hidden="true" />
           </div>
-          <h2 className="font-display text-lg font-bold text-[#201F1C]">
+          <h2 className="font-display text-lg font-bold text-text-high">
             Aucune vente enregistrée sur cette période
           </h2>
-          <p className="font-body text-sm text-[#78716C] max-w-md mx-auto">
+          <p className="font-body text-sm text-text-medium max-w-md mx-auto">
             Aucun article n’a encore enregistré de commande payée ou confirmée sur « {result.periodLabel} ». Élargissez la plage de dates ou parcourez l’ensemble du catalogue.
           </p>
           <button
             type="button"
             onClick={onGoCatalogue}
-            className="rounded-[10px] bg-[#C08A2E] px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
+            className="rounded-[var(--radius-button)] bg-primary px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
           >
             Parcourir le catalogue complet
           </button>
@@ -226,14 +226,14 @@ export function MarketBestSellersView({
                 key={p.id}
                 type="button"
                 onClick={() => onSelectProduct(p)}
-                className="w-full text-left rounded-xl border border-[#E7E2D9] bg-white p-3.5 sm:p-4 hover:border-[#C08A2E] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer"
+                className="w-full text-left rounded-[var(--radius-card)] border border-border bg-bg-surface-1 p-3.5 sm:p-4 hover:border-primary transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer shadow-layer-sm"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <span className="w-9 h-9 rounded-lg bg-[#2B211B] text-[#D4973B] font-mono-tabular text-sm font-bold flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-lg bg-[#2B211B] dark:bg-bg-surface-2 border border-border text-[#D4A574] font-mono-tabular text-sm font-bold flex items-center justify-center shrink-0">
                     #{entry.rank}
                   </span>
 
-                  <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-xl overflow-hidden bg-[#F5F3EF] shrink-0">
+                  <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-[var(--radius-button)] overflow-hidden bg-bg-surface-2 shrink-0">
                     <ResilientImage
                       src={p.images[0]}
                       lqip={p.imageBlurMap?.[p.images[0]]}
@@ -244,10 +244,10 @@ export function MarketBestSellersView({
                   </div>
 
                   <div className="min-w-0">
-                    <p className="font-display text-sm sm:text-base font-bold text-[#201F1C] truncate">
+                    <p className="font-display text-sm sm:text-base font-bold text-text-high truncate">
                       {p.name}
                     </p>
-                    <p className="font-body text-xs text-[#78716C] truncate">
+                    <p className="font-body text-xs text-text-medium truncate">
                       {p.segment} · <span translate="no">{p.shopName}</span> · Stock restant : {p.stockCount}
                     </p>
                   </div>
@@ -255,22 +255,22 @@ export function MarketBestSellersView({
 
                 <div className="flex items-center justify-between sm:justify-end gap-5 pl-12 sm:pl-0 shrink-0">
                   <div className="text-left sm:text-right">
-                    <p className="font-mono-tabular text-xs font-bold text-[#201F1C]">
+                    <p className="font-mono-tabular text-xs font-bold text-text-high">
                       {entry.quantitySold}{' '}
                       {entry.quantitySold > 1 ? 'unités' : 'unité'}
                     </p>
-                    <p className="font-mono-tabular text-xs text-[#C08A2E] font-bold">
+                    <p className="font-mono-tabular text-xs text-secondary font-bold">
                       {formatPriceFcfa(entry.revenueFcfa)}
                     </p>
                   </div>
 
                   <span
-                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono-tabular text-[11px] font-bold ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono-tabular text-[11px] font-bold border ${
                       entry.deltaPercent === null
-                        ? 'bg-[#F2E9DA] text-[#8A5A36]'
+                        ? 'bg-bg-surface-2 border-border text-secondary'
                         : entry.deltaPercent >= 0
-                          ? 'bg-[#ECFDF5] text-[#065F46]'
-                          : 'bg-[#FEF2F2] text-[#991B1B]'
+                          ? 'bg-success/12 border-success/30 text-success'
+                          : 'bg-error/12 border-error/30 text-error'
                     }`}
                   >
                     {entry.deltaPercent === null ? (

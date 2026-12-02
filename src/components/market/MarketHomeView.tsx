@@ -116,7 +116,7 @@ export function MarketHomeView({
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-8 space-y-10 pb-24 md:pb-14">
-      {/* Promotional Auto-Scrolling Banner Carousel */}
+      {/* Carrousel promotionnel */}
       <section
         aria-label="Sélection mise en avant"
         aria-roledescription="carousel"
@@ -133,7 +133,7 @@ export function MarketHomeView({
         <p className="sr-only" aria-live="polite">
           {bannerAnnouncement}
         </p>
-        <div className="relative overflow-hidden rounded-2xl bg-[#C08A2E] text-[#201F1C] border border-[#8A5A36]/25 shadow-layer-sm">
+        <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-primary text-[#2B211B] border border-border shadow-layer-sm">
           <div
             className={`flex ${
               shouldReduceMotion
@@ -154,7 +154,7 @@ export function MarketHomeView({
                     <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-wider text-[#2B211B]/85">
                       {banner.eyebrow}
                     </p>
-                    <h1 className="font-display text-2xl sm:text-[1.75rem] lg:text-3xl font-extrabold leading-tight text-[#201F1C] [text-wrap:balance]">
+                    <h1 className="font-display text-2xl sm:text-[1.75rem] lg:text-3xl font-extrabold leading-tight text-[#1A120D] [text-wrap:balance]">
                       {banner.title}
                     </h1>
                     <p className="font-body text-sm sm:text-base text-[#2B211B]/90 max-w-lg">
@@ -168,7 +168,7 @@ export function MarketHomeView({
                           onChangeCondition(banner.condition);
                           onGoCatalogueByCondition();
                         }}
-                        className="inline-flex items-center gap-2 rounded-[10px] bg-[#2B211B] px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs sm:text-sm font-display font-semibold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-[var(--radius-button)] bg-[#2B211B] px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs sm:text-sm font-display font-semibold text-[#FBF7EF] hover:bg-[#1A120D] active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
                       >
                         <span>{banner.ctaLabel}</span>
                         <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -176,7 +176,7 @@ export function MarketHomeView({
                     </div>
                   </div>
 
-                  <div className="relative h-60 sm:h-72 md:h-full md:col-span-6 bg-[#F2E9DA] overflow-hidden">
+                  <div className="relative h-60 sm:h-72 md:h-full md:col-span-6 bg-bg-surface-2 overflow-hidden">
                     <ResilientImage
                       src={banner.imageUrl}
                       alt={banner.title}
@@ -196,7 +196,7 @@ export function MarketHomeView({
             type="button"
             onClick={goPrevBanner}
             aria-label="Bannière précédente"
-            className="w-11 h-11 sm:w-8 sm:h-8 rounded-full border border-[#E7E2D9] bg-white text-[#44403C] flex items-center justify-center hover:border-[#8A5A36] hover:text-[#201F1C] active:scale-[0.95] transition-[border-color,color,transform] duration-150 cursor-pointer"
+            className="w-11 h-11 sm:w-8 sm:h-8 rounded-full border border-border bg-bg-surface-1 text-text-medium flex items-center justify-center hover:border-primary hover:text-text-high active:scale-[0.95] transition-[border-color,color,transform] duration-150 cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
           </button>
@@ -217,7 +217,7 @@ export function MarketHomeView({
                 <span
                   aria-hidden="true"
                   className={`block h-1.5 rounded-full transition-[width,background-color] duration-200 ease-out ${
-                    idx === bannerIdx ? 'w-7 bg-[#8A5A36]' : 'w-2 bg-[#E7E2D9]'
+                    idx === bannerIdx ? 'w-7 bg-primary' : 'w-2 bg-border'
                   }`}
                 />
               </button>
@@ -228,7 +228,7 @@ export function MarketHomeView({
             type="button"
             onClick={goNextBanner}
             aria-label="Bannière suivante"
-            className="w-11 h-11 sm:w-8 sm:h-8 rounded-full border border-[#E7E2D9] bg-white text-[#44403C] flex items-center justify-center hover:border-[#8A5A36] hover:text-[#201F1C] active:scale-[0.95] transition-[border-color,color,transform] duration-150 cursor-pointer"
+            className="w-11 h-11 sm:w-8 sm:h-8 rounded-full border border-border bg-bg-surface-1 text-text-medium flex items-center justify-center hover:border-primary hover:text-text-high active:scale-[0.95] transition-[border-color,color,transform] duration-150 cursor-pointer"
           >
             <ChevronRight className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
           </button>
@@ -243,7 +243,7 @@ export function MarketHomeView({
                   ? 'Reprendre le défilement des bannières'
                   : 'Mettre en pause le défilement des bannières'
               }
-              className="ml-1 px-2.5 min-h-[44px] sm:min-h-[32px] rounded-full border border-[#E7E2D9] bg-white text-[11px] font-mono-tabular font-semibold text-[#44403C] hover:border-[#8A5A36] hover:text-[#201F1C] active:scale-[0.97] transition-[border-color,color,transform] duration-150 cursor-pointer"
+              className="ml-1 px-2.5 min-h-[44px] sm:min-h-[32px] rounded-full border border-border bg-bg-surface-1 text-[11px] font-mono-tabular font-semibold text-text-medium hover:border-primary hover:text-text-high active:scale-[0.97] transition-[border-color,color,transform] duration-150 cursor-pointer"
             >
               {isBannerManuallyPaused ? 'Lire' : 'Pause'}
             </button>
@@ -256,7 +256,7 @@ export function MarketHomeView({
         <div className="flex items-center justify-between gap-4">
           <h2
             id="heading-categories"
-            className="font-display text-lg sm:text-xl font-bold text-[#201F1C]"
+            className="font-display text-lg sm:text-xl font-bold text-text-high"
           >
             Par catégories
           </h2>
@@ -264,7 +264,7 @@ export function MarketHomeView({
             type="button"
             data-testid="home-see-all-categories"
             onClick={onGoCatalogueAll}
-            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer"
+            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-secondary hover:text-text-high cursor-pointer"
           >
             <span>Tout voir</span>
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -279,7 +279,7 @@ export function MarketHomeView({
                 key={segment}
                 type="button"
                 onClick={() => onSelectSegment(segment)}
-                className={`group relative overflow-hidden rounded-xl border border-[#E7E2D9] bg-white text-left hover:border-[#C08A2E] active:scale-[0.98] transition-[border-color,box-shadow,transform] duration-200 cursor-pointer ${
+                className={`group relative overflow-hidden rounded-[var(--radius-card)] border border-border bg-bg-surface-1 text-left hover:border-primary active:scale-[0.98] transition-[border-color,box-shadow,transform] duration-200 cursor-pointer shadow-layer-sm ${
                   idx === SEGMENTS.length - 1 ? 'col-span-2 sm:col-span-2 lg:col-span-1' : ''
                 }`}
               >
@@ -288,7 +288,7 @@ export function MarketHomeView({
                     idx === SEGMENTS.length - 1
                       ? 'aspect-[2/1] lg:aspect-[4/3]'
                       : 'aspect-[4/3]'
-                  } w-full bg-[#F5F3EF] overflow-hidden`}
+                  } w-full bg-bg-surface-2 overflow-hidden`}
                 >
                   <ResilientImage
                     src={visual.imageUrl}
@@ -299,14 +299,14 @@ export function MarketHomeView({
                 </div>
                 <div className="p-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-display text-sm font-bold text-[#201F1C] truncate">
+                    <p className="font-display text-sm font-bold text-text-high truncate">
                       {segment}
                     </p>
-                    <p className="font-body text-[11px] text-[#78716C] truncate">
+                    <p className="font-body text-[11px] text-text-medium truncate">
                       {visual.subtitle}
                     </p>
                   </div>
-                  <span className="w-7 h-7 rounded-lg bg-[#F5F3EF] text-[#8A5A36] flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-lg bg-bg-surface-2 text-secondary flex items-center justify-center shrink-0">
                     <SegmentIcon segment={segment} className="w-3.5 h-3.5" />
                   </span>
                 </div>
@@ -316,17 +316,17 @@ export function MarketHomeView({
         </div>
       </section>
 
-      {/* Nouveautés (< 14 jours selon publishedAt) */}
+      {/* Nouveautés */}
       <section aria-labelledby="heading-nouveautes" className="space-y-4">
         <div className="flex items-end justify-between gap-4">
           <div>
             <h2
               id="heading-nouveautes"
-              className="font-display text-lg sm:text-xl font-bold text-[#201F1C]"
+              className="font-display text-lg sm:text-xl font-bold text-text-high"
             >
               Nouveautés
             </h2>
-            <p className="font-body text-xs sm:text-sm text-[#78716C]">
+            <p className="font-body text-xs sm:text-sm text-text-medium">
               Pièces publiées ces 14 derniers jours · Mode{' '}
               {condition === 'frip' ? 'Friperie' : 'Neuf'}
             </p>
@@ -335,7 +335,7 @@ export function MarketHomeView({
             type="button"
             data-testid="home-see-all-new"
             onClick={onGoNewArrivals}
-            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer shrink-0"
+            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-secondary hover:text-text-high cursor-pointer shrink-0"
           >
             <span>Tout voir</span>
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -343,14 +343,14 @@ export function MarketHomeView({
         </div>
 
         {newArrivals.length === 0 ? (
-          <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-6 text-center space-y-2">
-            <p className="font-display text-sm font-bold text-[#201F1C]">
+          <div className="rounded-[var(--radius-card)] border border-border bg-bg-surface-1 p-6 text-center space-y-2">
+            <p className="font-display text-sm font-bold text-text-high">
               Aucune nouveauté publiée ces 14 derniers jours dans cet univers.
             </p>
             <button
               type="button"
               onClick={onGoCatalogueAll}
-              className="inline-flex items-center justify-center min-h-[44px] sm:min-h-0 px-3 font-display text-xs font-semibold text-[#8A5A36] underline underline-offset-4 cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[44px] sm:min-h-0 px-3 font-display text-xs font-semibold text-secondary underline underline-offset-4 cursor-pointer"
             >
               Explorer tout le catalogue
             </button>
@@ -372,17 +372,17 @@ export function MarketHomeView({
         )}
       </section>
 
-      {/* Meilleures ventes (agrégation dynamique des commandes valides) */}
+      {/* Meilleures ventes */}
       <section aria-labelledby="heading-bestsellers" className="space-y-4">
         <div className="flex items-end justify-between gap-4">
           <div>
             <h2
               id="heading-bestsellers"
-              className="font-display text-lg sm:text-xl font-bold text-[#201F1C]"
+              className="font-display text-lg sm:text-xl font-bold text-text-high"
             >
               Meilleures ventes
             </h2>
-            <p className="font-body text-xs sm:text-sm text-[#78716C]">
+            <p className="font-body text-xs sm:text-sm text-text-medium">
               Classement réel sur les 30 derniers jours
             </p>
           </div>
@@ -390,7 +390,7 @@ export function MarketHomeView({
             type="button"
             data-testid="home-see-all-bestsellers"
             onClick={onGoBestSellers}
-            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer shrink-0"
+            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-secondary hover:text-text-high cursor-pointer shrink-0"
           >
             <span>Tout voir</span>
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -398,16 +398,16 @@ export function MarketHomeView({
         </div>
 
         {bestSellersResult.entries.length === 0 ? (
-          <div className="rounded-xl border border-[#E7E2D9] bg-[#F5F3EF] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-[var(--radius-card)] border border-border bg-bg-surface-1 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-layer-sm">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#F2E9DA] text-[#8A5A36] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-[var(--radius-button)] bg-bg-surface-2 text-secondary flex items-center justify-center shrink-0">
                 <Flame className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <p className="font-display text-sm font-bold text-[#201F1C]">
+                <p className="font-display text-sm font-bold text-text-high">
                   Aucune vente enregistrée sur les 30 derniers jours.
                 </p>
-                <p className="font-body text-xs text-[#78716C] mt-0.5">
+                <p className="font-body text-xs text-text-medium mt-0.5">
                   Le classement est calculé uniquement à partir des commandes payées ou confirmées.
                 </p>
               </div>
@@ -415,7 +415,7 @@ export function MarketHomeView({
             <button
               type="button"
               onClick={onGoBestSellers}
-              className="rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold text-[#201F1C] hover:border-[#C08A2E] active:scale-[0.97] transition-[border-color,transform] duration-150 shrink-0 cursor-pointer"
+              className="rounded-[var(--radius-button)] border border-border bg-bg-surface-2 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold text-text-high hover:border-primary active:scale-[0.97] transition-[border-color,transform] duration-150 shrink-0 cursor-pointer"
             >
               Ouvrir le classement
             </button>
@@ -433,7 +433,7 @@ export function MarketHomeView({
                   onToggleWishlist={onToggleWishlist}
                   onSelect={onSelectProduct}
                 />
-                <p className="font-mono-tabular text-[11px] text-[#78716C] px-1 truncate">
+                <p className="font-mono-tabular text-[11px] text-text-medium px-1 truncate">
                   #{entry.rank} · {entry.quantitySold}{' '}
                   {entry.quantitySold > 1 ? 'vendues' : 'vendue'} ·{' '}
                   {formatPriceFcfa(entry.revenueFcfa)}
@@ -444,12 +444,12 @@ export function MarketHomeView({
         )}
       </section>
 
-      {/* Aperçu du catalogue par univers */}
+      {/* Aperçu du catalogue */}
       <section aria-labelledby="heading-all-items" className="space-y-4">
         <div className="flex items-center justify-between gap-4">
           <h2
             id="heading-all-items"
-            className="font-display text-lg sm:text-xl font-bold text-[#201F1C]"
+            className="font-display text-lg sm:text-xl font-bold text-text-high"
           >
             Toutes les pièces ({condition === 'frip' ? 'Frip' : 'Neuf'})
           </h2>
@@ -457,7 +457,7 @@ export function MarketHomeView({
             type="button"
             data-testid="home-see-all-condition"
             onClick={onGoCatalogueByCondition}
-            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer"
+            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-secondary hover:text-text-high cursor-pointer"
           >
             <span>Tout voir ({displayPool.length})</span>
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -481,26 +481,26 @@ export function MarketHomeView({
             <button
               type="button"
               onClick={onGoCatalogueByCondition}
-              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E7E2D9] bg-white px-5 py-2.5 min-h-[44px] sm:min-h-0 text-xs sm:text-sm font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] border border-border bg-bg-surface-1 px-5 py-2.5 min-h-[44px] sm:min-h-0 text-xs sm:text-sm font-display font-semibold text-text-high hover:border-primary active:scale-[0.97] transition-[border-color,transform] duration-150 cursor-pointer"
             >
               <span>Voir les {displayPool.length} pièces du catalogue</span>
-              <ChevronRight className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
+              <ChevronRight className="w-4 h-4 text-secondary" aria-hidden="true" />
             </button>
           </div>
         )}
       </section>
 
       {/* Mon Dressing & Retrait Express */}
-      <section className="overflow-hidden rounded-2xl border border-[#E7E2D9] bg-[#F5F3EF] grid grid-cols-1 md:grid-cols-12 items-stretch">
+      <section className="overflow-hidden rounded-[var(--radius-card)] border border-border bg-bg-surface-1 grid grid-cols-1 md:grid-cols-12 items-stretch shadow-layer-sm">
         <div className="md:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center space-y-4">
-          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-[#8A5A36]">
-            <MapPin className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
+            <MapPin className="w-4 h-4 text-primary" aria-hidden="true" />
             <span>Mon Dressing &amp; Points Relais Bénin</span>
           </div>
-          <h2 className="font-display text-xl sm:text-2xl font-bold text-[#201F1C]">
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-text-high">
             Vos tailles sauvegardées, alertes de retour en stock et retrait gratuit
           </h2>
-          <p className="font-body text-sm text-[#44403C] max-w-xl">
+          <p className="font-body text-sm text-text-medium max-w-xl">
             Enregistrez vos mensurations dans Mon Dressing, repérez les pièces près de votre quartier et commandez en 3 étapes avec Mobile Money et reçu QR.
           </p>
 
@@ -508,14 +508,14 @@ export function MarketHomeView({
             <button
               type="button"
               onClick={onGoAccount}
-              className="rounded-[10px] bg-[#8A5A36] px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs sm:text-sm font-display font-semibold text-[#FDFCFB] hover:bg-[#74492A] active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
+              className="rounded-[var(--radius-button)] bg-primary px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs sm:text-sm font-display font-semibold text-[#2B211B] hover:bg-accent active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
             >
               Ouvrir Mon Dressing
             </button>
             <button
               type="button"
               onClick={onGoCatalogueAll}
-              className="rounded-[10px] border border-[#E7E2D9] bg-white px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs sm:text-sm font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 cursor-pointer"
+              className="rounded-[var(--radius-button)] border border-border bg-bg-surface-2 px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs sm:text-sm font-display font-semibold text-text-high hover:border-primary active:scale-[0.97] transition-[border-color,transform] duration-150 cursor-pointer"
             >
               Filtrer près de chez moi
             </button>

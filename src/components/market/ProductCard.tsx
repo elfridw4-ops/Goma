@@ -35,14 +35,14 @@ export function ProductCard({
 
   return (
     <article
-      className={`group relative flex flex-col rounded-xl border border-[#E7E2D9] bg-white overflow-hidden transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#C08A2E] hover:shadow-layer-sm ${className}`}
+      className={`group relative flex flex-col rounded-[var(--radius-card)] border border-border bg-bg-surface-1 overflow-hidden transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-layer-sm ${className}`}
     >
-      <div className="relative aspect-[4/5] w-full bg-[#F5F3EF] overflow-hidden">
+      <div className="relative aspect-[4/5] w-full bg-bg-surface-2 overflow-hidden">
         <button
           type="button"
           onClick={() => onSelect(product)}
           aria-label={`Voir ${product.name} à ${formatPriceFcfa(product.priceFcfa)}`}
-          className="w-full h-full block focus-visible:outline-2 focus-visible:outline-[#8A5A36] cursor-pointer"
+          className="w-full h-full block focus-visible:outline-2 focus-visible:outline-primary cursor-pointer"
         >
           <ResilientImage
             src={product.images[0]}
@@ -59,10 +59,10 @@ export function ProductCard({
         <span
           className={`pointer-events-none absolute top-2 left-2 rounded-md px-2 py-0.5 font-mono-tabular text-[10px] font-semibold tracking-wide ${
             isOutOfStock
-              ? 'bg-[#2B211B] text-[#FDFCFB]'
+              ? 'bg-[#1A120D] text-[#FBF7EF]'
               : product.isUniquePiece
-                ? 'bg-[#2B211B]/85 text-[#F2E9DA]'
-                : 'bg-[#8A5A36]/90 text-[#FDFCFB]'
+                ? 'bg-[#2B211B]/88 text-[#F2E9DA]'
+                : 'bg-[#7A5B45]/92 text-[#FBF7EF]'
           }`}
         >
           {statusLabel}
@@ -71,9 +71,9 @@ export function ProductCard({
         {typeof distanceKm === 'number' && Number.isFinite(distanceKm) && (
           <span
             data-testid="product-card-distance"
-            className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-md bg-[#FDFCFB]/92 border border-[#E7E2D9] px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-[#2B211B]"
+            className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-md bg-bg-surface-1/95 border border-border px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-text-high"
           >
-            <MapPin className="w-2.5 h-2.5 text-[#B4533C]" aria-hidden="true" />
+            <MapPin className="w-2.5 h-2.5 text-error" aria-hidden="true" />
             <span>à {formatDistanceKm(distanceKm)}</span>
           </span>
         )}
@@ -90,12 +90,12 @@ export function ProductCard({
             aria-pressed={isWishlisted}
             className={`absolute top-1.5 right-1.5 w-11 h-11 sm:w-9 sm:h-9 rounded-lg border flex items-center justify-center active:scale-[0.95] transition-[background-color,border-color,transform] duration-150 cursor-pointer ${
               isWishlisted
-                ? 'glass-surface-toast border-[#C08A2E] text-[#D4973B]'
-                : 'glass-surface-light border-[#E7E2D9] text-[#2B211B] hover:bg-[#FDFCFB]'
+                ? 'glass-surface-toast border-primary text-[#D4A574]'
+                : 'glass-surface-light border-border text-text-high hover:bg-bg-surface-1'
             }`}
           >
             <Heart
-              className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${isWishlisted ? 'fill-[#D4973B]' : ''}`}
+              className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${isWishlisted ? 'fill-[#D4A574]' : ''}`}
               aria-hidden="true"
             />
           </button>
@@ -105,27 +105,27 @@ export function ProductCard({
       <button
         type="button"
         onClick={() => onSelect(product)}
-        className="p-3 sm:p-3.5 flex flex-col gap-1.5 w-full text-left focus-visible:outline-2 focus-visible:outline-[#8A5A36] cursor-pointer"
+        className="p-3 sm:p-3.5 flex flex-col gap-1.5 w-full text-left focus-visible:outline-2 focus-visible:outline-primary cursor-pointer"
       >
         <div className="flex items-center justify-between gap-2 w-full">
-          <span className="inline-block rounded-md bg-[#C08A2E] px-2 py-0.5 font-mono-tabular text-xs font-bold text-[#201F1C] whitespace-nowrap shrink-0">
+          <span className="inline-block rounded-md bg-primary px-2 py-0.5 font-mono-tabular text-xs font-bold text-[#2B211B] whitespace-nowrap shrink-0">
             {formatPriceFcfa(product.priceFcfa)}
           </span>
-          <span className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#78716C] truncate">
+          <span className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] text-text-medium truncate">
             <span
               aria-hidden="true"
-              className="w-2.5 h-2.5 rounded-full border border-[#201F1C]/20 shrink-0"
+              className="w-2.5 h-2.5 rounded-full border border-text-high/25 shrink-0"
               style={colorSwatchStyle}
             />
             <span>{product.sizes[0]}</span>
           </span>
         </div>
 
-        <h3 className="font-display text-sm font-bold text-[#201F1C] truncate w-full">
+        <h3 className="font-display text-sm font-bold text-text-high truncate w-full">
           {product.name}
         </h3>
 
-        <div className="flex items-center justify-between gap-2 text-[11px] text-[#78716C] w-full">
+        <div className="flex items-center justify-between gap-2 text-[11px] text-text-medium w-full">
           <span className="font-body truncate">{product.segment} · {colorName}</span>
           <span
             translate="no"

@@ -1,16 +1,17 @@
 # Charte Graphique — Goma — Delano Collection
 
-> Système visuel « Argile & Moutarde » : éditorial artisanal béninois alliant chaleur de la terre cuite, sobriété typographique et lisibilité e-commerce sur mobile et desktop — distinct du nuancier produit multicolore des articles vendus sur la marketplace.
+> Système visuel « Argile & Moutarde » : éditorial artisanal béninois alliant chaleur de la terre cuite, sobriété typographique et lisibilité e-commerce sur mobile et desktop — compatible Mode Clair (`:root`) et Mode Sombre (`@media (prefers-color-scheme: dark)` + `.dark`), distinct du nuancier produit multicolore des articles vendus sur la marketplace.
 
-**Version :** 1.1  
-**Thème :** light (`#FDFCFB` canvas principal)  
+**Version :** 1.3  
+**Thème par défaut :** Mode Clair (`:root` actif par défaut sans bascule automatique de l'OS)  
+**Contrôle du thème :** Réservé à l'espace Mon Dressing / Paramètres (`/market/account`), sans bouton de changement sur la page d'accueil ni dans l'en-tête  
 **Dernière mise à jour :** 02/12/2026
 
 ---
 
 ## Table des matières
 
-- [6.7.1 — Couleurs & Nuancier Produits](#671--couleurs--nuancier-produits)
+- [6.7.1 — Couleurs, Variables CSS & Nuancier Produits](#671--couleurs-variables-css--nuancier-produits)
 - [6.7.2 — Typographie](#672--typographie)
 - [6.7.3 — Espacement](#673--espacement)
 - [6.7.4 — Border Radius](#674--border-radius)
@@ -23,35 +24,35 @@
 - [6.7.11 — Layout](#6711--layout)
 - [6.7.12 — Do's & Don'ts](#6712--dos--donts)
 - [6.7.13 — Accessibilité](#6713--accessibilité)
-- [Tokens CSS — Quick Start](#tokens-css--quick-start)
+- [Tokens CSS — Configuration Complète & Tailwind v4](#tokens-css--configuration-complète--tailwind-v4)
 - [Éléments à Définir](#éléments-à-définir)
 
 ---
 
-### 6.7.1 — Couleurs & Nuancier Produits
+### 6.7.1 — Couleurs, Variables CSS & Nuancier Produits
 
-#### A. Palette de marque & UI (« Argile & Moutarde »)
+#### A. Palette de marque & UI (« Argile & Moutarde » en Clair & Sombre)
 
 > **Principe fondamental :** La palette **Argile & Moutarde** habille exclusivement l'identité de marque Goma et son interface utilisateur (navigation, boutons, cadres, bannières, badges d'état). **Elle ne restreint jamais les couleurs réelles des articles** (neufs ou friperie) mis en vente sur la plateforme.
 
-Source directe : `src/index.css` (`@theme` et `:root`).
+Source directe : `src/index.css` (`:root`, `@media (prefers-color-scheme: dark)`, `.dark`, `@theme`).
 
-| Nom sémantique | Valeur hex | Token CSS | Rôle primaire | Restrictions | Niveau |
-|---|---|---|---|---|---|
-| **Argile (Primary)** | `#8A5A36` | `--color-primary` / `--color-focus` | Couleur d'action éditoriale, focus ring, liens actifs | Ne pas utiliser sur fond sombre sans contraste vérifié | Principale |
-| **Argile Profond (Hover)** | `#74492A` | `--color-primary-hover` | État survol des actions principales | Réservé aux interactions hover/active | Principale |
-| **Terre d'Ombre (Secondary)** | `#2B211B` | `--color-secondary` / `--bg-umber` | CTA sombres, barre d'annonce, header/footer sombres, `theme-color` | Ne pas surcharger de grands paragraphes en body clair | Principale |
-| **Moutarde (Accent)** | `#C08A2E` | `--color-accent` | Boutons CTA marketplace, badges prix FCFA, repères visuels d'état | En texte sombre `#201F1C` sur fond Moutarde ; pas en texte fin clair sur `#FDFCFB` | Secondaire |
-| **Moutarde Chaude** | `#D4973B` | `--color-accent-warm` | Hover des CTA Moutarde, icônes favoris et accents chauds | Usage décoratif ou bouton avec texte `#201F1C` | Décorative |
-| **Terre Battue (Clay)** | `#7A5B45` / `#5C4433` | `--color-clay` | Sous-titres chaleureux, icônes secondaires, libellés de filtres | Préférer `#5C4433` pour les petits libellés lisibles | Secondaire |
-| **Sable (Sand)** | `#F2E9DA` | `--color-sand` / `--bg-sand` | Cartes éditoriales, fonds de mise en avant, filtres sélectionnés | Poser du texte `#2B211B` ou `#5C4433` dessus (éviter `#78716C` fin) | Secondaire |
-| **Lin Blanc (Canvas)** | `#FDFCFB` | `--color-canvas` / `--bg-canvas` | Fond global de l'application (`html`, `body`) | Fond neutre unique de base | Principale |
-| **Surface Pure (+1)** | `#FFFFFF` | `--color-surface-1` / `--bg-surface-1` | Cartes produits, champs de formulaire, modales | Toujours délimité par `--color-border` ou élévation | Principale |
-| **Surface Pierre (+2)** | `#F5F3EF` | `--color-surface-2` / `--bg-surface-2` | Zones secondaires, onglets inactifs, fonds d'attente image | Usage de regroupement léger | Secondaire |
-| **Bordure Grès** | `#E7E2D9` | `--color-border` | Séparateurs fins 1px, bordures d'inputs et cartes | Ne pas épaissir au-delà de `2px` hors focus | Décorative |
-| **Encre Sombre (Text High)** | `#201F1C` | `--color-text-high` / `--text-high` | Titres principaux et texte courant prioritaire | Réservé aux fonds clairs / Moutarde | Principale |
-| **Encre Moyenne (Text Medium)** | `#44403C` | `--color-text-medium` / `--text-medium` | Descriptions éditoriales, métadonnées secondaires | Réservé aux fonds `#FDFCFB` / `#FFFFFF` | Secondaire |
-| **Pierre Muted (Text Muted)** | `#78716C` | `--color-text-muted` / `--text-muted` | Libellés tertiaires, placeholders, horodatages | Ne pas utiliser pour les CTA ni textes critiques | Secondaire |
+| Token CSS | Mode Clair (`:root`) | Mode Sombre (`.dark` / `@media dark`) | Rôle sémantique | Règle de contraste & Accessibilité |
+|---|---|---|---|---|
+| `--bg-canvas` | `#F2E9DA` (Sable chaud) | `#1A120D` (Terre d'ombre nuit) | Fond global de l'application (`html`, `body`) | Contraste d'arrière-plan universel |
+| `--bg-surface-1` | `#FBF7EF` (Écru doux) | `#2B211B` (Brun profond) | Cartes, volets latéraux, modales, conteneurs | Délimité par `--color-border` |
+| `--bg-surface-2` | `#F0E6D6` (Sable dense) | `#3B2D23` (Brun grès) | Inputs, panneaux de filtres, puces, zones d'attente | Surélévation subtile sur surface 1 |
+| `--color-primary` | `#C08A2E` (Moutarde d'or) | `#D4A574` (Terre cuite dorée) | Actions d'accentuation, focus ring, pastilles actives | Ne pas poser en texte fin sur fond clair (utiliser `text-secondary` en clair) |
+| `--color-secondary` | `#7A5B45` (Terre cuite) | `#A98A70` (Argile chamoisée) | Textes d'accentuation, labels de sections, icônes | Ratio >= 4.5:1 sur les surfaces correspondantes |
+| `--color-accent` | `#D4A574` (Argile douce) | `#E9C88F` (Moutarde lumineuse) | Survol des boutons primaires, rehauts | Réservé aux états actifs/survol et repères |
+| `--color-border` | `#E4D9C6` (Grès clair) | `#453528` (Brun ombré) | Bordures fines 1px des cartes, inputs, séparateurs | Toujours visible pour délimiter les zones interactives |
+| `--text-high` | `#2B211B` (Brun noir encre) | `#F2E9DA` (Sable lumineux) | Titres principaux (`h1`, `h2`), texte prioritaire | Ratio WCAG AAA (> 10:1) |
+| `--text-medium` | `#5A4433` (Brun terre) | `#C7B49E` (Sable moyen) | Corps de texte, descriptions, labels de formulaires | Ratio WCAG AA (> 4.8:1) |
+| `--text-muted` | `#9C8B78` (Pierre ocrée) | `#8D7A66` (Argile atténuée) | Placeholders, métadonnées secondaires, séparateurs | Réservé aux éléments non critiques |
+| `--status-success` | `#4E7C5B` | `#6FA87E` | Commandes livrées, stocks vérifiés, badges actifs | Conforme WCAG AA |
+| `--status-warning` | `#C08A2E` | `#D4A574` | Alertes de stock, retraits en attente | Conforme WCAG AA |
+| `--status-error` | `#B5432E` | `#D4654A` | Erreurs formulaires, annulations, alertes sécurité | Conforme WCAG AA |
+| `--status-info` | `#7A5B45` | `#A98A70` | Conseils livraison, informations neutres | Conforme WCAG AA |
 
 #### B. Nuancier Produits Multicolore (23 teintes & détection couleur)
 
@@ -287,24 +288,44 @@ Chargée via Google Fonts dans `index.html` et exposée dans `src/index.css` :
 
 ---
 
-## Tokens CSS — Quick Start
+## Tokens CSS — Configuration Complète & Tailwind v4
+
+### Variables CSS (`:root` Clair & Mode Sombre)
 
 ```css
 :root {
-  --bg-canvas: #FDFCFB;
-  --bg-surface-1: #FFFFFF;
-  --bg-surface-2: #F5F3EF;
-  --bg-sand: #F2E9DA;
-  --bg-umber: #2B211B;
-  --color-primary: #8A5A36;
-  --color-secondary: #2B211B;
-  --color-accent: #C08A2E;
-  --color-clay: #7A5B45;
-  --color-border: #E7E2D9;
-  --color-focus: #8A5A36;
-  --text-high: #201F1C;
-  --text-medium: #44403C;
-  --text-muted: #78716C;
+  --bg-canvas: #F2E9DA;
+  --bg-surface-1: #FBF7EF;
+  --bg-surface-2: #F0E6D6;
+  --color-primary: #C08A2E;
+  --color-secondary: #7A5B45;
+  --color-accent: #D4A574;
+  --color-border: #E4D9C6;
+  --text-high: #2B211B;
+  --text-medium: #5A4433;
+  --text-muted: #9C8B78;
+  --status-success: #4E7C5B;
+  --status-warning: #C08A2E;
+  --status-error: #B5432E;
+  --status-info: #7A5B45;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --radius-button: 12px;
+  --radius-card: 18px;
+  --radius-input: 12px;
+  --radius-badge: 9999px;
+  --radius-modal: 24px;
+  --font-display: 'Bricolage Grotesque', sans-serif;
+  --font-body: 'Source Serif 4', serif;
+  --shadow-sm: 0 1px 2px 0 rgba(43, 33, 27, 0.06), 0 1px 3px 1px rgba(43, 33, 27, 0.04);
+  --shadow-md: 0 4px 8px -2px rgba(43, 33, 27, 0.08), 0 2px 4px -2px rgba(43, 33, 27, 0.06);
+  --shadow-lg: 0 12px 24px -4px rgba(43, 33, 27, 0.12), 0 4px 8px -4px rgba(43, 33, 27, 0.08);
   --z-background: 0;
   --z-default: 1;
   --z-sticky: 100;
@@ -312,6 +333,89 @@ Chargée via Google Fonts dans `index.html` et exposée dans `src/index.css` :
   --z-modal: 300;
   --z-toast: 400;
 }
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --bg-canvas: #1A120D;
+    --bg-surface-1: #2B211B;
+    --bg-surface-2: #3B2D23;
+    --color-primary: #D4A574;
+    --color-secondary: #A98A70;
+    --color-accent: #E9C88F;
+    --color-border: #453528;
+    --text-high: #F2E9DA;
+    --text-medium: #C7B49E;
+    --text-muted: #8D7A66;
+    --status-success: #6FA87E;
+    --status-warning: #D4A574;
+    --status-error: #D4654A;
+    --status-info: #A98A70;
+    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.2);
+    --shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, 0.5), 0 4px 8px -4px rgba(0, 0, 0, 0.4);
+  }
+}
+
+.dark {
+  --bg-canvas: #1A120D;
+  --bg-surface-1: #2B211B;
+  --bg-surface-2: #3B2D23;
+  --color-primary: #D4A574;
+  --color-secondary: #A98A70;
+  --color-accent: #E9C88F;
+  --color-border: #453528;
+  --text-high: #F2E9DA;
+  --text-medium: #C7B49E;
+  --text-muted: #8D7A66;
+  --status-success: #6FA87E;
+  --status-warning: #D4A574;
+  --status-error: #D4654A;
+  --status-info: #A98A70;
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, 0.5), 0 4px 8px -4px rgba(0, 0, 0, 0.4);
+}
+```
+
+### Configuration Tailwind CSS v4 (`@theme`)
+
+```css
+@theme {
+  --color-bg-canvas: var(--bg-canvas);
+  --color-bg-surface-1: var(--bg-surface-1);
+  --color-bg-surface-2: var(--bg-surface-2);
+  --color-primary: var(--color-primary);
+  --color-secondary: var(--color-secondary);
+  --color-accent: var(--color-accent);
+  --color-border: var(--color-border);
+  --color-text-high: var(--text-high);
+  --color-text-medium: var(--text-medium);
+  --color-text-muted: var(--text-muted);
+  --color-success: var(--status-success);
+  --color-warning: var(--status-warning);
+  --color-error: var(--status-error);
+  --color-info: var(--status-info);
+  --spacing-1: var(--space-1);
+  --spacing-2: var(--space-2);
+  --spacing-3: var(--space-3);
+  --spacing-4: var(--space-4);
+  --spacing-6: var(--space-6);
+  --spacing-8: var(--space-8);
+  --spacing-12: var(--space-12);
+  --spacing-16: var(--space-16);
+  --radius-button: var(--radius-button);
+  --radius-card: var(--radius-card);
+  --radius-input: var(--radius-input);
+  --radius-badge: var(--radius-badge);
+  --radius-modal: var(--radius-modal);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
 ```
 
 ---
@@ -319,4 +423,7 @@ Chargée via Google Fonts dans `index.html` et exposée dans `src/index.css` :
 ## Éléments à Définir
 
 - [x] Compléter l'état `loading` des visuels produit (implémenté via micro-aperçu LQIP + `.goma-skeleton-shimmer` dans `ResilientImage.tsx`).
-- [ ] Formaliser des variables CSS nommées pour les espacements (`--space-*`) et rayons (`--radius-*`) si un design system multi-apps est extrait ultérieurement.
+- [x] Formaliser les variables CSS complètes pour le Mode Clair et le Mode Sombre (`:root`, `@media dark`, `.dark`, `@theme`).
+- [x] Implémenter le sélecteur de thème 3-voies (`Système`, `Clair`, `Sombre`) avec persistance `localStorage` et script zero-FOUC dans `index.html`.
+- [x] Conserver le spectre 23 couleurs indépendant des produits sur le catalogue et les filtres.
+
