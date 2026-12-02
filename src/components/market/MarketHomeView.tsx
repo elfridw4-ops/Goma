@@ -283,7 +283,13 @@ export function MarketHomeView({
                   idx === SEGMENTS.length - 1 ? 'col-span-2 sm:col-span-2 lg:col-span-1' : ''
                 }`}
               >
-                <div className="aspect-[4/3] w-full bg-[#F5F3EF] overflow-hidden">
+                <div
+                  className={`${
+                    idx === SEGMENTS.length - 1
+                      ? 'aspect-[2/1] lg:aspect-[4/3]'
+                      : 'aspect-[4/3]'
+                  } w-full bg-[#F5F3EF] overflow-hidden`}
+                >
                   <ResilientImage
                     src={visual.imageUrl}
                     sizes="(max-width: 639px) 50vw, 18vw"
@@ -438,7 +444,7 @@ export function MarketHomeView({
         )}
       </section>
 
-      {/* Toutes les pièces */}
+      {/* Aperçu du catalogue par univers */}
       <section aria-labelledby="heading-all-items" className="space-y-4">
         <div className="flex items-center justify-between gap-4">
           <h2
@@ -453,13 +459,13 @@ export function MarketHomeView({
             onClick={onGoCatalogueByCondition}
             className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-0 px-1 font-display text-xs sm:text-sm font-semibold text-[#8A5A36] hover:text-[#2B211B] cursor-pointer"
           >
-            <span>Tout voir</span>
+            <span>Tout voir ({displayPool.length})</span>
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 contain-grid">
-          {displayPool.map((product) => (
+          {displayPool.slice(0, 8).map((product) => (
             <ProductCard
               key={`all-${product.id}`}
               product={product}
@@ -469,6 +475,19 @@ export function MarketHomeView({
             />
           ))}
         </div>
+
+        {displayPool.length > 8 && (
+          <div className="pt-2 flex justify-center">
+            <button
+              type="button"
+              onClick={onGoCatalogueByCondition}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E7E2D9] bg-white px-5 py-2.5 min-h-[44px] sm:min-h-0 text-xs sm:text-sm font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 cursor-pointer"
+            >
+              <span>Voir les {displayPool.length} pièces du catalogue</span>
+              <ChevronRight className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Mon Dressing & Retrait Express */}

@@ -44,6 +44,10 @@ export function PWAInstallButton({
     return isIOS ? 'Installer sur iOS…' : 'Installer l’application…';
   };
 
+  const hasCustomDisplay = /\b(?:[a-z]+:)?(?:hidden|block|inline-block|flex|inline-flex|grid)\b/.test(
+    className,
+  );
+
   const renderButton = () => {
     if (variant === 'account') {
       return (
@@ -67,7 +71,7 @@ export function PWAInstallButton({
         <button
           type="button"
           onClick={() => void handleAction()}
-          className={`min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 font-body text-xs text-[#78716C] hover:text-[#201F1C] transition-colors duration-150 ease-out cursor-pointer ${className}`}
+          className={`min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 font-body text-xs text-[#F2E9DA]/80 hover:text-[#FDFCFB] transition-colors duration-150 ease-out cursor-pointer ${className}`}
         >
           <Download className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
           <span>{getButtonText()}</span>
@@ -79,7 +83,7 @@ export function PWAInstallButton({
       <button
         type="button"
         onClick={() => void handleAction()}
-        className={`inline-flex items-center gap-1.5 rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out cursor-pointer ${className}`}
+        className={`${hasCustomDisplay ? '' : 'inline-flex '}items-center gap-1.5 rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out cursor-pointer ${className}`}
       >
         <Download className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
         <span>{getButtonText()}</span>

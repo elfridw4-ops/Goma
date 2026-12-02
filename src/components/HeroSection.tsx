@@ -103,11 +103,11 @@ export function HeroSection({
         </div>
 
         <div className="pt-6 border-t border-[#F2E9DA]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#F2E9DA]/85">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-body">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-6 gap-y-1.5 font-body">
             <span>Neuf &amp; Friperie 1er choix</span>
-            <span aria-hidden="true" className="text-[#F2E9DA]/40">·</span>
+            <span aria-hidden="true" className="hidden sm:inline text-[#F2E9DA]/40">·</span>
             <span>Mode, Chaussures, Sacs &amp; Bijoux</span>
-            <span aria-hidden="true" className="text-[#F2E9DA]/40">·</span>
+            <span aria-hidden="true" className="hidden sm:inline text-[#F2E9DA]/40">·</span>
             <span>Cotonou &amp; Abomey-Calavi</span>
           </div>
 

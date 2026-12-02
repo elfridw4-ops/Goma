@@ -21,6 +21,7 @@ import {
 import {
   applyOrderStockDecrement,
   computeBestSellers,
+  getNewArrivalProducts,
   isProductNewArrival,
 } from './catalogHelpers';
 
@@ -306,6 +307,15 @@ test('isProductNewArrival strictly honors publishedAt < 14 days and ignores upda
   assert.equal(isProductNewArrival(recentProd, nowMs), true);
   assert.equal(isProductNewArrival(oldEditedProd, nowMs), false);
   assert.equal(isProductNewArrival(archivedRecentProd, nowMs), false);
+
+  const fripNew = getNewArrivalProducts(
+    INITIAL_PRODUCTS.filter((p) => p.condition === 'frip'),
+  );
+  const neufNew = getNewArrivalProducts(
+    INITIAL_PRODUCTS.filter((p) => p.condition === 'neuf'),
+  );
+  assert.ok(fripNew.length > 0);
+  assert.ok(neufNew.length > 0);
 });
 
 test('computeBestSellers aggregates real valid orders, excludes cancelled/refunded, computes delta and Top 50', () => {

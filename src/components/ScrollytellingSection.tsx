@@ -28,6 +28,7 @@ function ChapterVisualStage({
       >
         <ResilientImage
           src={INITIAL_PRODUCTS[0].images[0]}
+          priority={!compact}
           sizes="(max-width: 1023px) 100vw, 42vw"
           alt={INITIAL_PRODUCTS[0].name}
           className="absolute inset-0 w-full h-full object-cover"
@@ -59,6 +60,7 @@ function ChapterVisualStage({
             >
               <ResilientImage
                 src={item.images[0]}
+                priority={!compact}
                 sizes="(max-width: 1023px) 50vw, 22vw"
                 alt={item.name}
                 className="absolute inset-0 w-full h-full object-cover"
@@ -93,6 +95,7 @@ function ChapterVisualStage({
     >
       <ResilientImage
         src={INITIAL_PRODUCTS[7].images[0]}
+        priority={!compact}
         sizes="(max-width: 1023px) 100vw, 42vw"
         alt={INITIAL_PRODUCTS[7].name}
         className="absolute inset-0 w-full h-full object-cover"
@@ -191,8 +194,7 @@ export function ScrollytellingSection() {
     <section
       id="parcours"
       ref={containerRef}
-      className="relative py-14 sm:py-28 bg-[#F2E9DA]/45 border-y border-[#E7E2D9]"
-      style={{ minHeight: 'auto' }}
+      className="scroll-mt-24 relative py-14 sm:py-24 bg-[#F2E9DA]/45 border-y border-[#E7E2D9]"
     >
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
         <div className="max-w-xl mb-6 sm:mb-14 lg:mb-16">
@@ -293,7 +295,7 @@ export function ScrollytellingSection() {
         </div>
 
         {/* --- DESKTOP VIEW: High-end scrollytelling pinning with sticky stage --- */}
-        <div className="hidden lg:grid grid-cols-12 gap-16 items-start" style={{ minHeight: '220vh' }}>
+        <div className="hidden lg:grid grid-cols-12 gap-16 items-start">
           {/* Sticky left visual container */}
           <div className="col-span-5 sticky top-28 h-[calc(100vh-8rem)] flex flex-col justify-center">
             <div className="flex gap-6 items-stretch">
@@ -349,7 +351,7 @@ export function ScrollytellingSection() {
           </div>
 
           {/* Scrolling right chapters */}
-          <div className="col-span-7 space-y-[70vh] pb-[30vh]">
+          <div className="col-span-7 space-y-[40vh] py-8">
             {STORY_CHAPTERS.map((chapter, idx) => {
               const isCurrent = shouldReduceMotion || idx === activeIndex;
               return (

@@ -39,7 +39,7 @@ export function VitrineUniversSection({
   onEnterMarketplace,
 }: VitrineUniversSectionProps) {
   return (
-    <section id="univers" className="py-20 sm:py-28 bg-[#FDFCFB]">
+    <section id="univers" className="scroll-mt-24 py-20 sm:py-28 bg-[#FDFCFB]">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-[#E7E2D9] mb-12">
           <div className="max-w-xl">

@@ -64,10 +64,15 @@ export function derivePickupPointId(shopId: string): string {
   return 'relay-delano-haie-vive';
 }
 
-// Deterministic baseline timestamps relative to the catalog release epoch so built-in
-// products preserve clean new-arrival (<14d) vs archive-age (>14d) filtering even before seeding.
-const DEFAULT_RECENT_PUBLISHED_ISO = '2026-11-18T10:00:00.000Z';
-const DEFAULT_OLDER_PUBLISHED_ISO = '2026-10-10T10:00:00.000Z';
+// Horodatage de référence relatif pour les fiches intégrées sans date explicite :
+// les pièces marquées isNewArrival restent dans la fenêtre de 14 jours sans jamais
+// fausser le filtrage strict de `publishedAt` sur les articles Firestore ou de test.
+const DEFAULT_RECENT_PUBLISHED_ISO = new Date(
+  Date.now() - 3 * MS_PER_DAY,
+).toISOString();
+const DEFAULT_OLDER_PUBLISHED_ISO = new Date(
+  Date.now() - 45 * MS_PER_DAY,
+).toISOString();
 
 export function normalizeProduct(product: Product): Product {
   const status = product.status ?? 'published';

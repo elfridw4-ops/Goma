@@ -40,6 +40,7 @@ import { VitrineHeader } from './components/vitrine/VitrineHeader';
 import { HeroSection } from './components/HeroSection';
 import { VitrineUniversSection } from './components/vitrine/VitrineUniversSection';
 import { ScrollytellingSection } from './components/ScrollytellingSection';
+import { VitrineMaisonsSection } from './components/vitrine/VitrineMaisonsSection';
 import { ConversionFooter } from './components/ConversionFooter';
 import { MarketHeader } from './components/market/MarketHeader';
 import { MarketBottomNav } from './components/market/MarketBottomNav';
@@ -1127,6 +1128,16 @@ export default function App() {
           />
           <VitrineUniversSection onEnterMarketplace={handleEnterMarketplace} />
           <ScrollytellingSection />
+          <VitrineMaisonsSection
+            shops={shops}
+            onSelectShop={(shopId) => {
+              setCatalogueConditionFilter('all');
+              setCatalogueFilterMode('all');
+              setSelectedSegment('Tous');
+              navigate({ view: 'market-catalogue', shopId, filter: 'all' });
+            }}
+            onEnterMarketplace={handleEnterMarketplace}
+          />
         </main>
 
         <ConversionFooter onEnterMarketplace={handleEnterMarketplace} />
