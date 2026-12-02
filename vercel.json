@@ -10,11 +10,25 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
     {
-      "source": "/((?!api/|assets/|src/|optimized/|uploads/|og/|sw\\.js|workbox-|favicon|icon|pwa-|apple-touch|site\\.webmanifest|manifest\\.json|og-image|robots\\.txt|sitemap\\.xml|llms).*)",
+      "source": "/((?!api/|assets/|src/|optimized/|uploads/|og/|sw\\.js|workbox-|favicon|icon|pwa-|apple-touch|site\\.webmanifest|manifest\\.webmanifest|manifest\\.json|og-image|robots\\.txt|sitemap\\.xml|llms).*)",
       "destination": "/api/render?__path=/$1"
     }
   ],
   "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" },
+        { "key": "Service-Worker-Allowed", "value": "/" }
+      ]
+    },
+    {
+      "source": "/(site\\.webmanifest|manifest\\.webmanifest|manifest\\.json)",
+      "headers": [
+        { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
+    },
     {
       "source": "/optimized/(.*)",
       "headers": [

@@ -13,6 +13,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        manifestFilename: 'site.webmanifest',
         includeAssets: [
           'favicon.ico',
           'favicon-16x16.png',
@@ -31,13 +32,16 @@ export default defineConfig(() => {
           name: 'Goma — Delano Collection',
           short_name: 'Goma',
           description:
-            'Marketplace de vêtements et accessoires au Bénin : pièces neuves d’atelier, friperie 1er choix et conseiller IA en FCFA.',
+            'Marketplace de vêtements et accessoires au Bénin : pièces neuves d’atelier, friperie 1er choix et points relais en FCFA.',
           theme_color: '#2B211B',
           background_color: '#FDFCFB',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
+          orientation: 'portrait-primary',
           start_url: '/',
           scope: '/',
           lang: 'fr',
+          dir: 'ltr',
           categories: ['shopping', 'lifestyle'],
           icons: [
             {
@@ -59,12 +63,45 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            {
+              name: 'Catalogue',
+              short_name: 'Catalogue',
+              description: 'Parcourir les pièces neuves et friperie',
+              url: '/market/catalogue',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Mon Dressing',
+              short_name: 'Dressing',
+              description: 'Favoris, tailles préférées et alertes stock',
+              url: '/market/account',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Panier',
+              short_name: 'Panier',
+              description: 'Consulter vos articles et commander',
+              url: '/market/cart',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
+          screenshots: [
+            {
+              src: '/og-image.png',
+              sizes: '1200x630',
+              type: 'image/png',
+              form_factor: 'wide',
+              label: 'Goma — Delano Collection Marketplace Bénin',
+            },
+          ],
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: [
             '**/*.{js,css,html,ico,png,svg,woff,woff2,webp,jpg,jpeg,webmanifest}',
           ],
+          globIgnores: ['**/assets/aistudio/**'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/@/],
           runtimeCaching: [

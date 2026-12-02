@@ -67,7 +67,7 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
+define(['./workbox-b1bafff1'], (function (workbox) { 'use strict';
 
   self.skipWaiting();
   workbox.clientsClaim();
@@ -77,12 +77,13 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
    * See https://goo.gl/S9QRab
    */
   workbox.precacheAndRoute([{
-    "url": "index.html",
-    "revision": "0.gpcf513m1rg"
+    "url": "/index.html",
+    "revision": "0.56oq66rp8n"
   }], {});
   workbox.cleanupOutdatedCaches();
-  workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
-    allowlist: [/^\/$/]
+  workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("/index.html"), {
+    allowlist: [/^\/$/],
+    denylist: [/^\/api\//, /^\/@/]
   }));
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-stylesheets",
@@ -102,19 +103,19 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
       statuses: [0, 200]
     })]
   }), 'GET');
-  workbox.registerRoute(/\/(?:optimized\/images|uploads\/products)\/.*\.(?:webp|jpg|jpeg|png)$/i, new workbox.CacheFirst({
-    "cacheName": "goma-optimized-images",
+  workbox.registerRoute(/\/(?:optimized\/images|uploads\/products|src\/assets\/images|og\/images)\/.*\.(?:webp|jpg|jpeg|png|svg)$/i, new workbox.StaleWhileRevalidate({
+    "cacheName": "goma-product-and-atelier-images",
     plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 180,
+      maxEntries: 250,
       maxAgeSeconds: 2592000
     }), new workbox.CacheableResponsePlugin({
       statuses: [0, 200]
     })]
   }), 'GET');
-  workbox.registerRoute(/\/src\/assets\/images\/.*\.(?:webp|jpg|jpeg|png)$/i, new workbox.CacheFirst({
-    "cacheName": "goma-fallback-images",
+  workbox.registerRoute(/\.(?:png|jpg|jpeg|svg|webp|avif|ico|gif)$/i, new workbox.StaleWhileRevalidate({
+    "cacheName": "goma-all-images-cache",
     plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 60,
+      maxEntries: 300,
       maxAgeSeconds: 2592000
     }), new workbox.CacheableResponsePlugin({
       statuses: [0, 200]

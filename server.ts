@@ -418,7 +418,16 @@ async function startServer() {
 
   const setMediaCacheHeaders = (res: express.Response, filePath: string) => {
     const normalized = filePath.replace(/\\/g, '/');
-    if (
+    if (normalized.endsWith('/sw.js') || normalized.endsWith('/dev-sw.js')) {
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      res.setHeader('Service-Worker-Allowed', '/');
+    } else if (
+      normalized.endsWith('.webmanifest') ||
+      normalized.endsWith('/manifest.json')
+    ) {
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    } else if (
       normalized.includes('/optimized/images/') ||
       normalized.includes('/uploads/products/') ||
       normalized.includes('/assets/images/')

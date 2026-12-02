@@ -1,53 +1,96 @@
-import { useEffect, useState } from 'react';
-import { Download, RefreshCw, Smartphone, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Download, RefreshCw, Share, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from './usePWAInstall';
 
 export function PWABanner() {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [dismissed, setDismissed] = useState(() => {
-    return localStorage.getItem('goma_pwa_dismissed') === 'true';
+    try {
+      return localStorage.getItem('goma_pwa_dismissed') === 'true';
+    } catch {
+      return false;
+    }
   });
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const hadControllerRef = useRef(
+    typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      Boolean(navigator.serviceWorker.controller),
+  );
 
   useEffect(() => {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.ready.then((registration) => {
-        registration.onupdatefound = () => {
-          const installingWorker = registration.installing;
-          if (installingWorker) {
-            installingWorker.onstatechange = () => {
-              if (
-                installingWorker.state === 'installed' &&
-                navigator.serviceWorker.controller
-              ) {
-                setUpdateAvailable(true);
-                localStorage.removeItem('goma_pwa_dismissed');
-                setDismissed(false);
-              }
-            };
-          }
-        };
-      });
+    if (!('serviceWorker' in navigator)) return;
 
-      let refreshing = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!refreshing) {
-          refreshing = true;
-          window.location.reload();
-        }
+    let isMounted = true;
+
+    void navigator.serviceWorker.ready.then((registration) => {
+      if (!isMounted) return;
+      registration.addEventListener('updatefound', () => {
+        const installingWorker = registration.installing;
+        if (!installingWorker) return;
+        installingWorker.addEventListener('statechange', () => {
+          if (
+            installingWorker.state === 'installed' &&
+            navigator.serviceWorker.controller
+          ) {
+            setUpdateAvailable(true);
+            try {
+              localStorage.removeItem('goma_pwa_dismissed');
+            } catch {
+              // Ignore storage quota errors
+            }
+            setDismissed(false);
+          }
+        });
       });
-    }
+    });
+
+    let refreshing = false;
+    const handleControllerChange = () => {
+      // Ne pas recharger lors de la toute première prise de contrôle du Service Worker
+      if (!hadControllerRef.current) {
+        hadControllerRef.current = true;
+        return;
+      }
+      if (!refreshing) {
+        refreshing = true;
+        window.location.reload();
+      }
+    };
+
+    navigator.serviceWorker.addEventListener(
+      'controllerchange',
+      handleControllerChange,
+    );
+
+    return () => {
+      isMounted = false;
+      navigator.serviceWorker.removeEventListener(
+        'controllerchange',
+        handleControllerChange,
+      );
+    };
   }, []);
 
   const handleDismiss = () => {
-    localStorage.setItem('goma_pwa_dismissed', 'true');
+    try {
+      localStorage.setItem('goma_pwa_dismissed', 'true');
+    } catch {
+      // Ignore storage quota errors
+    }
     setDismissed(true);
     setUpdateAvailable(false);
+    setShowIOSGuide(false);
   };
 
   const handleUpdateOrInstall = async () => {
     if (updateAvailable) {
       window.location.reload();
+      return;
+    }
+    if (isIOS && !isInstallable) {
+      setShowIOSGuide((prev) => !prev);
       return;
     }
     await install();
@@ -86,8 +129,22 @@ export function PWABanner() {
         <p className="font-body text-xs text-[#F2E9DA]/90 leading-relaxed">
           {updateAvailable
             ? 'Une nouvelle version de Goma est disponible. Actualisez pour profiter des dernières améliorations.'
-            : 'Profitez d’une expérience en plein écran ultra-rapide sans passer par les stores.'}
+            : 'Profitez d’une expérience en plein écran ultra-rapide et consultable hors connexion.'}
         </p>
+
+        {showIOSGuide && isIOS && !updateAvailable && (
+          <div className="mt-2 rounded-xl border border-[#F2E9DA]/20 bg-black/25 p-2.5 text-xs text-[#F2E9DA] space-y-1">
+            <p>
+              1. Touchez <strong>Partager</strong>{' '}
+              <Share className="inline w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />{' '}
+              en bas de Safari.
+            </p>
+            <p>
+              2. Choisissez <strong>« Sur l’écran d’accueil »</strong> puis{' '}
+              <strong>Ajouter</strong>.
+            </p>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-2 pt-2">
           <button
@@ -98,7 +155,9 @@ export function PWABanner() {
             {updateAvailable
               ? 'Mettre à jour maintenant'
               : isIOS
-                ? 'Voir le guide d’installation'
+                ? showIOSGuide
+                  ? 'Masquer le guide'
+                  : 'Voir le guide d’installation'
                 : 'Ajouter à l’écran d’accueil'}
           </button>
 
