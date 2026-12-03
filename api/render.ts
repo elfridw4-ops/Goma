@@ -61,6 +61,13 @@ export default function handler(req: ServerlessRequest, res: ServerlessResponse)
     return;
   }
 
+  if (pathname === '/index.html') {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    res.status(200).send(template);
+    return;
+  }
+
   const meta = resolveOgMeta({ requestPath, baseUrl });
   const html = injectOgIntoHtml(template, meta, baseUrl);
 

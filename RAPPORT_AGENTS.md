@@ -107,3 +107,43 @@ L'ensemble du plan de correction validé (`P0` à `P4`) a été exécuté de fa�
   5. `src/components/market/MarketAccountView.tsx` : conservation du sélecteur 3-voies dans l'espace paramètres/Mon Dressing (« Apparence de l'interface » : Système / Clair / Sombre), permettant aux utilisateurs qui le souhaitent d'activer le mode sombre depuis leur espace personnel.
 - **Validation** : 28/28 tests unitaires passés, `compile_applet` et `lint_applet` vérifiés sans erreur, validation Playwright en émulant un OS sombre (`set-color-scheme dark`) confirmant que la page d'accueil s'affiche strictement en mode clair (`#F2E9DA`) sans bouton de bascule visible.
 
+---
+
+## 8. Mise à jour `2026-12-03` — Correction Modale PWA (Inert/Portail), Wording Sobre & Fiabilisation Cache Hors Ligne
+
+- **Problèmes constatés & retours utilisateur** :
+  1. *Wording disproportionné* : « Application mobile Goma » et « Installer l'application Goma » jugés exagérés pour une application web/PWA.
+  2. *Modale bloquée (CRITICAL)* : Sur mobile, appuyer sur le bouton « Compris » ou sur la croix de fermeture [X] ne fermait pas la modale d'aide à l'installation.
+  3. *Disparition de la carte* : La carte d'installation dans Mon Dressing restait affichée même après installation.
+  4. *Installation raccourci & mode hors ligne* : L'installation sous Chrome Android se faisait sous forme de simple raccourci (bookmark) sans WebAPK, et le mode hors ligne échouait sur Vercel.
+- **Diagnostics techniques (Evidence-First)** :
+  1. *Modale bloquée* : `useModalAccessibility` appliquait l'attribut HTML `inert` à `#app-shell`. La modale étant rendue directement à l'intérieur de `#app-shell`, elle héritait de l'état `inert`, rendant tous ses boutons et événements de clic inertes/inactifs.
+  2. *Carte persistante* : Le conteneur parent dans `MarketAccountView.tsx` était inconditionnel, et l'état installé n'était pas persisté localement après validation.
+  3. *Échec WebAPK & cache hors ligne sur Vercel* :
+     - `dist/index.html` était supprimé du bundle déployé (`fs.rmSync(builtHtml)`) dans `vite.config.ts`, contraignant les requêtes de precaching Workbox à passer par `api/render.ts`.
+     - `api/render.ts` injectait des métadonnées dynamiques, modifiant le hash du fichier HTML par rapport au manifest de precache généré par Workbox.
+     - Workbox avortait l'installation du Service Worker pour non-concordance de hash, empêchant son activation, le fonctionnement hors-ligne et l'attribution WebAPK par Chrome.
+     - `index.html` ne contenait pas de balise explicite `<link rel="manifest" href="/site.webmanifest" />`.
+- **Modifications appliquées** :
+  1. `src/components/pwa/PWAInstallButton.tsx` :
+     - Portabilisation de la modale vers `document.body` via `createPortal`, isolant le dialogue de `#app-shell` et restaurant l'interactivité complète de « Compris », de la croix [X] et du clic backdrop.
+     - Wording sobre et réaliste : « Ajouter à l’écran d’accueil… » (au lieu d'« Installer l’application Goma… »).
+  2. `src/components/market/MarketAccountView.tsx` :
+     - Intégration de `usePWAInstall` et masquage conditionnel de la section dès que `isInstalled === true`.
+     - Libellé sobre : « Accès direct & Écran d’accueil » et « Ajouter à votre écran d’accueil ».
+  3. `src/components/pwa/usePWAInstall.ts` :
+     - Persistance de l'état d'installation dans `localStorage` (`goma_pwa_installed`) lors de l'acceptation du prompt ou de l'événement `appinstalled`.
+  4. `vite.config.ts` & `vercel.json` & `public/site.webmanifest` :
+     - Conservation de `dist/index.html` dans les builds de production pour garantir un hash de precaching Workbox strictement conforme.
+     - Exclusion de `index.html` de la réécriture dynamique `api/render` dans `vercel.json`.
+     - Fourniture statique de `public/site.webmanifest` et ajout de `<link rel="manifest" href="/site.webmanifest" />` dans `index.html`.
+     - Réchauffement de `/`, `/index.html`, `/site.webmanifest` et des icônes dans `warmOfflineAssets` (`src/main.tsx`).
+- **Validation exécutée** :
+  - **31/31 tests unitaires passés** (`src/utils/pwaInstall.test.ts`, `theme.test.ts`, `marketplaceLogic.test.ts`, `ogMeta.test.ts`, `firestore.rules.test.ts`).
+  - **Tests E2E Playwright réels (`playwright-cli`)** :
+    - Vérification du clic sur « Ajouter à l'écran d'accueil », apparition de la modale portalisée.
+    - Fermeture instantanée vérifiée par clic sur « Compris » et par clic sur [X].
+    - Disparition complète de la carte d'installation dès que `goma_pwa_installed` est présent.
+  - **Build & Lint** : `compile_applet` et `lint_applet` 100 % passants.
+
+

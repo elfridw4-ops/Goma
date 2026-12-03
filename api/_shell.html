@@ -3,7 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#2B211B" />
+    <meta name="theme-color" content="#F2E9DA" />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('goma_theme');
+          var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved = pref === 'dark' ? 'dark' : (pref === 'system' && sysDark ? 'dark' : 'light');
+          var root = document.documentElement;
+          if (resolved === 'dark') {
+            root.classList.add('dark');
+            root.classList.remove('light');
+          } else {
+            root.classList.add('light');
+            root.classList.remove('dark');
+          }
+          root.dataset.theme = resolved;
+          root.dataset.themePreference = pref || 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', resolved === 'dark' ? '#1A120D' : '#F2E9DA');
+        } catch (e) {}
+      })();
+    </script>
     <title>Goma — Delano Collection | Mode Neuf &amp; Friperie au Bénin</title>
     <meta
       name="description"
@@ -46,7 +67,8 @@
     <meta name="apple-mobile-web-app-title" content="Goma" />
     <meta name="application-name" content="Goma" />
 
-    <!-- Icons (le lien manifeste est injecté automatiquement par VitePWA) -->
+    <!-- Web App Manifest & Icons -->
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
@@ -144,8 +166,8 @@
         ]
       }
     </script>
-    <script type="module" crossorigin src="/assets/index-DLedmrUT.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DNOA6T1t.css">
+    <script type="module" crossorigin src="/assets/index-D4fU_NKX.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-_W_hvCjR.css">
   <link rel="manifest" href="/site.webmanifest"></head>
   <body>
     <div id="root"></div>

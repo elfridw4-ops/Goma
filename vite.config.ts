@@ -253,10 +253,6 @@ export default defineConfig(({ mode }) => {
           if (fs.existsSync(builtHtml)) {
             fs.mkdirSync(path.dirname(apiShellHtml), {recursive: true});
             fs.copyFileSync(builtHtml, apiShellHtml);
-            // On Vercel, remove static dist/index.html so "/" routes through /api/render for dynamic OG tags
-            if (process.env.VERCEL === '1' || process.env.VERCEL === 'true') {
-              fs.rmSync(builtHtml, {force: true});
-            }
           }
 
           // Bundle OG resolver into a self-contained ESM module for Vercel Node runtime (/api/render.ts)

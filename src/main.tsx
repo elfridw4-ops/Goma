@@ -1,7 +1,10 @@
 import {createRoot} from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
+import { initPWAInstallListener } from './components/pwa/usePWAInstall.ts';
 import './index.css';
+
+initPWAInstallListener();
 
 async function warmOfflineAssets(): Promise<void> {
   if (
@@ -32,8 +35,12 @@ async function warmOfflineAssets(): Promise<void> {
     if (!navigator.onLine) return;
 
     const urlsToWarm = new Set<string>([
+      '/',
+      '/index.html',
       '/site.webmanifest',
+      '/manifest.json',
       '/pwa-192x192.png',
+      '/pwa-512x512.png',
       '/icon.svg',
     ]);
 

@@ -42,6 +42,7 @@ import { downloadOrderInvoicePdf } from '../../utils/pdfInvoice';
 import { useTheme } from '../../utils/useTheme';
 import { useUnsavedChangesWarning } from '../../utils/uiHelpers';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
+import { usePWAInstall } from '../pwa/usePWAInstall';
 import { ResilientImage } from '../ResilientImage';
 import { ProductCard } from './ProductCard';
 
@@ -130,6 +131,7 @@ export function MarketAccountView({
 }: MarketAccountViewProps) {
   const [activeTab, setActiveTab] = useState<DressingTab>(initialTab);
   const { themePreference, setThemePreference } = useTheme();
+  const { isInstalled } = usePWAInstall();
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -1402,24 +1404,26 @@ export function MarketAccountView({
         </div>
       </section>
 
-      {/* PWA Mobile Installation Section */}
-      <div className="rounded-2xl border border-border bg-bg-surface-1 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
-            <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
-            <span>Application mobile Goma</span>
+      {/* PWA Mobile Installation Section — masqué automatiquement une fois installé */}
+      {!isInstalled && (
+        <div className="rounded-2xl border border-border bg-bg-surface-1 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
+              <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
+              <span>Accès direct &amp; Écran d’accueil</span>
+            </div>
+            <p className="font-display text-base font-bold text-text-high">
+              Ajouter à votre écran d’accueil
+            </p>
+            <p className="font-body text-xs text-text-medium">
+              Accès rapide d’un simple geste, catalogue consultable hors ligne et navigation fluide.
+            </p>
           </div>
-          <p className="font-display text-base font-bold text-text-high">
-            Installer sur votre écran d’accueil
-          </p>
-          <p className="font-body text-xs text-text-medium">
-            Accès instantané plein écran, catalogue fluide et notifications de suivi au Bénin.
-          </p>
+          <div className="w-full sm:w-auto shrink-0">
+            <PWAInstallButton variant="account" />
+          </div>
         </div>
-        <div className="w-full sm:w-auto shrink-0">
-          <PWAInstallButton variant="account" />
-        </div>
-      </div>
+      )}
     </div>
   );
 }
