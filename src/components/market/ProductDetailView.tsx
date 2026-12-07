@@ -498,43 +498,45 @@ export function ProductDetailView({
             </div>
           </div>
 
-          {/* Restock Alert Banner */}
-          <div className="rounded-xl border border-border bg-bg-surface-2/85 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0 flex-1">
-              <p className="font-display text-xs font-bold text-text-high">
-                {isOutOfStock
-                  ? 'Article temporairement épuisé'
-                  : 'Suivi de disponibilité Mon Dressing'}
-              </p>
-              <p className="font-body text-[11px] text-text-medium">
-                {hasRestockAlert
-                  ? 'Alerte active : vous serez prévenu dès le prochain réapprovisionnement.'
-                  : 'Activez une alerte pour être averti dès qu’un nouvel exemplaire arrive.'}
-              </p>
+          {/* Restock Alert Banner — réservé exclusivement aux utilisateurs connectés avec un compte */}
+          {session && (
+            <div className="rounded-xl border border-border bg-bg-surface-2/85 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5 min-w-0 flex-1">
+                <p className="font-display text-xs font-bold text-text-high">
+                  {isOutOfStock
+                    ? 'Article temporairement épuisé'
+                    : 'Suivi de disponibilité Mon Dressing'}
+                </p>
+                <p className="font-body text-[11px] text-text-medium">
+                  {hasRestockAlert
+                    ? 'Alerte active : vous serez prévenu dès le prochain réapprovisionnement.'
+                    : 'Activez une alerte pour être averti dès qu’un nouvel exemplaire arrive.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="restock-alert-toggle"
+                aria-pressed={hasRestockAlert}
+                onClick={() => onToggleRestockAlert(product.id)}
+                className={`inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold cursor-pointer active:scale-[0.97] transition-[background-color,border-color,transform] shrink-0 ${
+                  hasRestockAlert
+                    ? 'border-primary bg-primary text-[#2B211B]'
+                    : 'border-border bg-bg-surface-1 text-text-high hover:border-secondary'
+                }`}
+              >
+                {hasRestockAlert ? (
+                  <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <Bell className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
+                )}
+                <span>
+                  {hasRestockAlert
+                    ? 'Alerte réappro activée'
+                    : 'Me prévenir du réapprovisionnement'}
+                </span>
+              </button>
             </div>
-            <button
-              type="button"
-              data-testid="restock-alert-toggle"
-              aria-pressed={hasRestockAlert}
-              onClick={() => onToggleRestockAlert(product.id)}
-              className={`inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-2 min-h-[44px] sm:min-h-0 text-xs font-display font-semibold cursor-pointer active:scale-[0.97] transition-[background-color,border-color,transform] shrink-0 ${
-                hasRestockAlert
-                  ? 'border-primary bg-primary text-[#2B211B]'
-                  : 'border-border bg-bg-surface-1 text-text-high hover:border-secondary'
-              }`}
-            >
-              {hasRestockAlert ? (
-                <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <Bell className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
-              )}
-              <span>
-                {hasRestockAlert
-                  ? 'Alerte réappro activée'
-                  : 'Me prévenir du réapprovisionnement'}
-              </span>
-            </button>
-          </div>
+          )}
 
           {/* Desktop Action Buttons */}
           <div className="hidden md:flex items-center gap-3">

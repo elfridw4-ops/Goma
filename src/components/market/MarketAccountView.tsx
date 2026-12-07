@@ -363,7 +363,7 @@ export function MarketAccountView({
     : [
         {
           id: 'favorites',
-          label: `Favoris & Alertes (${wishlistedProducts.length})`,
+          label: `Favoris (${wishlistedProducts.length})`,
         },
         {
           id: 'sizes',
@@ -399,7 +399,7 @@ export function MarketAccountView({
                           : 'Client'}
                   </span>
                 </p>
-                <h1 className="font-display text-xl sm:text-2xl font-bold">
+                <h1 className="font-display text-xl sm:2xl font-bold">
                   {session.fullName}
                 </h1>
                 <p className="font-mono-tabular text-xs text-[#F2E9DA]/85 mt-0.5">
@@ -473,7 +473,7 @@ export function MarketAccountView({
                   Mon Dressing &amp; Favoris
                 </h1>
                 <p className="font-body text-sm text-[#F2E9DA]/90 max-w-xl leading-relaxed">
-                  Sauvegardez vos tailles préférées, vos alertes de réapprovisionnement et vos coups de cœur. Connectez-vous pour retrouver vos factures PDF et synchroniser votre dressing.
+                  Sauvegardez vos tailles préférées et vos coups de cœur. Connectez-vous pour retrouver vos factures PDF, activer le suivi de disponibilité et synchroniser votre dressing.
                 </p>
               </div>
             </div>
@@ -566,7 +566,7 @@ export function MarketAccountView({
                       onToggleWishlist={onToggleWishlist}
                       onSelect={onSelectProduct}
                     />
-                    {restockedProductIds.includes(item.id) && (
+                    {session && restockedProductIds.includes(item.id) && (
                       <p className="rounded-md bg-primary/18 border border-primary/35 px-2 py-1 text-[11px] font-display font-bold text-secondary dark:text-primary text-center">
                         De retour en stock !
                       </p>
@@ -577,76 +577,78 @@ export function MarketAccountView({
             )}
           </section>
 
-          {/* Alertes de réapprovisionnement suivies */}
-          <section
-            aria-labelledby="restock-alerts-heading"
-            className="rounded-2xl border border-border bg-bg-surface-2/85 p-5 space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <BellRing className="w-4 h-4 text-primary" aria-hidden="true" />
-                <h2
-                  id="restock-alerts-heading"
-                  className="font-display text-base font-bold text-text-high"
-                >
-                  Alertes de réapprovisionnement ({watchedRestockProducts.length})
-                </h2>
+          {/* Alertes de réapprovisionnement suivies — réservé aux utilisateurs avec compte */}
+          {session && (
+            <section
+              aria-labelledby="restock-alerts-heading"
+              className="rounded-2xl border border-border bg-bg-surface-2/85 p-5 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BellRing className="w-4 h-4 text-primary" aria-hidden="true" />
+                  <h2
+                    id="restock-alerts-heading"
+                    className="font-display text-base font-bold text-text-high"
+                  >
+                    Alertes de réapprovisionnement ({watchedRestockProducts.length})
+                  </h2>
+                </div>
               </div>
-            </div>
 
-            {watchedRestockProducts.length === 0 ? (
-              <p className="font-body text-xs text-text-medium">
-                Sur une fiche produit épuisée ou favorite, cliquez sur « Me prévenir du réapprovisionnement » pour recevoir une alerte dès le retour en stock.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {watchedRestockProducts.map((item) => {
-                  const isRestocked =
-                    restockedProductIds.includes(item.id) || item.stockCount > 0;
-                  return (
-                    <div
-                      key={`alert-${item.id}`}
-                      className="rounded-xl border border-border bg-bg-surface-1 p-3.5 flex items-center justify-between gap-3"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onSelectProduct(item)}
-                        className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
+              {watchedRestockProducts.length === 0 ? (
+                <p className="font-body text-xs text-text-medium">
+                  Sur une fiche produit épuisée ou favorite, cliquez sur « Me prévenir du réapprovisionnement » pour recevoir une alerte dès le retour en stock.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {watchedRestockProducts.map((item) => {
+                    const isRestocked =
+                      restockedProductIds.includes(item.id) || item.stockCount > 0;
+                    return (
+                      <div
+                        key={`alert-${item.id}`}
+                        className="rounded-xl border border-border bg-bg-surface-1 p-3.5 flex items-center justify-between gap-3"
                       >
-                        <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-xl overflow-hidden bg-bg-surface-2 shrink-0">
-                          <ResilientImage
-                            src={item.images[0]}
-                            lqip={item.imageBlurMap?.[item.images[0]]}
-                            sizes="96px"
-                            alt={item.name}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-display text-sm font-bold text-text-high truncate">
-                            {item.name}
-                          </p>
-                          <p className="font-mono-tabular text-[11px] text-text-medium">
-                            {isRestocked
-                              ? `Disponible (${item.stockCount} en stock)`
-                              : 'En attente de réapprovisionnement'}
-                          </p>
-                        </div>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => onSelectProduct(item)}
+                          className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
+                        >
+                          <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-xl overflow-hidden bg-bg-surface-2 shrink-0">
+                            <ResilientImage
+                              src={item.images[0]}
+                              lqip={item.imageBlurMap?.[item.images[0]]}
+                              sizes="96px"
+                              alt={item.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-display text-sm font-bold text-text-high truncate">
+                              {item.name}
+                            </p>
+                            <p className="font-mono-tabular text-[11px] text-text-medium">
+                              {isRestocked
+                                ? `Disponible (${item.stockCount} en stock)`
+                                : 'En attente de réapprovisionnement'}
+                            </p>
+                          </div>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => onToggleRestockAlert(item.id)}
-                        className="rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1.5 min-h-[38px] sm:min-h-0 text-[11px] font-display font-semibold text-text-medium hover:border-error hover:text-error shrink-0 cursor-pointer"
-                      >
-                        Désactiver
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+                        <button
+                          type="button"
+                          onClick={() => onToggleRestockAlert(item.id)}
+                          className="rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1.5 min-h-[38px] sm:min-h-0 text-[11px] font-display font-semibold text-text-medium hover:border-error hover:text-error shrink-0 cursor-pointer"
+                        >
+                          Désactiver
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
         </div>
       )}
 

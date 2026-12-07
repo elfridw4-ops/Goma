@@ -138,7 +138,7 @@ export function MarketCatalogueView({
   onSelectProduct,
 }: MarketCatalogueViewProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const [filtersExpanded, setFiltersExpanded] = useState(true);
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [showAllColors, setShowAllColors] = useState(false);
 
   const visibleColorFilters = useMemo(() => {

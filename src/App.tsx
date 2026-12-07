@@ -912,6 +912,14 @@ export default function App() {
   };
 
   const handleToggleRestockAlert = (productId: string) => {
+    if (!session) {
+      showToast({
+        message: 'Connectez-vous pour activer le suivi de disponibilité.',
+        actionLabel: 'Connexion',
+        onAction: () => setRoute({ view: 'market-login' }),
+      });
+      return;
+    }
     soundFx.playClick();
     const current = dressingRef.current.restockAlertProductIds;
     const exists = current.includes(productId);

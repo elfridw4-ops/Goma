@@ -146,4 +146,32 @@ L'ensemble du plan de correction validé (`P0` à `P4`) a été exécuté de fa�
     - Disparition complète de la carte d'installation dès que `goma_pwa_installed` est présent.
   - **Build & Lint** : `compile_applet` et `lint_applet` 100 % passants.
 
+---
+
+## 9. Mise à jour `2026-12-07` — Restriction du Suivi de Disponibilité aux Comptes & Repli des Filtres Catalogue par Défaut
+
+- **Demandes utilisateur** :
+  1. *Suivi de disponibilité restreint* : La fonctionnalité « Suivi de disponibilité » ne doit être accessible et visible qu'aux utilisateurs avec compte connecté, et non aux simples visiteurs.
+  2. *Panneau de filtres catalogue fermé par défaut* : À l'arrivée sur le catalogue (`/market/catalogue`), le panneau des filtres multi-critères ne doit plus être déployé automatiquement par défaut ; il ne doit s'activer/s'ouvrir que lorsque l'utilisateur le sollicite en cliquant sur le bouton « Filtres ».
+- **Modifications appliquées** :
+  1. `src/components/market/ProductDetailView.tsx` :
+     - Conditionnement strict de l'encart « Suivi de disponibilité Mon Dressing » / « Alerte de réapprovisionnement » derrière la présence de `session`. L'encart est totalement masqué pour les visiteurs sans compte.
+  2. `src/components/market/MarketAccountView.tsx` :
+     - Pour les visiteurs (`!session`), l'onglet affiche désormais sobrement `Favoris (${wishlistedProducts.length})` au lieu de `Favoris & Alertes`.
+     - Mise à jour du texte descriptif du dressing visiteur indiquant que la connexion permet d'activer le suivi de disponibilité.
+     - Masquage de la section complète « Alertes de réapprovisionnement suivies » pour les visiteurs (`{session && <section ... />}`).
+     - Masquage du badge « De retour en stock ! » sur les favoris des visiteurs.
+  3. `src/App.tsx` :
+     - Garde de sécurité dans `handleToggleRestockAlert` : si aucun compte n'est connecté (`!session`), l'action est bloquée et un toast invite à se connecter avec redirection vers la page de connexion.
+  4. `src/components/market/MarketCatalogueView.tsx` :
+     - Initialisation de `filtersExpanded` à `false` (`useState(false)`). Le panneau de filtres démarre replié et s'ouvre/se referme sur sollicitation explicite du bouton « Filtres ».
+- **Validation exécutée** :
+  - **35/35 tests unitaires passés** (`src/utils/availabilityAndFilters.test.ts`, `pwaInstall.test.ts`, `theme.test.ts`, `marketplaceLogic.test.ts`, `ogMeta.test.ts`, `firestore.rules.test.ts`).
+  - **Tests E2E Playwright réels (`playwright-cli`)** :
+    - Arrivée sur `/market/catalogue` : panneau de filtres fermé par défaut (`isVisible === false`), ouverture sur clic « Filtres », fermeture sur second clic.
+    - Visite produit visiteur (`/market/product/frip-robe-taille-m`) : bouton et texte de suivi de disponibilité non visibles dans le DOM.
+    - Visite Mon Dressing visiteur (`/market/account`) : onglet `Favoris` sans mention « Alertes », section « Alertes de réapprovisionnement » absente.
+  - **Compilation & Lint** : vérification conjointe réussie avec 0 erreur.
+
+
 
