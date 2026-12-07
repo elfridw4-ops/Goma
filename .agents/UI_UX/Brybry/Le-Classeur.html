@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le Classeur — Corrigez en classe, pas à la maison</title>
+<meta name="description" content="Le Classeur : correction de copies et suivi de classe pour les écoles.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;500;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500;1,6..72,600&display=swap" rel="stylesheet">
+<!--
+  Le Classeur · Scroll story procédurale (métaphore 2 : les feuilles volantes se rangent)
+  licence    contenu FICTIF (écoles, durées, tarifs, noms) — remplacer avant mise en ligne
+  crédits    principes de structure inspirés de la méthode « caméra qui traverse des couches + sticky + seg() » ; aucun code ni texte tiers repris
+
+  MAP
+  tokens    :root — --paper #F6F5F1, --ink #23262B, --cobalt #2857A6, --sand #C7C2B8 (Craie & Cobalt) ;
+            Newsreader (titres, italique) + Karla (texte), Google Fonts
+  sections  nav, hero (#story : 320vh sticky), demo (#demo), parents (#sms), tarifs, faq, footer
+  scripts   un seul bloc : PRNG à graine → 3 feuilles dessinées (canvas) → N feuilles placées en profondeur ;
+            frame() = boucle rAF unique : progression lissée sp, dolly de la caméra, rangement en pile,
+            textes/onglets/carte/CTA pilotés par seg(sp,a,b) ; puis démos (grille de correction, SMS parents)
+  assets    aucun fichier ; tout est généré (canvas, CSS, SVG)
+
+  TIMELINE (p = progression 0→1 dans #story)
+  0.00–0.12 titre sort | 0.04–0.55 dolly | 0.20–0.40 phrase | 0.50–0.78 rangement en pile
+  0.58–0.76 onglets | 0.74–0.90 carte + compteur | 0.88–1.00 CTA
+
+  ADAPTING
+  - Timing : tout vit dans frame(). Garder les fenêtres dans l'ordre ou les couches se chevauchent.
+    La durée se règle avec la hauteur de #story (320vh).
+  - Géométrie : positions en unités relatives (x,y ∈ -1..1, z = profondeur). CMAX = distance maximale de caméra ;
+    les feuilles à z < CMAX disparaissent en passant, celles à z > CMAX forment la pile.
+  - Coût : le chargement ne dessine que 3 feuilles (≈ quelques ms, chronométré dans data-gen-ms sur <html>).
+    N (nombre de feuilles) baisse sur mobile. DPR plafonné à 1,5.
+  - prefers-reduced-motion : pas de lissage ni parallaxe curseur ; le scroll pilote encore la scène.
+  - Sans JS : le titre, les démos, tarifs et FAQ restent lisibles.
+-->
+<style>
+:root{--paper:#F6F5F1;--ink:#23262B;--cobalt:#2857A6;--sand:#C7C2B8;--soft:#5b606a;--serif:'Newsreader',Georgia,serif;--sans:'Karla',system-ui,sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.6 var(--sans)}
+a{color:var(--cobalt)}
+:focus-visible{outline:2px solid var(--cobalt);outline-offset:3px}
+.btn{display:inline-block;background:var(--cobalt);color:#fff;text-decoration:none;font-weight:700;padding:.8rem 1.3rem;border-radius:6px;border:0;font:700 1rem var(--sans);cursor:pointer;transition:transform .15s}
+.btn:active{transform:scale(.97)}
+nav{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:.8rem clamp(1rem,4vw,3rem);background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(8px)}
+@supports not (backdrop-filter:blur(1px)){nav{background:var(--paper)}}
+nav b{font:italic 600 1.4rem var(--serif)}nav .links{display:flex;gap:1.4rem;align-items:center}
+nav .links a:not(.btn){color:var(--ink);text-decoration:none}
+@media(max-width:700px){nav .links a:not(.btn){display:none}}
+#story{position:relative;height:320vh}
+.stage{position:sticky;top:0;height:100vh;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+.layer{position:absolute;left:0;right:0;text-align:center;padding:0 1.2rem;pointer-events:none}
+#heroCopy{top:16vh}
+#heroCopy h1{font:italic 600 clamp(2.3rem,6.4vw,5rem)/1.04 var(--serif);margin:0 auto;max-width:15ch;letter-spacing:-.01em}
+#heroCopy p{max-width:44ch;margin:1.1rem auto 0;color:var(--soft)}
+#hint{position:absolute;bottom:4vh;left:0;right:0;text-align:center;color:var(--soft);font-size:.9rem}
+#vision{top:38vh;visibility:hidden}
+#vision h2{font:italic 600 clamp(2.2rem,6vw,4.4rem)/1.05 var(--serif);margin:0}
+#vision h2 span{display:inline-block;margin:0 .14em}
+#tabs{top:14vh;display:flex;justify-content:center;gap:.5rem;visibility:hidden}
+.tab{background:var(--cobalt);color:#fff;padding:.45rem 1rem;border-radius:6px 6px 0 0;font-weight:700;font-size:.92rem}
+.tab:nth-child(2){background:#3a6ab8}.tab:nth-child(3){background:#1f4687}.tab:nth-child(4){background:#5a82c2}
+#stat{left:clamp(1rem,5vw,4rem);right:auto;bottom:9vh;text-align:left;width:min(300px,calc(100% - 2rem));background:#fff;border:1px solid var(--sand);border-radius:8px;padding:1rem 1.2rem;visibility:hidden}
+#stat .n{font:italic 600 3.4rem/1 var(--serif);color:var(--cobalt)}#stat .n small{font-size:1.2rem}
+#stat p{margin:.3rem 0 .4rem;font-size:.95rem}
+#stat svg{width:100%;height:36px;display:block}
+#cta{bottom:3.5vh;visibility:hidden;pointer-events:none}#cta .btn{pointer-events:auto}
+@media(max-width:700px){#tabs{top:11vh;flex-wrap:wrap}#stat{bottom:12vh}}
+.sec{max-width:1040px;margin:0 auto;padding:clamp(3.5rem,9vw,7rem) 1.4rem}
+.sec h2{font:italic 600 clamp(1.9rem,4.4vw,3rem)/1.1 var(--serif);margin:0 0 .6rem;max-width:20ch}
+.sec .lead{color:var(--soft);max-width:56ch;margin:0 0 2rem}
+.two{display:grid;grid-template-columns:1.1fr .9fr;gap:3rem;align-items:start}
+@media(max-width:800px){.two{grid-template-columns:1fr;gap:2rem}}
+.rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--sand)}
+.rows label{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.8rem .2rem;border-bottom:1px solid var(--sand);cursor:pointer;min-height:44px}
+.rows input{width:22px;height:22px;accent-color:var(--cobalt)}
+.rows input:checked+span{text-decoration:line-through;color:var(--soft)}
+.rows .nm{display:flex;gap:.8rem;align-items:center}
+.sum{margin-top:1rem;font-weight:700}.sum span{color:var(--cobalt)}
+.sms{background:#fff;border:1px solid var(--sand);border-radius:12px;padding:1.2rem}
+.sms fieldset{border:0;padding:0;margin:0 0 1rem;display:flex;gap:1rem;flex-wrap:wrap}
+.sms input[type=text]{font:inherit;padding:.6rem .7rem;border:1px solid var(--sand);border-radius:6px;width:100%;margin-bottom:1rem;min-height:44px}
+.bubble{background:#e8eef8;border-radius:14px 14px 14px 2px;padding:.9rem 1rem;min-height:5.2rem}
+.plans{display:grid;grid-template-columns:1.25fr 1fr;gap:1.5rem}
+@media(max-width:800px){.plans{grid-template-columns:1fr}}
+.plan{border-top:3px solid var(--sand);padding-top:1rem}.plan.rec{border-color:var(--cobalt)}
+.plan h3{font:italic 600 1.6rem var(--serif);margin:0}
+details{border-bottom:1px solid var(--sand);padding:1rem 0}summary{cursor:pointer;font-weight:700;min-height:44px}
+details p{margin:.5rem 0 0;color:var(--soft);max-width:60ch}
+form.cta{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
+form.cta input{font:inherit;padding:.8rem;border:1px solid var(--sand);border-radius:6px;min-width:240px;min-height:44px}
+#fmsg{margin-top:.8rem;color:var(--cobalt);font-weight:700;min-height:1.5em}
+footer{border-top:1px solid var(--sand);padding:2rem 1.4rem;text-align:center;color:var(--soft);font-size:.9rem}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+<nav data-section="nav"><b>Le Classeur</b><div class="links"><a href="#demo">Essayer</a><a href="#tarifs">Tarifs</a><a href="#faq">Questions</a><a class="btn" href="#contact">Demander une démo</a></div></nav>
+
+<main>
+<section id="story" data-section="hero" aria-label="Présentation">
+  <div class="stage">
+    <canvas id="cv" aria-hidden="true"></canvas>
+    <div class="layer" id="heroCopy">
+      <h1>Corrigez en classe, pas à la maison.</h1>
+      <p>Le Classeur range vos copies, calcule les notes et prévient les parents. Vous gardez vos soirées.</p>
+    </div>
+    <div class="layer" id="vision" aria-hidden="true"><h2><span>40</span><span>copies.</span><span>Une</span><span>seule</span><span>pile.</span></h2></div>
+    <div class="layer" id="tabs" aria-hidden="true"><span class="tab">Maths</span><span class="tab">Français</span><span class="tab">SVT</span><span class="tab">Histoire</span></div>
+    <div class="layer" id="stat"><div class="n"><span id="mins">180</span> <small>min</small></div><p>pour corriger une classe de 40 copies (estimation de démonstration, de 180 min avant à moins de 60 min).</p>
+      <svg viewBox="0 0 260 36" aria-hidden="true"><path id="spark" d="M2 6 C40 8 70 10 100 18 S170 30 258 30" fill="none" stroke="#2857A6" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="270" stroke-dashoffset="270"/></svg></div>
+    <div class="layer" id="cta"><a class="btn" href="#contact">Demander une démo</a></div>
+    <div id="hint">Faites défiler</div>
+  </div>
+</section>
+
+<section id="demo" class="sec" data-section="demo">
+  <div class="two"><div>
+    <h2>Cochez une copie, le temps restant baisse.</h2>
+    <p class="lead">Essayez la grille de correction. Les durées sont une estimation de démonstration.</p>
+  </div><div>
+    <ul class="rows" id="rows"></ul>
+    <p class="sum" aria-live="polite">Copies restantes : <span id="left">8</span> · environ <span id="eta">12</span> min</p>
+  </div></div>
+</section>
+
+<section id="sms" class="sec" data-section="parents">
+  <div class="two"><div>
+    <h2>Les parents sont prévenus sans que vous écriviez un mot.</h2>
+    <p class="lead">Choisissez un événement : voici le message envoyé par SMS ou WhatsApp.</p>
+  </div><div class="sms">
+    <fieldset><legend class="lead" style="margin:0 0 .4rem">Événement</legend>
+      <label><input type="radio" name="ev" value="note" checked> Note publiée</label>
+      <label><input type="radio" name="ev" value="abs"> Absence</label></fieldset>
+    <label for="pn">Prénom de l'élève</label>
+    <input type="text" id="pn" value="Afi" maxlength="20" autocomplete="off">
+    <div class="bubble" id="bub" aria-live="polite"></div>
+  </div></div>
+</section>
+
+<section id="tarifs" class="sec" data-section="pricing">
+  <h2>Un tarif par établissement, pas par enseignant.</h2>
+  <p class="lead">Aucun prix n'est fixé dans cette démonstration.</p>
+  <div class="plans">
+    <div class="plan rec"><h3>École</h3><p>Pour un établissement jusqu'à 500 élèves. Toutes les fonctions incluses. Sur devis.</p></div>
+    <div class="plan"><h3>District</h3><p>Plusieurs établissements, tableau de bord consolidé. Tarif dégressif sur devis.</p></div>
+  </div>
+</section>
+
+<section id="faq" class="sec" data-section="faq">
+  <h2>Questions fréquentes</h2>
+  <details><summary>Ça marche sur un téléphone d'entrée de gamme ?</summary><p>La page et l'outil sont pensés pour rester légers. Les tests sur appareils réels restent à faire.</p></details>
+  <details><summary>Faut-il former les enseignants ?</summary><p>Une prise en main accompagnée est prévue ; le détail dépend de l'établissement.</p></details>
+  <details><summary>Puis-je récupérer mes données si j'arrête ?</summary><p>L'export des notes et des bulletins est prévu avant toute résiliation.</p></details>
+  <details><summary>Qui reçoit les messages aux parents ?</summary><p>Seuls les contacts enregistrés par l'établissement, après leur accord.</p></details>
+</section>
+
+<section id="contact" class="sec" data-section="cta">
+  <h2>Votre prochaine rentrée mérite moins de paperasse.</h2>
+  <form class="cta" id="f" novalidate><label for="em" class="lead" style="width:100%;margin:0">Adresse e-mail professionnelle</label>
+    <input id="em" type="email" autocomplete="email" placeholder="nom@ecole.exemple" required><button class="btn" type="submit">Demander une démo gratuite</button></form>
+  <div id="fmsg" role="status"></div>
+</section>
+</main>
+<footer data-section="footer">© 2026 Le Classeur · Contenu fictif de démonstration</footer>
+
+<script>
+document.documentElement.classList.add('js');
+(()=>{
+const REDUCE=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const clamp=v=>Math.max(0,Math.min(1,v)),seg=(p,a,b)=>clamp((p-a)/(b-a)),lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const mkRng=a=>()=>{a|=0;a=a+0x6d2b79f5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+
+/* ---------- 1. Feuilles dessinées en code (3 sprites réutilisés) ---------- */
+const t0=performance.now();
+function sheet(seed,check){
+  const r=mkRng(seed),c=document.createElement('canvas');c.width=240;c.height=320;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,240,320);
+  g.strokeStyle='rgba(40,87,166,.16)';g.lineWidth=1;
+  for(let y=48;y<312;y+=22){g.beginPath();g.moveTo(12,y);g.lineTo(228,y);g.stroke()}
+  g.strokeStyle='rgba(190,70,70,.35)';g.beginPath();g.moveTo(38,0);g.lineTo(38,320);g.stroke();
+  g.strokeStyle='#23262B';g.lineWidth=1.5;g.lineCap='round';g.lineJoin='round';
+  for(let y=44;y<300;y+=22){let x=48;const end=48+60+r()*110;g.beginPath();g.moveTo(x,y);while(x<end){x+=4+r()*7;g.lineTo(x,y-3+r()*6)}g.stroke()}
+  if(check){g.strokeStyle='#2857A6';g.lineWidth=5;g.beginPath();g.moveTo(170,36);g.lineTo(184,52);g.lineTo(212,16);g.stroke()}
+  g.strokeStyle='#C7C2B8';g.lineWidth=2;g.strokeRect(1,1,238,318);
+  return c;
+}
+const SPR=[sheet(11,0),sheet(23,1),sheet(37,1)];
+const mobile=innerWidth<700,N=mobile?12:22,CMAX=3.2;
+const rr=mkRng(7),S=[];
+for(let i=0;i<N;i++){
+  const stay=i>=Math.round(N*.5);
+  S.push({x:(rr()*2-1)*.95,y:(rr()*2-1)*.7,z:stay?3.8+rr()*3.2:1.5+rr()*1.7,rot:(rr()-.5)*.9,spr:SPR[i%3],
+    tx:0,ty:0,prot:(rr()-.5)*.07});
+}
+const stay=S.filter(s=>s.z>CMAX);
+stay.forEach((s,i)=>{s.tx=(rr()-.5)*14;s.ty=-i*3.2+(rr()-.5)*6;});   // décalage de la pile (px relatifs)
+S.sort((a,b)=>b.z-a.z);
+document.documentElement.dataset.genMs=Math.round(performance.now()-t0);
+
+/* ---------- 2. Rendu canvas ---------- */
+const cv=$('#cv'),ctx=cv.getContext('2d'),story=$('#story');
+let W=0,H=0,dpr=1;
+function size(){dpr=Math.min(devicePixelRatio||1,1.5);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;lastKey=''}
+let lastKey='';
+function draw(c,tidy,px,py){
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const base=Math.min(W,H*1.1)*.5,cx=W/2,cy=H*(mobile?.5:.55);
+  for(const s of S){
+    const d=s.z-c;if(d<.32)continue;
+    const sc=1.1/d,a=clamp((d-.32)/.5),e=ease(tidy);
+    let x=W/2+s.x*W*.5*sc+px*sc*18,y=H*.5+s.y*H*.5*sc+py*sc*12;
+    let rot=s.rot,k=sc;
+    if(e>0&&s.tx!==0||e>0&&s.z>CMAX){x=lerp(x,cx+s.tx*base*.012,e);y=lerp(y,cy+s.ty*base*.04,e);rot=lerp(s.rot,s.prot,e);k=lerp(sc,.5,e)}
+    const w=base*.42*k,h=w*1.333;
+    ctx.globalAlpha=a;ctx.save();ctx.translate(x,y);ctx.rotate(rot);
+    ctx.fillStyle='rgba(35,38,43,.08)';ctx.fillRect(-w/2+3,-h/2+4,w,h);
+    ctx.drawImage(s.spr,-w/2,-h/2,w,h);ctx.restore();
+  }
+  ctx.globalAlpha=1;
+}
+
+/* ---------- 3. Boucle unique pilotée par le scroll ---------- */
+const heroC=$('#heroCopy'),hint=$('#hint'),vis=$('#vision'),words=$$('#vision h2 span'),tabsEl=$('#tabs'),tabs=$$('.tab'),
+  stat=$('#stat'),mins=$('#mins'),spark=$('#spark'),cta=$('#cta');
+let sp=0,pX=0,pY=0,tX=0,tY=0,lastT=0;
+const vv=(el,on)=>{el.style.visibility=on?'visible':'hidden'};
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(64,now-(lastT||now));lastT=now;
+  const r=story.getBoundingClientRect();
+  if(r.bottom<0||r.top>innerHeight)return;
+  const p=clamp(-r.top/(story.offsetHeight-innerHeight));
+  if(REDUCE)sp=p;else{sp+=(p-sp)*(1-Math.pow(.86,dt/16.7));if(Math.abs(p-sp)<.0002)sp=p}
+  if(!REDUCE){pX+=(tX-pX)*.06;pY+=(tY-pY)*.06}
+  const c=ease(seg(sp,.04,.55))*CMAX,tidy=seg(sp,.5,.78);
+  const key=[c.toFixed(3),tidy.toFixed(3),pX.toFixed(2),pY.toFixed(2)].join();
+  if(key!==lastKey){lastKey=key;draw(c,tidy,pX,pY)}
+  const h=seg(sp,0,.12);
+  heroC.style.transform=`translate3d(0,${-h*80}px,0) scale(${1+h*.1})`;heroC.style.filter=`blur(${h*14}px)`;heroC.style.opacity=1-h;
+  hint.style.opacity=1-seg(sp,.01,.05);
+  const vIn=seg(sp,.2,.27),vOut=seg(sp,.34,.4);
+  words.forEach((w,i)=>{const k=clamp(vIn*1.6-i*.08);w.style.transform=`translate3d(0,${(1-k)*30-vOut*60}px,0)`;w.style.filter=`blur(${(1-k)*12+vOut*14}px)`;w.style.opacity=k*(1-vOut)});
+  vv(vis,vIn>0&&vOut<1);
+  const tOn=seg(sp,.58,.76);vv(tabsEl,tOn>0);
+  tabs.forEach((t,i)=>{const k=ease(seg(sp,.58+i*.03,.68+i*.03));t.style.opacity=k;t.style.transform=`translate3d(0,${(1-k)*-26}px,0)`});
+  const sIn=ease(seg(sp,.74,.84));vv(stat,sIn>0);stat.style.opacity=sIn;stat.style.transform=`translate3d(0,${(1-sIn)*40}px,0)`;
+  const q=seg(sp,.76,.9);mins.textContent=Math.round(lerp(180,58,ease(q)));spark.style.strokeDashoffset=270*(1-q);
+  const cIn=seg(sp,.88,.96);vv(cta,cIn>0);cta.style.opacity=cIn;cta.style.transform=`translate3d(0,${(1-cIn)*20}px,0)`;
+}
+addEventListener('resize',size);size();
+if(!REDUCE&&matchMedia('(pointer:fine)').matches)addEventListener('pointermove',e=>{tX=e.clientX/innerWidth-.5;tY=e.clientY/innerHeight-.5},{passive:true});
+requestAnimationFrame(frame);
+
+/* ---------- 4. Démo : grille de correction ---------- */
+const noms=['Afi','Koffi','Awa','Sènami','Yao','Mariam','Dossou','Fatou'];
+$('#rows').innerHTML=noms.map((n,i)=>`<li><label><span class="nm"><input type="checkbox" aria-label="Copie de ${n} corrigée"><span>Copie de ${n}</span></span><span>${14+i%5}/20</span></label></li>`).join('');
+const upd=()=>{const left=noms.length-$$('#rows input:checked').length;$('#left').textContent=left;$('#eta').textContent=Math.round(left*1.5)};
+$('#rows').addEventListener('change',upd);upd();
+
+/* ---------- 5. Démo : SMS aux parents ---------- */
+function msg(){
+  const n=($('#pn').value.trim()||'votre enfant').replace(/[<>&]/g,'');
+  const ev=document.querySelector('input[name=ev]:checked').value;
+  $('#bub').textContent=ev==='note'?`Le Classeur : ${n} a obtenu 14/20 en Mathématiques. Le détail est dans l'espace parents.`:`Le Classeur : ${n} était absent(e) ce matin de 8h à 10h. Merci de confirmer le motif auprès de l'école.`;
+}
+$('#pn').addEventListener('input',msg);$$('input[name=ev]').forEach(i=>i.addEventListener('change',msg));msg();
+
+/* ---------- 6. Formulaire (front seulement, aucun envoi) ---------- */
+$('#f').addEventListener('submit',e=>{e.preventDefault();const em=$('#em');
+  $('#fmsg').textContent=em.validity.valid&&em.value?`Demande enregistrée pour ${em.value.replace(/[<>&]/g,'')} (simulation, rien n'est envoyé).`:'Saisissez une adresse e-mail valide, par exemple nom@ecole.exemple.'});
+})();
+</script>
+</body>
+</html>

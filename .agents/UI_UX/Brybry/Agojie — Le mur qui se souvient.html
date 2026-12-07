@@ -1,0 +1,132 @@
+<!doctype html>
+<!--
+  Agojie · Le mur qui se souvient
+  licence  contenu fictif/démo ; repères historiques à faire vérifier par un historien avant publication
+  MAP
+  tokens   :root (palette « Poussière d'Or & Ombre »)
+  sections #story (640vh sticky : bas-relief canvas + torche + poussière + 4 chapitres), #apres (note d'honnêteté)
+  scripts  1 bloc : PRNG → argile (bruit) + bas-relief canvas → boucle rAF unique (seg + progression lissée)
+  assets   aucun fichier ; tout est généré en SVG/CSS
+  ADAPTING
+  - Durée de l'histoire : hauteur de #story (vh). Fenêtres des chapitres : tableau CH (p début/fin).
+  - Positions des dates sur la frise : calculées depuis les mêmes p que CH → modifier les deux ensemble.
+  - Torche : variable R (rayon) + CSS #night ; vacillement coupé si reduced-motion.
+-->
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agojie — Le mur qui se souvient</title>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#2A2018;--tx:#F0E8D6;--or:#D4A84B;--br:#6A5438;--nuit:20,14,9;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg)}
+body{color:var(--tx);font:400 1rem/1.6 'IBM Plex Sans',system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom,0)}
+h1,h2,.d{font-family:'EB Garamond',Georgia,serif;font-weight:400}
+#story{position:relative;height:640vh}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:radial-gradient(120% 90% at 50% 60%,#3a2c1f,#1b130c)}
+#frise{position:absolute;left:0;top:50%;height:62svh;width:auto;margin-top:-31svh;will-change:transform}#dust{position:absolute;inset:0;pointer-events:none}#grain{position:absolute;inset:0;pointer-events:none;opacity:.16;mix-blend-mode:overlay;background-size:256px}
+#night{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 54%,rgba(var(--nuit),0) 0,rgba(var(--nuit),0) calc(var(--r)*.3),rgba(var(--nuit),.95) var(--r))}
+#glow{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(circle at 50% 54%,rgba(212,168,75,.22),transparent calc(var(--r)*.8))}
+.txt{position:absolute;left:0;right:0;padding:0 max(1.25rem,5vw);padding-top:env(safe-area-inset-top,0)}
+#hero{top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+#hero .k{letter-spacing:.3em;text-transform:uppercase;font-size:.75rem;color:var(--or)}
+#hero h1{font-size:clamp(2.6rem,9vw,6.5rem);line-height:1;margin:.6rem 0;text-wrap:balance}
+#hero p{max-width:34ch;color:#d8cdb4}
+.ch{bottom:max(2.2rem,env(safe-area-inset-bottom,0));max-width:44rem;margin:0 auto;opacity:0;visibility:hidden}
+.ch .d{font-size:clamp(1.5rem,5vw,2.4rem);color:var(--or);font-style:italic}
+.ch p{color:#e6dcc4;max-width:46ch;text-wrap:pretty}
+#bar{position:absolute;left:0;top:0;height:2px;width:100%;background:var(--or);transform-origin:0 50%;transform:scaleX(0)}
+#apres{padding:clamp(4rem,12vw,9rem) max(1.25rem,6vw);max-width:46rem;margin:auto}
+#apres h2{font-size:clamp(2rem,6vw,3.4rem);color:var(--or);margin-bottom:1rem}
+#apres p{margin:0 0 1rem;color:#e6dcc4}
+#apres small{color:#a99a7c;display:block;margin-top:2.5rem}
+noscript{display:block;padding:2rem;text-align:center}
+@media (prefers-reduced-motion:reduce){#hero{transition:none}}
+</style></head><body>
+<noscript>Cette page raconte l’histoire du Danxomè et des Agojie : XVIIᵉ siècle, fondation du royaume ; XVIIIᵉ siècle, un corps de femmes armées ; 1818–1858, règne de Gézo ; 1890–1894, guerres contre la France.</noscript>
+<section id="story" data-section="hero"><div class="stage">
+  <canvas id="frise" aria-hidden="true"></canvas>
+  <canvas id="dust" aria-hidden="true"></canvas><div id="night"></div><div id="grain" aria-hidden="true"></div><div id="glow"></div>
+  <div class="txt" id="hero"><span class="k">Danxomè · Agojie</span><h1>Le mur qui se souvient</h1><p>Fais défiler. Une torche éclaire le bas-relief, un chapitre à la fois.</p></div>
+  <div class="txt ch"><div class="d">XVIIᵉ siècle — Un royaume se fonde</div><p>Le Danxomè s’installe sur le plateau d’Abomey. Ses rois bâtissent leur pouvoir sur la guerre et le commerce.</p></div>
+  <div class="txt ch"><div class="d">XVIIIᵉ siècle — Un corps de femmes</div><p>Des femmes armées, les Agojie, entourent le roi. Leurs origines exactes restent débattues ; on les dit organisées sous Agaja.</p></div>
+  <div class="txt ch"><div class="d">1818–1858 — Sous Gézo</div><p>Le royaume est à son apogée. Les Agojie forment une troupe d’élite, redoutée des voisins.</p></div>
+  <div class="txt ch"><div class="d">1890–1894 — Face à la France</div><p>Deux guerres contre l’armée coloniale. Le royaume tombe ; la mémoire, elle, reste.</p></div>
+  <div id="bar"></div>
+</div></section>
+<section id="apres" data-section="note"><h2>Ce que le mur ne montre pas</h2>
+<p>Le Danxomè s’est aussi enrichi par la traite des esclaves, et les Agojie ont pris part aux razzias. Se souvenir honnêtement, c’est garder les deux faces.</p>
+<small>Page de démonstration générée en code, sans image. Repères historiques à faire valider avant toute publication.</small></section>
+<script>
+(()=>{
+const REDUCE=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=q=>document.querySelector(q),cl=v=>Math.max(0,Math.min(1,v)),seg=(p,a,b)=>cl((p-a)/(b-a)),ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const mk=a=>()=>{a|=0;a=a+0x6d2b79f5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const r=mk(1892),VW=4400,VH=640,G=575;
+const CH=[[.12,.3],[.32,.5],[.52,.7],[.72,.9]],lab=['XVIIᵉ','XVIIIᵉ','1818','1890'],X=p=>(.04+.92*p)*VW;
+const c=$('#frise'),x=c.getContext('2d');c.width=VW;c.height=VH;
+// 1) Argile : bruit de valeur multi-octaves sur une tuile 256², répétée (peu coûteux)
+const T=document.createElement('canvas');T.width=T.height=256;const tc=T.getContext('2d'),im=tc.createImageData(256,256);
+const lat=[4,8,16,32].map(n=>({n,v:Array.from({length:n*n},r)}));
+const sm=t=>t*t*(3-2*t);
+for(let j=0;j<256;j++)for(let i=0;i<256;i++){let v=0,w=.5;for(const L of lat){const u=i/256*L.n,q=j/256*L.n,i0=Math.floor(u),j0=Math.floor(q),fu=sm(u-i0),fq=sm(q-j0),n=L.n,A=(a,b)=>L.v[(b%n)*n+(a%n)];
+ v+=w*((A(i0,j0)*(1-fu)+A(i0+1,j0)*fu)*(1-fq)+(A(i0,j0+1)*(1-fu)+A(i0+1,j0+1)*fu)*fq);w*=.5}
+ const k=(j*256+i)*4,m=.55+v*.7;im.data[k]=128*m;im.data[k+1]=92*m;im.data[k+2]=62*m;im.data[k+3]=255}
+tc.putImageData(im,0,0);
+x.fillStyle=x.createPattern(T,'repeat');x.fillRect(0,0,VW,VH);
+// fissures et piqûres
+x.lineCap='round';
+for(let i=0;i<46;i++){let px=r()*VW,py=r()*VH;x.beginPath();x.moveTo(px,py);for(let k=0;k<7;k++){px+=(r()-.5)*40;py+=r()*26;x.lineTo(px,py)}
+ x.strokeStyle='rgba(20,10,4,.45)';x.lineWidth=1.4;x.stroke();x.translate(1.2,1.2);x.strokeStyle='rgba(255,220,160,.12)';x.stroke();x.translate(-1.2,-1.2)}
+for(let i=0;i<1400;i++){const px=r()*VW,py=r()*VH,q=r()*2.2+.6;x.fillStyle='rgba(18,9,3,.35)';x.beginPath();x.arc(px,py,q,0,7);x.fill();x.fillStyle='rgba(255,220,170,.14)';x.beginPath();x.arc(px+1,py+1,q*.7,0,7);x.fill()}
+// 2) Relief : ombre portée en bas-gauche + arête claire/sombre
+const emb=(P,c1,c2,h)=>{x.save();x.shadowColor='rgba(12,6,2,.75)';x.shadowBlur=7;x.shadowOffsetX=-4;x.shadowOffsetY=5;
+ const gr=x.createLinearGradient(0,-h,0,0);gr.addColorStop(0,c1);gr.addColorStop(1,c2);x.fillStyle=gr;x.fill(P);x.restore();
+ x.lineJoin='round';x.lineWidth=.9;x.save();x.translate(-.7,-.7);x.strokeStyle='rgba(255,230,180,.4)';x.stroke(P);x.restore();
+ x.save();x.translate(.7,.7);x.strokeStyle='rgba(25,12,5,.55)';x.stroke(P);x.restore()};
+const BODY=[['#cf9558','#8d5b35'],['#c2824a','#7d4a2b']],CLOTH=[['#c4503a','#6b2517'],['#47857d','#1f4b47'],['#e8d6a2','#a98f5a'],['#dbb04e','#8a6a22']];
+const pick=a=>a[Math.floor(r()*a.length)];
+function fig(X0,H,k){const s=H/100,B=pick(BODY),C=pick(CLOTH);x.save();x.translate(X0,G);x.scale(s,s);
+ const body=new Path2D(),cloth=new Path2D(),iron=new Path2D(),st=r()*3;
+ body.moveTo(-8,0);body.lineTo(-4,-34);body.lineTo(2,-34);body.lineTo(0-st*.3,0);body.closePath();
+ body.moveTo(4,0);body.lineTo(5,-34);body.lineTo(11,-34);body.lineTo(11+st,0);body.closePath();
+ body.moveTo(-9,-44);body.lineTo(-11,-76);body.quadraticCurveTo(0,-82,11,-76);body.lineTo(9,-44);body.closePath();
+ body.ellipse(1,-88,6.3,7.8,0,0,7);
+ body.moveTo(7,-76);body.lineTo(21,-62);body.lineTo(23,-65);body.lineTo(10,-80);body.closePath();
+ cloth.moveTo(-9,-44);cloth.bezierCurveTo(-16,-34,-19,-24,-16,-12);cloth.lineTo(16,-12);cloth.bezierCurveTo(19,-24,15,-34,9,-44);cloth.closePath();
+ cloth.moveTo(-6,-91);cloth.quadraticCurveTo(1,-106,9,-91);cloth.lineTo(8,-85);cloth.lineTo(-6,-87);cloth.closePath();
+ if(k==0){iron.rect(21,-125,1.6,126);iron.moveTo(21.8,-125);iron.lineTo(18.5,-112);iron.lineTo(25,-112);iron.closePath()}
+ if(k==1){body.moveTo(7,-76);body.lineTo(18,-98);body.lineTo(21,-96);body.lineTo(10,-74);body.closePath();iron.moveTo(18,-98);iron.quadraticCurveTo(34,-116,40,-104);iron.lineTo(37,-102);iron.quadraticCurveTo(30,-108,20,-94);iron.closePath()}
+ if(k==2){cloth.ellipse(1,-52,17,13,0,0,7);iron.moveTo(-14,-72);iron.lineTo(-5,-60);iron.moveTo(16,-72);iron.lineTo(8,-60)}
+ if(k==3){iron.moveTo(-10,-62);iron.lineTo(44,-74);iron.lineTo(44,-71.5);iron.lineTo(-10,-59);iron.closePath()}
+ emb(body,B[0],B[1],100);emb(cloth,C[0],C[1],100);emb(iron,'#46372b','#1b120c',100);x.restore()}
+function build(){
+ for(let i=0;i<30;i++){const k=Math.floor(r()*4);fig(170+i*(3900/30)+(r()-.5)*45,235+r()*55,k)}
+ // frise géométrique en bas (appliqué) + losanges en haut
+ for(let X0=0;X0<VW;X0+=48){const P=new Path2D();P.moveTo(X0,G+14);P.lineTo(X0+24,G+52);P.lineTo(X0+48,G+14);P.closePath();emb(P,'#d9ae52','#7a5a1f',40)}
+ for(let X0=70;X0<VW;X0+=230){const P=new Path2D();P.moveTo(X0,112);P.lineTo(X0+22,134);P.lineTo(X0,156);P.lineTo(X0-22,134);P.closePath();emb(P,'#47857d','#1f4b47',40)}
+ // dates gravées dans l'argile
+ x.font='italic 74px "EB Garamond",Georgia,serif';x.textAlign='center';
+ lab.forEach((t,i)=>{const px=X((CH[i][0]+CH[i][1])/2);x.fillStyle='rgba(255,226,170,.35)';x.fillText(t,px-1.5,63.5);x.fillStyle='rgba(20,9,3,.75)';x.fillText(t,px+1.5,66.5);x.fillStyle='#d9b863';x.fillText(t,px,65)});
+ $('#grain').style.backgroundImage=`url(${T.toDataURL()})`;size()}
+// 3) Boucle unique : scroll lissé, torche vacillante, poussière dans la lumière
+const story=$('#story'),stage=$('.stage'),hero=$('#hero'),chs=[...document.querySelectorAll('.ch')],bar=$('#bar'),dc=$('#dust'),dx=dc.getContext('2d');
+let W=0,sp=0,last=0,dw=0,dh=0;
+function size(){W=c.getBoundingClientRect().width;dw=dc.width=innerWidth;dh=dc.height=innerHeight}addEventListener('resize',size);
+const D=Array.from({length:REDUCE?0:40},()=>({x:r(),y:r(),z:r()*.8+.2,p:r()*6}));
+function frame(now){const dt=Math.min(64,now-(last||now));last=now;
+ const rc=story.getBoundingClientRect(),p=cl(-rc.top/(story.offsetHeight-innerHeight));
+ sp=REDUCE?p:sp+(p-sp)*(1-Math.pow(.86,dt/16.7));if(Math.abs(p-sp)<2e-4)sp=p;
+ const R=Math.min(innerWidth,innerHeight)*.55*(REDUCE?1:1+.03*Math.sin(now/130)+.02*Math.sin(now/47));
+ stage.style.setProperty('--r',R+'px');
+ c.style.transform=`translate3d(${innerWidth/2-(.04+.92*sp)*W}px,0,0)`;
+ const h=seg(sp,.02,.1);hero.style.opacity=1-h;hero.style.filter=`blur(${h*14}px)`;hero.style.transform=`translateY(${-h*60}px)`;hero.style.visibility=h>=1?'hidden':'visible';
+ CH.forEach((q,i)=>{const a=ease(seg(sp,q[0],q[0]+.05)),b=seg(sp,q[1]-.04,q[1]),o=a*(1-b),e=chs[i].style;e.opacity=o;e.visibility=o>0?'visible':'hidden';e.transform=`translateY(${(1-a)*24-b*24}px)`;e.filter=`blur(${(1-a)*6+b*8}px)`});
+ bar.style.transform=`scaleX(${sp})`;
+ if(D.length){dx.clearRect(0,0,dw,dh);const cx=dw/2,cy=dh*.54;for(const d of D){d.p+=dt*.0004*d.z;const px=((d.x*dw+Math.sin(d.p)*30*d.z-sp*dw*d.z*.6)%dw+dw)%dw,py=((d.y*dh-d.p*50*d.z)%dh+dh)%dh,dist=Math.hypot(px-cx,py-cy),a=Math.max(0,1-dist/R)*.7;
+  if(a>.02){dx.fillStyle=`rgba(255,220,150,${a})`;dx.beginPath();dx.arc(px,py,1+d.z*1.6,0,7);dx.fill()}}}
+ requestAnimationFrame(frame)}
+size();(document.fonts&&document.fonts.load?document.fonts.load('italic 74px "EB Garamond"'):Promise.resolve()).catch(()=>{}).then(build);
+requestAnimationFrame(frame);
+})();
+</script></body></html>

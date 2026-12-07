@@ -1,6 +1,5 @@
 # NOYAU.md — Index Central & Routage
-> Ce fichier fusionne ORCHESTRATEUR.md et ROUTAGE_ET_COMPATIBILITE_AGENTS.md.
-> Navigation par balises : l'IA lit UNIQUEMENT la section §TAG pertinente.
+> Navigation ciblée : lire §ROUTAGE puis les sections transversales requises (§CHAINES, §AGENTS, §COMMANDES, §ARBITRAGE, §CONSENTEMENT, §TESTING). Ne pas ignorer un prérequis au seul motif qu'il se trouve dans une autre section.
 > Lu via : GEMINI.md / CLAUDE.md / AGENTS.md selon l'environnement.
 
 ---
@@ -8,13 +7,18 @@
 ## §DEPART — Comment naviguer dans ce fichier
 
 ```
-Intention détectée → lire §ROUTAGE → identifier l'agent → aller à §AGENTS[nom]
-Situation de chaîne → lire §CHAINES
-Commande directe → lire §COMMANDES
-Conflit entre agents → lire §ARBITRAGE
-Mode autonome → lire §AUTOAGENT (puis P-AUTOAGENT.md)
-Coordination paiement/email/analytics → lire §CONSENTEMENT
+[1] Lire §ROUTAGE pour identifier l'intention et l'agent principal.
+[2] Lire §AGENTS pour vérifier le rôle, les limites et les fichiers de l'agent.
+[3] Lire §CHAINES si la tâche mobilise plusieurs agents ou s'inscrit dans un cycle de vie.
+[4] Lire §COMMANDES si une commande explicite est invoquée.
+[5] Lire §ARBITRAGE si plusieurs agents, règles ou priorités se croisent.
+[6] Lire §CONSENTEMENT pour analytics/email/paiement.
+[7] Lire §TESTING pour tout travail de test, qualité, sécurité ou release.
+[8] Lire §AUTOAGENT puis P-AUTOAGENT.md pour le mode autonome.
+[9] Vérifier l'existence et la casse exacte des fichiers référencés avant de les ouvrir.
 ```
+
+**Portée de lecture :** la navigation est sélective, pas aveugle. Les sections applicables et les prérequis transversaux sont obligatoires même s'ils se trouvent hors de la section de l'agent principal.
 
 ---
 
@@ -57,9 +61,9 @@ Coordination paiement/email/analytics → lire §CONSENTEMENT
 | 33 | prompts emails transactionnels, bienvenue, reset password | `prompt:email` | `CODE/AGENT-EMAIL.md` | §AGENTS[core] |
 | 34 | prompts performance technique, skeletons, fallbacks, CLS | `prompt:perf` | `CODE/AGENT-PERF.md` | §AGENTS[core] |
 | 35 | prompts densifiés haute conversion production critique | `prompt:dense` | `CODE/AGENT-DENSE.md` | §AGENTS[core] |
-| 36 | revue de code senior, contrôle qualité, PR review | `code:review` | `CODE/Agents_Revue_Code.md` (ou `MONITORING/`) | §AGENTS[revue] |
-| 37 | commenter le code, documentation explicative (pourquoi) | `code:comment` | `CODE/Agents_Commentaire_Code.md` (ou `MONITORING/`) | §AGENTS[commentaire] |
-| 38 | debug ciblé cause racine, correction minimale traçable | `code:debug` | `CODE/Agents_Debug_Correction.md` (ou `MONITORING/`) | §AGENTS[debug] |
+| 36 | revue de code senior, contrôle qualité, PR review | `code:review` | `CODE/Agents_Revue_Code.md` | §AGENTS[revue] |
+| 37 | commenter le code, documentation explicative (pourquoi) | `code:comment` | `CODE/Agents_Commentaire_Code.md` | §AGENTS[commentaire] |
+| 38 | debug ciblé cause racine, correction minimale traçable | `code:debug` | `CODE/Agents_Debug_Correction.md` | §AGENTS[debug] |
 | 39 | paiement FedaPay, Mobile Money MTN/Moov/Orange, XOF | `fedapay:integrate` / `skill:fedapay` | `FINANCIAL_SYSTEME/Agents_Integration_Fedapay.md` | §AGENTS[fedapay] |
 | 40 | simulation webhook FedaPay HMAC, test signature | `fedapay:test` | `.agents/tools/fedapay_test_webhook.js` | §COMMANDES |
 | 41 | paiement Bictorys API, passerelle fiat/crypto Afrique | `bictorys:integrate` | `FINANCIAL_SYSTEME/AGENTS_INTEGRATION_BICTORYS.md` | §AGENTS[bictorys] |
@@ -80,7 +84,7 @@ Coordination paiement/email/analytics → lire §CONSENTEMENT
 | 56 | release gate rapide pré-déploiement immédiat | `deploy:check` | `workflows/w-pre-deployment-check.md` | §AGENTS[workflows] |
 | 57 | release readiness, aptitude mise en production | `release:check` | `workflows/w-production-readiness.md` | §AGENTS[workflows] |
 | 58 | refactoring maîtrisé sans altération de comportement | `code:refactor` | `workflows/w-refactor-safely.md` | §AGENTS[workflows] |
-| 59 | sécurité applicative web/mobile, OWASP, DevSecOps (93 skills) | `skill:[nom]` | `.agents/skills/README.md` | §AGENTS[skills] |
+| 59 | sécurité applicative web/mobile, OWASP, DevSecOps | `skill:[nom]` | `.agents/skills/README.md` | §AGENTS[skills] |
 | 60 | design tokens, design system, composants web | `design:system` | `skills/design-system/SKILL.md` | §AGENTS[skills] |
 | 61 | vidéo de lancement du projet avec narration | `/brag` / `/brag --voice` | `skills/brag/SKILL.md` | §AGENTS[skills] |
 | 62 | voix de marque, identité de marque | `/brand` | `skills/brand/SKILL.md` | §AGENTS[skills] |
@@ -90,7 +94,11 @@ Coordination paiement/email/analytics → lire §CONSENTEMENT
 | 66 | sélecteur palette et typographie atelier | `skill:palette` | `skills/palette-and-typography-picker/SKILL.md` | §AGENTS[skills] |
 | 67 | implémentation de motion design 2D/DOM/SVG/Canvas 2D, GSAP, ScrollTrigger, Framer Motion, Web Animations API | `motion:engineering` | `UI_UX/AGENT_MOTION_ENGINEERING.md` | §AGENTS[ui-ux] |
 | 68 | audit visuel, comparaison captures/maquette, fidélité visuelle, contrôle rendu desktop/mobile | `visual:qa` | `UI_UX/AGENT_VISUAL_DESIGN_QA.md` | §AGENTS[ui-ux] |
+| 69 | scroll story procédurale, page générée en code sans image, one-shot HTML animé | `scroll:story` | `UI_UX/Agents_Scroll_Story_Procedural.md` | §AGENTS[ui-ux] |
+| 70 | stratégie de test, plan QA, couverture, tests unitaires/API/E2E, tests de sécurité, release gates | `tests:strategy` / `tests:audit` | `workflows/w-testing-strategy.md` | §AGENTS[testing] |
 
+Chaîne : DA (Mode A) → Palettes + Typos → `scroll:story` → `visual:qa` → `ui:standards` (audit).
+Exclusion mutuelle : ne pas combiner avec `site:vitrine-from-scratch` sur le même livrable.
 ---
 
 ## §CHAINES — Chaînes Types d'Agents
@@ -108,10 +116,11 @@ Coordination paiement/email/analytics → lire §CONSENTEMENT
     (JAMAIS les deux sur le même projet — choisir au cadrage)
 [6] CODE/Agents_Conception_Backend.md (si le projet a un backend)
 [6bis] UI_UX/Agents_Standards_Interface_Web.md (Mode CRÉATION : définir les exigences comportementales, d'accessibilité et de qualité AVANT l'implémentation)
+[6ter] workflows/w-testing-strategy.md (définir les niveaux de tests, risques, outils et gates AVANT l'implémentation)
 [7] CODE/AGENT-CORE.md + workflows/w-feature-implementation.md (construction structurée des features selon les exigences validées)
 [8bis] UI_UX/AGENTS_ANIMATION_3D.md (si une scène 3D temps réel a été décidée ; possède toute la scène WebGL/WebGPU)
 [8ter] UI_UX/AGENT_MOTION_ENGINEERING.md (si une chorégraphie 2D/DOM/SVG/Canvas 2D validée doit être implémentée ; exclut toute scène 3D)
-[9] MONITORING/Agents_Revue_Code.md
+[9] CODE/Agents_Revue_Code.md (MONITORING/ est un alias éventuel, pas un second propriétaire)
 [10] Séquence audit → §CHAINES[audit-complet]
 [10bis] UI_UX/AGENT_VISUAL_DESIGN_QA.md (après stabilisation du code et de l'audit ; si le rendu peut être exécuté/capturé)
 [11] HELPER_AND_DOCS/Agents_Deployment_Instructions.md
@@ -163,10 +172,23 @@ Ne pas lancer AGENT-CONTRAT-LOGIQUE sur le panel admin en même temps —
 ```
 [1] CODE/Agents_Conception_Backend.md
 [2] workflows/w-database-change-review.md (si changement de schéma / persistance / migration)
-[3] MONITORING/Agents_Revue_Code.md
+[3] CODE/Agents_Revue_Code.md
 [4] SECURITY/AUDIT-SECURITE.md §BACKEND
 Paiement ouest-africain → FINANCIAL_SYSTEME/Agents_Integration_Fedapay.md
 ```
+
+### §CHAINES[testing] — Stratégie et validation qualité/sécurité
+
+```
+[1] Reconnaissance du dépôt et des tests existants (pas de supposition sur la stack).
+[2] workflows/w-testing-strategy.md (création ou audit de la stratégie).
+[3] CODE/Agents_Revue_Code.md (revue des tests et des changements concernés).
+[4] SECURITY/AUDIT-SECURITE.md (si contrôle de sécurité applicatif demandé ou requis).
+[5] workflows/w-pre-deployment-check.md puis workflows/w-production-readiness.md avant release.
+```
+
+Ne pas lancer un scan actif ou un test de charge sans cible, autorisation et environnement définis.
+La stratégie documente les contrôles ; elle ne prétend pas qu'ils sont déjà exécutés.
 
 ### §CHAINES[validation-visuelle] — Contrôle de fidélité visuelle
 
@@ -181,7 +203,7 @@ Paiement ouest-africain → FINANCIAL_SYSTEME/Agents_Integration_Fedapay.md
 
 ---
 
-## §AGENTS — Index Complet de Tous les Agents
+## §AGENTS — Index Déclaré des Agents (à réconcilier avec l'arborescence réelle)
 
 ### SECURITY/
 | Agent | Commande | Rôle |
@@ -231,6 +253,11 @@ Paiement ouest-africain → FINANCIAL_SYSTEME/Agents_Integration_Fedapay.md
 | `UI_UX/Agents_Generation_Video_IA.md` | `video:prompt` | Prompts vidéo (Veo 3) — asset statique uniquement, jamais appel API runtime |
 | `UI_UX/Directives_Recreation_Templates.md` | `template:recreate` | 3 gabarits de recréation : "en construction", hero produit, hero portfolio |
 
+### TESTING / QUALITY
+| Workflow / fichier | Commande | Rôle |
+|---|---|---|
+| `workflows/w-testing-strategy.md` | `tests:strategy` / `tests:audit` | Créer ou auditer la stratégie de tests et de sécurité du projet ; matrice risques/tests, outils et release gates |
+
 ### FINANCIAL_SYSTEME/
 | Agent | Commande | Rôle |
 |---|---|---|
@@ -268,12 +295,12 @@ Paiement ouest-africain → FINANCIAL_SYSTEME/Agents_Integration_Fedapay.md
 | `HELPER_AND_DOCS/Templates_Back Office.md` | — | Gabarit structurel d'administration |
 | `HELPER_AND_DOCS/AGENT-PROMPTS.md` | — | **ARCHIVÉ** — doublon de AGENT-CORE + modules |
 
-### MONITORING/
+### MONITORING/ — Alias historiques éventuels
 | Agent | Commande | Rôle |
 |---|---|---|
-| `MONITORING/Agents_Revue_Code.md` | `code:review` | Revue de code (alias, aussi dans `CODE/Agents_Revue_Code.md`) |
-| `MONITORING/Agents_Debug_Correction.md` | `code:debug` | Debug (alias, aussi dans `CODE/Agents_Debug_Correction.md`) |
-| `MONITORING/Agents_Commentaire_Code.md` | `code:comment` | Commentaire code (alias, aussi dans `CODE/Agents_Commentaire_Code.md`) |
+| `MONITORING/Agents_Revue_Code.md` | — | Alias éventuel de `CODE/Agents_Revue_Code.md` ; ne pas traiter comme un second agent |
+| `MONITORING/Agents_Debug_Correction.md` | — | Alias éventuel de `CODE/Agents_Debug_Correction.md` ; ne pas traiter comme un second agent |
+| `MONITORING/Agents_Commentaire_Code.md` | — | Alias éventuel de `CODE/Agents_Commentaire_Code.md` ; ne pas traiter comme un second agent |
 
 ### workflows/
 | Workflow | Commande | Rôle |
@@ -288,14 +315,15 @@ Paiement ouest-africain → FINANCIAL_SYSTEME/Agents_Integration_Fedapay.md
 | `workflows/w-feature-implementation.md` | `feature:build` | Implémentation structurée d'une nouvelle fonctionnalité sans régression |
 | `workflows/w-pre-deployment-check.md` | `deploy:check` | Gate rapide avant déploiement (Git, build, secrets, SEO, perfs) |
 | `workflows/w-refactor-safely.md` | `code:refactor` | Refactoring maîtrisé sans altération de comportement |
+| `workflows/w-testing-strategy.md` | `tests:strategy` / `tests:audit` | Création ou audit de la stratégie de tests et de sécurité |
 
 ### skills/
-| Catégorie | Nb | Rôle | Activation |
+| Catégorie | Source du décompte | Rôle | Activation |
 |---|---|---|---|
-| **Paiement & Monétisation** | 2 | `fedapay-integration`, `saas-pricing-strategy` | `skill:fedapay`, `skill:pricing` ou mots-clés |
-| **Design & Typographie** | 6 | `design`, `design-system`, `banner-design`, `palette-and-typography-picker`, `ui-styling`, `ui-ux-pro-max` | `design:system`, `skill:palette`, `design:styling`, `ui:pro-max` ou mots-clés |
-| **Vidéo/Marketing** | 3 | `brag` (vidéo lancement), `brand` (identité marque), `slides` (présentations) | `/brag`, `/brand`, `/slides` |
-| **Sécurité applicative web/mobile** | 93 | Développement sécurisé, tests OWASP web/API/mobile, authentification, DevSecOps | Nommer la tâche ou `skill:[nom]` |
+| **Paiement & Monétisation** | inventaire dans README skills | `fedapay-integration`, `saas-pricing-strategy` | `skill:fedapay`, `skill:pricing` ou mots-clés |
+| **Design & Typographie** | inventaire dans README skills | `design`, `design-system`, `banner-design`, `palette-and-typography-picker`, `ui-styling`, `ui-ux-pro-max` | `design:system`, `skill:palette`, `design:styling`, `ui:pro-max` ou mots-clés |
+| **Vidéo/Marketing** | inventaire dans README skills | `brag` (vidéo lancement), `brand` (identité marque), `slides` (présentations) | `/brag`, `/brand`, `/slides` |
+| **Sécurité applicative web/mobile** | inventaire dans README skills | Développement sécurisé, tests OWASP web/API/mobile, authentification, DevSecOps | Nommer la tâche ou `skill:[nom]` |
 
 > Index complet et instructions : `.agents/skills/README.md`
 
@@ -337,6 +365,8 @@ Paiement ouest-africain → FINANCIAL_SYSTEME/Agents_Integration_Fedapay.md
 | `code:refactor` | Refactoring sécurisé sans régression ni altération de comportement | `workflows/w-refactor-safely.md` |
 | `deploy:check` | Gate rapide avant déploiement immédiat | `workflows/w-pre-deployment-check.md` |
 | `release:check` | Aptitude complète à la mise en production | `workflows/w-production-readiness.md` |
+| `tests:strategy` | Créer/adopter une stratégie de tests et sécurité spécifique au projet | `workflows/w-testing-strategy.md` |
+| `tests:audit` | Auditer la cohérence stratégie ↔ code ↔ tests ↔ CI/CD | `workflows/w-testing-strategy.md` |
 
 ### Code, Backend & Qualité
 | Commande | Action | Fichier |
@@ -438,6 +468,9 @@ Cohérence textuelle (AUDIT-COHERENCE)        ← Priorité finition
 ```
 
 **Règles concrètes :**
+- Une règle de sécurité, de protection des données ou d'intégrité des données gagne sur une préférence de design, de performance ou de délai.
+- Un échec confirmé d'un test critique d'autorisation, d'isolation ou de transaction bloque la release jusqu'à correction ou acceptation formelle et documentée du risque.
+- Un test non exécuté n'est jamais présenté comme réussi ; un scan automatisé ne remplace pas une analyse manuelle du contexte.
 - AUDIT-SECURITE gagne toujours sur AUDIT-COHERENCE — ne jamais harmoniser un message d'erreur qui réintroduirait une fuite d'info
 - Antigravity_Analysts gagne sur AUDIT-COHERENCE pour tout ce qui touche architecture/config
 - Si Antigravity et AUDIT-SECURITE se contredisent : AUDIT-SECURITE prévaut (grille de gravité fixe + preuve fichier:ligne)
@@ -455,6 +488,27 @@ Cohérence textuelle (AUDIT-COHERENCE)        ← Priorité finition
 - `AGENT_VISUAL_DESIGN_QA` contrôle la fidélité visuelle et les écarts de rendu ; `ui:standards` reste propriétaire des audits comportementaux, clavier, accessibilité, formulaires et performances générales. Les deux rapports peuvent se compléter, pas se substituer.
 - Priorité en cas de conflit : sécurité > architecture > intégrité fonctionnelle et accessibilité > performance > fidélité visuelle > préférence esthétique. Un QA visuel ne justifie jamais de masquer un contenu, un focus ou une commande accessible.
 - `visual:qa` ne corrige pas automatiquement : rapport d'abord, correction uniquement sur demande explicite. Ne pas lancer simultanément plusieurs agents pour comparer les mêmes captures et les mêmes critères.
+
+---
+
+## §TESTING — Tests, qualité et sécurité du projet
+
+**Source de vérité projet :** le fichier `TESTING_AND_SECURITY_STRATEGY.md` (ou son chemin documentaire officiel) décrit la stack de test, les outils approuvés, les scénarios, les environnements et les gates du projet.
+
+Règles :
+- Pour `tests:strategy`, créer ou réviser la stratégie à partir du dépôt réel via `workflows/w-testing-strategy.md`.
+- Pour une fonctionnalité, consulter la stratégie projet et ajouter les tests correspondant aux couches touchées.
+- Pour un changement d'authentification, d'autorisation, de données personnelles, de paiement, de webhook, d'OTP ou d'administration, prévoir des tests négatifs et des preuves d'accès refusés.
+- Les tests unitaires et mocks ne remplacent pas les tests d'intégration de la base, du cache ou des frontières externes lorsque leur comportement est en jeu.
+- Les environnements de test/staging doivent être isolés de la production ; aucune donnée de production ne doit être utilisée dans une suite destructive.
+- Les scans actifs, fuzzing et tests de charge nécessitent une cible autorisée et un environnement adapté.
+- Les outils proposés par la stratégie ne sont pas considérés comme installés tant que le dépôt ne le confirme pas.
+- La couverture de code est un indicateur ; elle ne prouve ni la correction métier ni la sécurité.
+- Les gates de release sont définis dans la stratégie projet et `workflows/w-production-readiness.md`.
+
+Ordre de coordination recommandé :
+`stratégie projet → tests de la fonctionnalité → revue de code → audit sécurité ciblé → pré-déploiement → readiness`.
+Ne pas exécuter en parallèle plusieurs agents sur le même périmètre de test/audit.
 
 ---
 
@@ -503,3 +557,22 @@ Résumé des décisions capitales (arrêt obligatoire même en mode autonome) :
 | 5 | Placeholder structure légale `[STRUCTURE]` | Licences + Pricing | Documenté intentionnellement comme placeholder paramétrable |
 | 6 | Spécialisation Motion Engineering / Visual QA | UI_UX | Ajout de deux agents à périmètre distinct ; routage intégré, sans remplacement des agents de création ou des Standards |
 | 7 | Maintenance de l'agent 3D | UI_UX/AGENTS_ANIMATION_3D.md | Stack, WebGPU/TSL, cycle de rendu, textures, performance adaptative, gestion mémoire et contexte WebGL clarifiés ; seuils matériels non universels retirés |
+| 8 | Comptages de skills divergents | AGENTS.md / skills/README.md | Le README des skills est la source de vérité ; ne pas maintenir de totaux fixes dans AGENTS.md ou NOYAU.md |
+| 9 | Agents et workflows dupliqués / alias | CODE/, MONITORING/, SECURITY/, PANEL_ADMIN/, workflows/ | Déclarer un propriétaire canonique ; vérifier la casse et l'existence réelle avant tout renommage ou suppression |
+| 10 | Couverture des tests et sécurité | Projet / docs/quality/ | Ajouter une stratégie projet `TESTING_AND_SECURITY_STRATEGY.md` et la réviser lorsque la stack ou les risques changent |
+
+
+---
+
+## §MAINTENANCE — Contrat de cohérence de la bibliothèque
+
+1. **Tout agent actif** doit apparaître dans `§AGENTS`.
+2. **Tout agent invoquable par intention** doit avoir une entrée dans `§ROUTAGE`.
+3. **Toute commande déclarée** doit apparaître dans `§COMMANDES`.
+4. **Toute séquence multi-agent** doit être documentée dans `§CHAINES`.
+5. **Tout doublon** doit être déclaré `alias` avec un propriétaire canonique unique ; un alias n'est pas un second agent indépendant.
+6. **Tout chemin** doit respecter exactement la casse du système de fichiers et être vérifié après renommage.
+7. **Tout skill** doit être indexé dans `.agents/skills/README.md` ; ne pas recopier les totaux dans les autres fichiers.
+8. **Toute règle transversale** (sécurité, consentement, tests, release) doit être référencée depuis le point d'entrée et les workflows concernés.
+9. À chaque modification du catalogue, vérifier les références croisées et rechercher les liens cassés avant de valider.
+10. Ne pas supprimer ou fusionner des fichiers présumés redondants sans comparer leurs contenus et vérifier les appels qui les référencent.

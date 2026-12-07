@@ -1,0 +1,524 @@
+<!doctype html>
+<!--
+  Le Classeur · « Corrigez en classe, pas à la maison. »
+  licence    CONTENU FICTIF / DÉMONSTRATION : noms, école, tarifs, réponses FAQ et e-mail sont des
+             exemples. À remplacer intégralement avant toute mise en ligne.
+  crédits    aucun code ni identité repris d'un tiers. Principes de structure (scène sticky + fenêtres
+             de scroll + PRNG à graine) inspirés de pages « scroll story » en général.
+  palier     A — vanilla : une boucle rAF, aucune librairie, aucun fichier image.
+
+  MAP
+  tokens     :root (nuit = Nuit & Miel, jour = Craie & Cobalt, bibliothèque de l'atelier)
+  sections   #story (scène sticky 300vh) → .after (bénéfices, 2 démos, tarifs, FAQ, CTA) → footer
+  scripts    1) utilitaires (clamp, seg, smooth, PRNG mulberry32)
+             2) construction de la scène (étoiles, graduations, 40 feuilles)
+             3) render(p) : TOUT ce qui dépend du scroll, écrit en une fois
+             4) boucle rAF (lissage) — démarrée par l'événement scroll, s'arrête à convergence
+             5) démos (simulateur, carnet)
+  assets     aucun fichier ; tout est SVG / CSS / JS. Seules ressources externes : Google Fonts.
+
+  ADAPTING
+  - TIMING : tout est dans render(). Chaque effet = une fenêtre seg(p, début, fin). Si on déplace une
+    fenêtre, vérifier ses voisines (voir tableau ci-dessous).
+        0.00–0.16 titre (sort 0.08→0.16)      0.17–0.34 phrase 1      0.37–0.54 phrase 2
+        0.10–0.85 horloge 23 h 40 → 15 h 10   0.12–0.80 ciel          0.20–0.83 pile 40 → 0
+        0.50–0.85 fond nuit → jour            0.55–0.80 lampe         0.86→ phrase 3 (reste)
+  - CONTRASTE : entre p≈0.61 et p≈0.72 aucun texte de scène ne doit être visible (ni clair ni sombre
+    n'atteint 4,5:1 sur le fond intermédiaire). Les phrases respectent cette zone ; la pastille #hud a
+    son propre fond.
+  - HAUTEUR : #story = 300vh (paysage), 340vh (portrait). Valeur portrait NON testée au doigt.
+  - GÉOMÉTRIE : scène de référence 1200×800 (viewBox). En portrait, JS recadre le viewBox sur la zone
+    droite (bureau + fenêtre). Le texte occupe la zone gauche en paysage.
+  - COÛT : aucune génération par pixel. Seule la tuile de grain (128×128) est calculée au chargement ;
+    sa durée est mesurée dans data-grain-ms sur <html>. Le coût par frame n'est PAS mesuré sur appareil.
+  - FALLBACKS : prefers-reduced-motion (pas de lissage, pas de flou/translation du texte) ; sans JS
+    (classe no-js : page statique lisible) ; sans color-mix / sans backdrop-filter : non utilisés.
+-->
+<html lang="fr" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le Classeur — Corrigez en classe, pas à la maison</title>
+<meta name="description" content="Le Classeur : grilles de notation réutilisables et parents informés automatiquement. Page de démonstration (contenu fictif).">
+<meta name="theme-color" content="#16130F">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Karla:ital,wght@0,200..800;1,200..800&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Nuit & Miel */
+  --night:#16130F; --night-card:#241F18; --night-ink:#F3EADD; --lamp:#C89A3E;
+  /* Craie & Cobalt */
+  --day:#F6F5F1; --day-ink:#23262B; --cobalt:#2857A6; --day-line:#C7C2B8;
+  --wood:#4A3626; --wood-light:#6B4F2E; --paper:#FFFDF6; --paper-line:#7C7157;
+  --font-display:'Newsreader',Georgia,'Times New Roman',serif;
+  --font-body:'Karla',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --ease:cubic-bezier(.25,.1,.25,1);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--font-body);font-size:1.0625rem;line-height:1.6;color:var(--day-ink);background:var(--day);text-rendering:optimizeLegibility}
+h1,h2,h3{font-family:var(--font-display);font-weight:500;line-height:1.1;margin:0;letter-spacing:-.02em}
+p{margin:0}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--cobalt);outline-offset:3px}
+.stage :focus-visible{outline-color:var(--lamp)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:12px;top:-60px;background:var(--cobalt);color:#fff;padding:10px 16px;border-radius:6px;z-index:10;text-decoration:none}
+.skip:focus{top:12px}
+
+/* ───────── SCÈNE ───────── */
+#story{position:relative;height:300vh}
+@media (max-aspect-ratio:23/20){#story{height:340vh}}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--night);color:var(--night-ink);transition:color .4s var(--ease)}
+.stage.is-day{color:var(--day-ink)}
+.bg-day{position:absolute;inset:0;background:var(--day);opacity:0}
+.stage::after{ /* grain : tuile générée une fois par JS (--grain) */
+  content:"";position:absolute;inset:0;pointer-events:none;background-image:var(--grain,none);opacity:.07;mix-blend-mode:multiply}
+#svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+
+.copy{position:absolute;left:5vw;top:0;bottom:0;width:min(38vw,540px);display:grid;align-content:center;z-index:2;pointer-events:none}
+.line{grid-area:1/1;will-change:transform,opacity}
+.line.h1{font-family:var(--font-display);font-style:italic;font-weight:500;font-size:clamp(2.4rem,5vw,4.6rem);line-height:1.04;letter-spacing:-.02em}
+.line.h1 span{display:block;font-family:var(--font-body);font-style:normal;font-size:clamp(1rem,1.5vw,1.2rem);letter-spacing:0;line-height:1.5;margin-top:1.1rem;max-width:30ch;opacity:.85}
+.line.p{font-family:var(--font-display);font-style:italic;font-size:clamp(1.6rem,3.2vw,2.8rem);line-height:1.12;letter-spacing:-.015em}
+.line.p small{display:block;font-family:var(--font-body);font-style:normal;font-size:clamp(.95rem,1.3vw,1.1rem);margin-top:.8rem;opacity:.85}
+.line:not(.h1){visibility:hidden;opacity:0}
+
+#hud{position:absolute;left:5vw;bottom:5vh;z-index:3;display:flex;gap:.9rem;align-items:center;
+  background:var(--night-card);color:var(--night-ink);border:1px solid rgba(243,234,221,.28);border-radius:999px;
+  padding:.55rem 1.1rem;font-variant-numeric:tabular-nums;font-size:.95rem;opacity:0}
+#hud b{font-weight:600;color:var(--lamp)}
+.cue{position:absolute;right:5vw;bottom:5vh;z-index:3;font-size:.85rem;opacity:.75;letter-spacing:.04em}
+@media (max-aspect-ratio:23/20){
+  .copy{left:6vw;width:88vw;align-content:start;padding-top:9vh}
+  .line.h1{font-size:clamp(2.1rem,9.5vw,3.2rem)}
+  .line.p{font-size:clamp(1.5rem,6.6vw,2.2rem)}
+  #hud{left:50%;transform:translateX(-50%);bottom:3.5vh}
+  .cue{display:none}
+}
+
+/* ───────── APRÈS LA SCÈNE ───────── */
+.wrap{width:min(1080px,90vw);margin-inline:auto}
+section.after{padding:clamp(3.5rem,8vw,6.5rem) 0}
+.eyebrow{font-size:.85rem;letter-spacing:.08em;text-transform:uppercase;color:var(--cobalt);font-weight:600;margin-bottom:.8rem}
+h2{font-size:clamp(1.9rem,4vw,3rem);font-style:italic;max-width:20ch}
+.lead{max-width:56ch;margin-top:1rem;font-size:1.12rem}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1.4rem;margin-top:2.4rem}
+.card{background:#fff;border:1px solid var(--day-line);border-radius:12px;padding:1.5rem}
+.card h3{font-size:1.4rem;margin-bottom:.5rem}
+.ruled{border-top:1px solid var(--day-line)}
+
+.demo{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.6rem;margin-top:2.4rem}
+.panel{background:#fff;border:1px solid var(--day-line);border-radius:14px;padding:1.6rem}
+.panel h3{font-size:1.5rem;margin-bottom:.3rem}
+.panel .hint{font-size:.92rem;color:#4b4f57;margin-bottom:1.1rem}
+label{display:block;font-weight:600;font-size:.95rem;margin:.9rem 0 .3rem}
+input[type=number]{width:100%;font:inherit;font-size:16px;padding:.7rem .8rem;border:1px solid #8a8d94;border-radius:8px;background:#fff;color:var(--day-ink)}
+.out{margin-top:1.3rem;padding:1rem 1.1rem;border-radius:10px;background:var(--day);border:1px solid var(--day-line)}
+.out strong{font-family:var(--font-display);font-size:2rem;font-weight:500;color:var(--cobalt);display:block;line-height:1.1}
+.note{font-size:.85rem;color:#4b4f57;margin-top:.8rem}
+.btn{font:inherit;font-weight:600;cursor:pointer;border-radius:999px;border:1px solid var(--cobalt);padding:.7rem 1.3rem;min-height:44px;background:#fff;color:var(--cobalt);transition:transform .15s var(--ease),background .2s}
+.btn:active{transform:scale(.97)}
+.btn[aria-pressed=true]{background:var(--cobalt);color:#fff}
+.btn.primary{background:var(--cobalt);color:#fff;text-decoration:none;display:inline-flex;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:.5rem}
+.sms{margin-top:1.1rem;background:var(--night-card);color:var(--night-ink);border-radius:16px 16px 16px 4px;padding:1rem 1.1rem;min-height:5.2rem}
+.sms small{display:block;opacity:.75;margin-top:.5rem}
+
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.4rem;margin-top:2.2rem}
+.plan.reco{border:2px solid var(--cobalt)}
+details{border-top:1px solid var(--day-line);padding:1rem 0}
+details:last-of-type{border-bottom:1px solid var(--day-line)}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details p{margin-top:.5rem;max-width:62ch}
+.final{background:var(--cobalt);color:#fff;text-align:center}
+.final h2{margin-inline:auto;color:#fff;max-width:22ch}
+.final .btn.primary{background:#fff;color:var(--cobalt);margin-top:1.6rem}
+.final p{margin-top:.9rem;opacity:.92}
+footer{padding:2rem 0;font-size:.88rem;background:var(--day-ink);color:#E7E4DC;text-align:center}
+
+/* ───────── SANS JS : page statique lisible ───────── */
+.no-js #story{height:auto}
+.no-js .stage{position:static;height:auto;min-height:100vh;padding:12vh 0}
+.no-js .copy{position:static;width:min(90vw,640px);margin-inline:5vw;display:block}
+.no-js .line{opacity:1!important;visibility:visible!important;margin-bottom:2rem}
+.no-js #svg,.no-js #hud{display:none}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .stage,.btn{transition:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+
+<main>
+<div id="story" aria-label="Animation : du soir à la maison à l'après-midi en classe">
+  <div class="stage" id="stage">
+    <div class="bg-day" id="bgDay"></div>
+
+    <svg id="svg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+      <defs>
+        <clipPath id="winclip"><rect x="520" y="90" width="300" height="290" rx="3"/></clipPath>
+        <linearGradient id="gNight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0F1320"/><stop offset="1" stop-color="#232A3E"/></linearGradient>
+        <linearGradient id="gDawn"  x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7E96BF"/><stop offset="1" stop-color="#E3B66A"/></linearGradient>
+        <linearGradient id="gDay"   x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9DB8DC"/><stop offset="1" stop-color="#D6E3F0"/></linearGradient>
+        <radialGradient id="gGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#C89A3E" stop-opacity=".7"/><stop offset="1" stop-color="#C89A3E" stop-opacity="0"/></radialGradient>
+        <linearGradient id="gCone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C89A3E" stop-opacity=".30"/><stop offset="1" stop-color="#C89A3E" stop-opacity="0"/></linearGradient>
+      </defs>
+
+      <!-- fenêtre -->
+      <rect x="504" y="74" width="332" height="322" rx="6" fill="#6B4F2E"/>
+      <g clip-path="url(#winclip)">
+        <rect id="skyN" x="520" y="90" width="300" height="290" fill="url(#gNight)"/>
+        <rect id="skyD" x="520" y="90" width="300" height="290" fill="url(#gDawn)" opacity="0"/>
+        <rect id="skyY" x="520" y="90" width="300" height="290" fill="url(#gDay)" opacity="0"/>
+        <g id="stars" fill="#F3EADD"></g>
+        <circle id="sunHalo" cx="690" cy="400" r="46" fill="#F2D58A" opacity="0"/>
+        <circle id="sun" cx="690" cy="400" r="26" fill="#F2D58A" opacity="0"/>
+        <circle id="moon" cx="600" cy="150" r="22" fill="#E9E2CF"/>
+      </g>
+      <path d="M670 90 V380 M520 235 H820" stroke="#6B4F2E" stroke-width="7" fill="none"/>
+      <rect x="494" y="394" width="352" height="14" rx="3" fill="#6B4F2E"/>
+
+      <!-- horloge -->
+      <g transform="translate(960 170)">
+        <circle r="62" fill="#EFE6D2" stroke="#3A2F22" stroke-width="5"/>
+        <g id="ticks" stroke="#3A2F22" stroke-linecap="round"></g>
+        <line id="hH" y2="-32" stroke="#3A2F22" stroke-width="6" stroke-linecap="round"/>
+        <line id="hM" y2="-47" stroke="#3A2F22" stroke-width="3.5" stroke-linecap="round"/>
+        <circle r="5" fill="#3A2F22"/>
+      </g>
+
+      <!-- lumière de la lampe -->
+      <polygon id="cone" points="1030,452 1150,452 1010,640 540,640" fill="url(#gCone)" opacity="1"/>
+
+      <!-- bureau -->
+      <rect x="-800" y="640" width="2800" height="500" fill="#4A3626"/>
+      <rect x="-800" y="640" width="2800" height="10" fill="#6B4F2E"/>
+      <path d="M650 640 H830" stroke="#8A7A5C" stroke-width="4"/>
+      <path d="M865 640 H1045" stroke="#8A7A5C" stroke-width="4"/>
+      <text x="740" y="684" text-anchor="middle" font-family="Karla,sans-serif" font-size="17" fill="#E7D9BD">À corriger</text>
+      <text x="955" y="684" text-anchor="middle" font-family="Karla,sans-serif" font-size="17" fill="#E7D9BD">Corrigé</text>
+
+      <g id="pile"></g>
+      <g id="tray"></g>
+
+      <!-- lampe -->
+      <ellipse cx="1110" cy="640" rx="46" ry="8" fill="#2A2118"/>
+      <path d="M1110 634 L1098 528 L1074 446" stroke="#1E1812" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <ellipse id="glow" cx="1085" cy="456" rx="90" ry="26" fill="url(#gGlow)"/>
+      <polygon points="1040,404 1130,404 1152,452 1020,452" fill="#C89A3E" stroke="#8A6A24" stroke-width="2"/>
+    </svg>
+
+    <div class="copy" id="copy">
+      <h1 class="line h1" id="l0">Corrigez en classe, pas à la maison.
+        <span>Le Classeur garde vos grilles de notation et prévient les parents. Faites défiler.</span>
+      </h1>
+      <p class="line p" id="l1">23 h 40.<small>Une pile de 40 copies, une lampe, une longue soirée.</small></p>
+      <p class="line p" id="l2">Vos grilles s'en souviennent.<small>Une fois écrites, elles servent pour chaque copie.</small></p>
+      <p class="line p" id="l3">15 h 10. Corrigé avant la sortie.<small>La pile est vide. La soirée vous appartient.</small></p>
+    </div>
+
+    <div id="hud" aria-hidden="true"><span id="hudT">23 h 40</span><span>·</span><span><b id="hudN">40</b> copies à corriger</span></div>
+    <div class="cue" aria-hidden="true">Faites défiler ↓</div>
+    <p class="sr-only">Animation décorative : au fil du défilement, l'horloge passe de 23 h 40 à 15 h 10, la nuit devient le jour et la pile de 40 copies est entièrement corrigée.</p>
+  </div>
+</div>
+
+<div id="contenu"></div>
+
+<section class="after">
+  <div class="wrap">
+    <p class="eyebrow">Ce que ça change</p>
+    <h2>Moins de paperasse, plus de présence.</h2>
+    <div class="grid3">
+      <article class="card"><h3>Des grilles réutilisables</h3><p>Écrivez votre grille de notation une fois, appliquez-la à chaque copie de la matière.</p></article>
+      <article class="card"><h3>Les parents informés</h3><p>Note ou absence : le message part sans que vous ayez à le rédiger.</p></article>
+      <article class="card"><h3>Un historique qui reste</h3><p>Le suivi de classe ne dépend plus d'un carnet papier abîmé ou égaré.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="after ruled">
+  <div class="wrap">
+    <p class="eyebrow">Essayez</p>
+    <h2>Deux démonstrations, avec vos propres chiffres.</h2>
+    <div class="demo">
+
+      <div class="panel" id="sim">
+        <h3>Votre temps de correction</h3>
+        <p class="hint">Remplacez les valeurs d'exemple par les vôtres.</p>
+        <label for="n">Copies à corriger par semaine</label>
+        <input id="n" type="number" inputmode="numeric" min="0" max="2000" value="40">
+        <label for="m">Minutes par copie aujourd'hui</label>
+        <input id="m" type="number" inputmode="numeric" min="0" max="120" value="6">
+        <label for="g">Minutes que vous pensez gagner par copie</label>
+        <input id="g" type="number" inputmode="numeric" min="0" max="120" value="2">
+        <div class="out" aria-live="polite">
+          <span id="simA"></span>
+          <strong id="simR"></strong>
+          <span id="simB"></span>
+        </div>
+        <p class="note">Calcul fait à partir de vos chiffres. Le Classeur n'annonce pas de gain moyen.</p>
+      </div>
+
+      <div class="panel" id="car">
+        <h3>Le carnet de classe</h3>
+        <p class="hint">Choisissez un élève et un événement : voyez le message que recevraient ses parents. Élèves fictifs.</p>
+        <p style="font-weight:600;font-size:.95rem">Élève</p>
+        <div class="row" id="eleves" role="group" aria-label="Élève"></div>
+        <p style="font-weight:600;font-size:.95rem;margin-top:1rem">Événement</p>
+        <div class="row" role="group" aria-label="Événement">
+          <button class="btn" type="button" id="evNote" aria-pressed="true">Note</button>
+          <button class="btn" type="button" id="evAbs" aria-pressed="false">Absence</button>
+        </div>
+        <div id="noteBox">
+          <label for="note">Note sur 20</label>
+          <input id="note" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="14">
+        </div>
+        <div class="sms" aria-live="polite"><span id="smsT"></span><small id="smsC"></small></div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section class="after ruled">
+  <div class="wrap">
+    <p class="eyebrow">Tarifs</p>
+    <h2>Un tarif par établissement, pas par enseignant.</h2>
+    <div class="plans">
+      <article class="card plan reco"><h3>École</h3><p>Pour un établissement. Toutes les fonctionnalités incluses.</p><p class="note">Tarif sur devis (à définir).</p></article>
+      <article class="card plan"><h3>District</h3><p>Pour plusieurs établissements, avec un tableau de bord consolidé.</p><p class="note">Tarif sur devis (à définir).</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="after ruled">
+  <div class="wrap">
+    <p class="eyebrow">Questions</p>
+    <h2>Questions fréquentes</h2>
+    <div style="margin-top:2rem">
+      <details><summary>Comment les parents sont-ils prévenus ?</summary><p>Exemple de réponse fictive : par message, à partir de la note ou de l'absence que vous saisissez.</p></details>
+      <details><summary>Faut-il former les enseignants ?</summary><p>Exemple de réponse fictive : une prise en main accompagnée est prévue lors de l'installation.</p></details>
+      <details><summary>Puis-je récupérer mes données si je change d'outil ?</summary><p>Exemple de réponse fictive : l'export des données doit être précisé dans le contrat avant tout engagement.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="after final">
+  <div class="wrap">
+    <h2>Votre prochaine rentrée mérite moins de paperasse.</h2>
+    <p>Réponse sous 48 h. Installation accompagnée. (Exemple fictif.)</p>
+    <!-- REMPLACER l'adresse avant mise en ligne -->
+    <a class="btn primary" href="mailto:contact@example.com?subject=Demande%20de%20d%C3%A9mo%20Le%20Classeur">Demander une démo</a>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap">⚠️ Contenu fictif / démonstration — textes, noms, tarifs et coordonnées à remplacer avant production. © 2026 Le Classeur</div></footer>
+
+<noscript><style>.no-js .stage{display:block}</style></noscript>
+
+<script>
+(() => {
+  'use strict';
+  const root = document.documentElement;
+  root.classList.remove('no-js');
+  const NS = 'http://www.w3.org/2000/svg';
+  const $ = s => document.querySelector(s);
+
+  /* ───── 1. utilitaires ───── */
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const seg = (p, a, b) => clamp((p - a) / (b - a));          // fenêtre de scroll → 0..1
+  const smooth = t => t * t * (3 - 2 * t);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+  const rnd = mulberry32(2026);                                // graine fixe = rendu reproductible
+  const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+  /* ───── 2. construction de la scène ───── */
+  const stage = $('#stage'), svg = $('#svg'), story = $('#story');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // grain : une seule petite tuile, chronométrée
+  const t0 = performance.now();
+  (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'), d = x.createImageData(128, 128);
+    for (let i = 0; i < d.data.length; i += 4) { const v = 90 + rnd() * 120 | 0; d.data[i] = d.data[i+1] = d.data[i+2] = v; d.data[i+3] = 255; }
+    x.putImageData(d, 0, 0);
+    stage.style.setProperty('--grain', 'url(' + c.toDataURL() + ')');
+  })();
+  root.dataset.grainMs = (performance.now() - t0).toFixed(1);
+
+  const starsG = $('#stars');
+  for (let i = 0; i < 16; i++) starsG.appendChild(mk('circle', { cx: (535 + rnd() * 270).toFixed(1), cy: (105 + rnd() * 190).toFixed(1), r: (.8 + rnd() * 1.4).toFixed(1) }));
+  const ticks = $('#ticks');
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6, r1 = i % 3 ? 50 : 45, r2 = 55;
+    ticks.appendChild(mk('line', { x1: (Math.sin(a) * r1).toFixed(1), y1: (-Math.cos(a) * r1).toFixed(1), x2: (Math.sin(a) * r2).toFixed(1), y2: (-Math.cos(a) * r2).toFixed(1), 'stroke-width': i % 3 ? 2 : 4 }));
+  }
+
+  // 40 feuilles. i = rang dans la pile (0 = dessous). k = ordre de départ (0 = celle du dessus, part la première)
+  const N = 40, STEP = 3.4, DESK = 640, PX = 740, TX = 955;
+  const pileG = $('#pile'), trayG = $('#tray');
+  const sheets = [];
+  for (let i = 0; i < N; i++) {
+    const k = N - 1 - i;
+    const out = mk('g', {});
+    const body = mk('g', {});
+    body.appendChild(mk('rect', { x: -85, y: -4, width: 170, height: 8, rx: 1, fill: '#FFFDF6', stroke: '#7C7157', 'stroke-width': 1.2, 'vector-effect': 'non-scaling-stroke' }));
+    const tick = mk('path', { d: 'M 30 4 L 44 16 L 72 -18', fill: 'none', stroke: '#2857A6', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', pathLength: 1, 'stroke-dasharray': 1, 'stroke-dashoffset': 1, opacity: 0 });
+    out.append(body, tick);
+    pileG.appendChild(out);
+    sheets.push({ k, out, body, tick, rect: body.firstChild,
+      x0: PX + (rnd() - .5) * 6, y0: DESK - (i + .5) * STEP, r0: (rnd() - .5) * 1.4,
+      x1: TX + (rnd() - .5) * 8, y1: DESK - (k + .5) * STEP, r1: (rnd() - .5) * 1.6,
+      q: -1, inTray: false });
+  }
+  const byK = sheets.slice().sort((a, b) => a.k - b.k);
+  const S_START = .20, S_STEP = .60 / N, S_DUR = .045;      // 40 départs étalés sur 0.20 → 0.80, vol de 0.045 (≈3 en vol)
+
+  /* ───── 3. render(p) : tout ce qui dépend du scroll ───── */
+  const el = id => document.getElementById(id);
+  const bgDay = el('bgDay'), skyN = el('skyN'), skyD = el('skyD'), skyY = el('skyY'), stars = starsG,
+        moon = el('moon'), sun = el('sun'), sunHalo = el('sunHalo'), glow = el('glow'), cone = el('cone'),
+        hH = el('hH'), hM = el('hM'), hud = el('hud'), hudT = el('hudT'), hudN = el('hudN'),
+        lines = [el('l0'), el('l1'), el('l2'), el('l3')];
+  let isDay = false, lastMin = -1, lastCount = -1;
+
+  function showLine(e, a0, a1, b0, b1, p) {
+    const i = seg(p, a0, a1), o = seg(p, b0, b1), op = i * (1 - o);
+    e.style.opacity = op.toFixed(3);
+    e.style.visibility = op < .01 ? 'hidden' : 'visible';
+    if (reduce.matches) { e.style.transform = ''; e.style.filter = ''; return; }
+    const y = (1 - i) * 18 - o * 24, b = (1 - i) * 6 + o * 10;
+    e.style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0)';
+    e.style.filter = b > .15 ? 'blur(' + b.toFixed(1) + 'px)' : '';
+  }
+
+  function render(p) {
+    // fond nuit → jour
+    const m = smooth(seg(p, .50, .85));
+    bgDay.style.opacity = m.toFixed(3);
+    const day = m > .5;
+    if (day !== isDay) { isDay = day; stage.classList.toggle('is-day', day); }
+
+    // ciel, astres
+    const night = 1 - seg(p, .15, .50), dayO = seg(p, .40, .80), dawn = Math.min(seg(p, .15, .45), 1 - seg(p, .45, .75));
+    skyN.setAttribute('opacity', night.toFixed(3));
+    skyD.setAttribute('opacity', dawn.toFixed(3));
+    skyY.setAttribute('opacity', dayO.toFixed(3));
+    stars.setAttribute('opacity', (night * night).toFixed(3));
+    const mt = seg(p, .12, .45);
+    moon.setAttribute('cx', lerp(600, 560, mt).toFixed(1)); moon.setAttribute('cy', lerp(150, 330, mt).toFixed(1));
+    moon.setAttribute('opacity', (1 - seg(p, .30, .45)).toFixed(3));
+    const st = seg(p, .40, .80), sy = lerp(410, 190, smooth(st)), so = seg(p, .40, .50);
+    sun.setAttribute('cy', sy.toFixed(1)); sunHalo.setAttribute('cy', sy.toFixed(1));
+    sun.setAttribute('opacity', so.toFixed(3)); sunHalo.setAttribute('opacity', (so * .35).toFixed(3));
+
+    // lampe
+    const lamp = 1 - smooth(seg(p, .55, .80));
+    glow.setAttribute('opacity', lamp.toFixed(3)); cone.setAttribute('opacity', lamp.toFixed(3));
+
+    // horloge : 23 h 40 → 15 h 10 le lendemain (930 min)
+    const E = seg(p, .10, .85) * 930, tot = (23 * 60 + 40 + E) % 1440;
+    hH.setAttribute('transform', 'rotate(' + (tot / 720 * 360).toFixed(1) + ')');
+    hM.setAttribute('transform', 'rotate(' + ((tot % 60) * 6).toFixed(1) + ')');
+    const mi = Math.floor(tot);
+    if (mi !== lastMin) { lastMin = mi; hudT.textContent = String(Math.floor(mi / 60)).padStart(2, '0') + ' h ' + String(mi % 60).padStart(2, '0'); }
+
+    // feuilles
+    let landed = 0;
+    for (const s of byK) {
+      const a = S_START + s.k * S_STEP, t = seg(p, a, a + S_DUR);
+      if (t >= 1) landed++;
+      const q = Math.round(t * 200);
+      if (q === s.q) continue;
+      s.q = q;
+      const e = smooth(t), arc = Math.sin(Math.PI * t);
+      const x = lerp(s.x0, s.x1, e), y = lerp(s.y0, s.y1, e) - arc * 120, r = lerp(s.r0, s.r1, e) - arc * 16;
+      s.out.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + r.toFixed(2) + ')');
+      s.body.setAttribute('transform', 'scale(1 ' + (1 + arc * 8).toFixed(2) + ')');
+      const co = seg(t, .15, .35) * (1 - seg(t, .80, .95));
+      s.tick.setAttribute('opacity', co.toFixed(2));
+      s.tick.setAttribute('stroke-dashoffset', (1 - seg(t, .15, .50)).toFixed(3));
+      s.rect.setAttribute('stroke', t > .9 ? '#2857A6' : '#7C7157');
+      const wantTray = t >= .5;
+      if (wantTray && !s.inTray) { trayG.appendChild(s.out); s.inTray = true; }
+      else if (!wantTray && s.inTray) { pileG.appendChild(s.out); s.inTray = false; }
+    }
+    if (landed !== lastCount) { lastCount = landed; hudN.textContent = N - landed; }
+
+    // textes (fenêtres hors zone p≈0.61–0.72 : contraste insuffisant, voir ADAPTING)
+    showLine(lines[0], -1, 0, .08, .16, p);
+    showLine(lines[1], .17, .23, .29, .34, p);
+    showLine(lines[2], .37, .43, .49, .54, p);
+    showLine(lines[3], .86, .91, 2, 3, p);
+    hud.style.opacity = (seg(p, .10, .18) * (1 - seg(p, .90, .96))).toFixed(2);
+  }
+
+  /* ───── 4. boucle rAF : lissage, démarrée par le scroll, s'arrête à convergence ───── */
+  let top = 0, span = 1, target = 0, sp = 0, running = false, last = 0;
+  function measure() {
+    const portrait = innerWidth / innerHeight < 1.15;
+    svg.setAttribute('viewBox', portrait ? '500 60 700 740' : '0 0 1200 800');
+    top = story.getBoundingClientRect().top + scrollY;
+    span = Math.max(1, story.offsetHeight - innerHeight);
+    readTarget();
+  }
+  function readTarget() { target = clamp((scrollY - top) / span); }
+  function kick() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); } }
+  function tick(now) {
+    const dt = Math.min(50, now - last) || 16.7; last = now;
+    if (reduce.matches) sp = target;
+    else { sp += (target - sp) * (1 - Math.pow(.86, dt / 16.7)); if (Math.abs(target - sp) < .0004) sp = target; }
+    render(sp);
+    if (sp !== target) requestAnimationFrame(tick); else running = false;
+  }
+  addEventListener('scroll', () => { readTarget(); kick(); }, { passive: true });
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { measure(); kick(); }, 120); });
+  reduce.addEventListener && reduce.addEventListener('change', () => { render(sp); });
+  measure(); sp = target; render(sp);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); kick(); });
+  addEventListener('load', () => { measure(); kick(); });
+
+  /* ───── 5. démos ───── */
+  // 5a. simulateur — uniquement les chiffres saisis, aucune promesse de gain
+  const n = $('#n'), m = $('#m'), g = $('#g'), simA = $('#simA'), simR = $('#simR'), simB = $('#simB');
+  const fmt = min => { min = Math.round(min); const h = Math.floor(min / 60), r = min % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'; };
+  function sim() {
+    const nn = clamp(+n.value || 0, 0, 2000), mm = clamp(+m.value || 0, 0, 120), gg = clamp(+g.value || 0, 0, mm);
+    simA.textContent = 'Aujourd’hui : ' + fmt(nn * mm) + ' par semaine.';
+    simR.textContent = fmt(nn * gg) + ' récupérées';
+    simB.textContent = 'chaque semaine, si vous gagnez ' + gg + ' min par copie.';
+  }
+  [n, m, g].forEach(i => i.addEventListener('input', sim)); sim();
+
+  // 5b. carnet de classe — aperçu du message aux parents
+  const eleves = ['Awa K.', 'Koffi D.', 'Mariam S.', 'Josué A.', 'Chantal B.'];
+  let cur = 0, ev = 'note';
+  const box = $('#eleves'), evNote = $('#evNote'), evAbs = $('#evAbs'), note = $('#note'), noteBox = $('#noteBox'), smsT = $('#smsT'), smsC = $('#smsC');
+  eleves.forEach((nom, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = nom; b.setAttribute('aria-pressed', i === 0);
+    b.addEventListener('click', () => { cur = i; [...box.children].forEach((c, j) => c.setAttribute('aria-pressed', j === i)); sms(); });
+    box.appendChild(b);
+  });
+  function setEv(v) { ev = v; evNote.setAttribute('aria-pressed', v === 'note'); evAbs.setAttribute('aria-pressed', v === 'abs'); noteBox.hidden = v !== 'note'; sms(); }
+  evNote.addEventListener('click', () => setEv('note')); evAbs.addEventListener('click', () => setEv('abs')); note.addEventListener('input', sms);
+  function sms() {
+    const prenom = eleves[cur].split(' ')[0];
+    const v = clamp(parseFloat(String(note.value).replace(',', '.')) || 0, 0, 20);
+    const txt = ev === 'note'
+      ? 'Bonjour, ' + prenom + ' a obtenu ' + String(v).replace('.', ',') + '/20 en Mathématiques aujourd’hui. — École Exemple'
+      : 'Bonjour, ' + prenom + ' était absent(e) du cours de Mathématiques aujourd’hui. — École Exemple';
+    smsT.textContent = txt; smsC.textContent = txt.length + ' caractères';
+  }
+  sms();
+})();
+</script>
+</body>
+</html>

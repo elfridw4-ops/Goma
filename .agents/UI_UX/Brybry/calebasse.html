@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calebasse — la tontine qui se voit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;700&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<!--
+  Calebasse · scroll story procédurale (démo)
+  licence  contenu FICTIF : produit, noms, montants. À remplacer avant toute mise en ligne.
+
+  MAP
+  tokens    :root (clair) + variante sombre ; palette Lichen & Sève, pairing Bitter / Nunito Sans
+  sections  #story (scène sticky) · #sim (simulateur) · #reg (registre) · CTA · footer
+  scripts   1 tokens/textures · 2 géométrie calebasse · 3 draw(p) canvas · 4 ui(p) textes · 5 boucle rAF · 6 simulateur · 7 registre
+  assets    aucun fichier : calebasse, fibres et grains sont générés (canvas + PRNG à graine)
+
+  ADAPTING
+  - Timing : toutes les fenêtres de scroll sont dans draw() et ui() sous forme seg(p, début, fin).
+    Si tu changes une fenêtre, vérifie les voisines (remplissage .08–.44, bascule .50–.60, caméra .44–.74).
+  - Hauteur du story : #story { height } (480vh desktop, 420vh mobile). Plus haut = lecture plus lente.
+  - Géométrie : sprite de 400×400 ; vase = deux ellipses (P) et intérieur réduit (Pi).
+  - Coût : textures générées une fois au chargement (durée dans la console : « [calebasse] textures »).
+    Le dessin par frame est limité à 2 vases + quelques dizaines de grains.
+  - Reduced-motion : grains décoratifs coupés, le scroll pilote toujours la scène.
+-->
+<style>
+:root{--bg:#F0E8D0;--ink:#2A2416;--muted:#5A5238;--lichen:#6B7A34;--sap:#A08028;--line:rgba(42,36,22,.2);--card:#F7F1DE;--shell:#B88F3E;--inside:#E2D6AE;--g1:#6B7A34;--g2:#A08028;--g3:#8A5A2B;--late:#9A3B2A;--btn:#2A2416;--btni:#F0E8D0;--fd:'Bitter',Georgia,serif;--fb:'Nunito Sans',system-ui,sans-serif;--ease:cubic-bezier(.4,0,.2,1)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1C1B12;--ink:#EDE6CF;--muted:#B9B193;--lichen:#A9BC62;--sap:#D2B150;--line:rgba(237,230,207,.22);--card:#26241A;--shell:#C79B49;--inside:#2D2B1C;--g1:#A9BC62;--g2:#D2B150;--g3:#C98F55;--late:#E07C63;--btn:#EDE6CF;--btni:#1C1B12}}
+:root[data-theme="dark"]{--bg:#1C1B12;--ink:#EDE6CF;--muted:#B9B193;--lichen:#A9BC62;--sap:#D2B150;--line:rgba(237,230,207,.22);--card:#26241A;--shell:#C79B49;--inside:#2D2B1C;--g1:#A9BC62;--g2:#D2B150;--g3:#C98F55;--late:#E07C63;--btn:#EDE6CF;--btni:#1C1B12}
+*{box-sizing:border-box;margin:0}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--fb);overflow-x:hidden}
+h1,h2{font-family:var(--fd);font-weight:700;line-height:1.12;letter-spacing:-.02em}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.num{font-variant-numeric:tabular-nums}
+#bar{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;height:3px;background:var(--lichen);transform-origin:0 50%;transform:scaleX(0);z-index:5}
+#story{position:relative;height:480vh}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+.brand{position:absolute;left:clamp(16px,4vw,48px);top:16px;font:700 1.15rem var(--fd);z-index:2}
+.beat{position:absolute;left:clamp(16px,4vw,48px);right:clamp(16px,4vw,48px);top:54px;max-width:33rem;opacity:0;visibility:hidden}
+.beat h1{font-size:clamp(1.9rem,6.2vw,3.6rem)}
+.beat p{margin-top:.7rem;color:var(--muted);font-size:clamp(.95rem,2.6vw,1.1rem)}
+.chip{display:inline-block;margin-bottom:.7rem;padding:.2rem .7rem;border:1px solid var(--line);border-radius:99px;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.pot{display:block;font:700 clamp(1.9rem,7vw,3.2rem) var(--fd)}
+.hint{margin-top:1rem;font-size:.85rem;font-weight:600}
+.rules{list-style:none;padding:0;display:grid;gap:.6rem;margin-top:.8rem}
+.rules li{padding-left:1rem;border-left:3px solid var(--sap)}
+.members{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:clamp(6px,2vw,16px);list-style:none;padding:0;opacity:0}
+.members li{display:grid;justify-items:center;gap:2px;font-size:.7rem;font-weight:600;opacity:.25}
+.members b{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 .95rem var(--fd)}
+.sec{max-width:46rem;margin:0 auto;padding:clamp(56px,10vw,110px) clamp(16px,4vw,32px)}
+.sec h2{font-size:clamp(1.6rem,5vw,2.4rem)}
+.sec>p{margin-top:.6rem;color:var(--muted)}
+.card{margin-top:1.4rem;padding:clamp(16px,3vw,26px);background:var(--card);border:1px solid var(--line);border-radius:14px}
+label{display:block;font-weight:700;margin-bottom:.3rem}
+input[type=range]{width:100%;accent-color:var(--lichen)}
+select{width:100%;padding:.6rem;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.row{display:grid;gap:1rem;grid-template-columns:1fr}
+@media(min-width:640px){.row{grid-template-columns:1fr 1fr}}
+.out{margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--line)}
+.out ol{margin-top:.6rem;padding-left:1.2rem;max-height:13rem;overflow:auto;color:var(--muted)}
+.big{font:700 1.7rem var(--fd)}
+.btn{display:inline-block;padding:.75rem 1.3rem;min-height:44px;background:var(--btn);color:var(--btni);border:0;border-radius:99px;font:700 1rem var(--fb);text-decoration:none;cursor:pointer;transition:transform .15s var(--ease)}
+.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.5;cursor:default}
+#regl{list-style:none;padding:0}
+#regl li{display:grid;grid-template-columns:1fr auto;gap:.1rem .8rem;padding:.7rem .8rem;margin-top:.5rem;border-left:4px solid var(--line);background:var(--bg);border-radius:6px}
+#regl .st-ok{border-color:var(--lichen)}#regl .st-wait{border-color:var(--sap)}#regl .st-late{border-color:var(--late)}
+#regl .tag{font-weight:700}#regl .am{text-align:right;color:var(--muted)}
+progress{width:100%;height:10px;accent-color:var(--lichen);margin-top:.8rem}
+.cta{text-align:center;padding:clamp(60px,12vw,120px) 16px}
+.cta h2{font-size:clamp(1.7rem,5.5vw,2.8rem);max-width:30rem;margin:0 auto 1.4rem}
+footer{padding:28px 16px calc(28px + env(safe-area-inset-bottom,0px));text-align:center;font-size:.85rem;color:var(--muted);border-top:1px solid var(--line)}
+@media(max-width:700px){#story{height:420vh}}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}}
+</style>
+<noscript><style>#story{height:auto}.stage{position:static;height:auto;padding:70px 0 20px}#cv,.members{display:none}.beat{position:static;opacity:1;visibility:visible;margin:0 0 1.5rem clamp(16px,4vw,48px)}</style></noscript>
+</head>
+<body>
+<div id="bar"></div>
+<main>
+<section id="story" data-section="hero">
+  <div class="stage">
+    <canvas id="cv" aria-hidden="true"></canvas>
+    <div class="brand">Calebasse</div>
+    <div class="beat" id="b1" aria-hidden="true"><span class="chip">Tontine numérique</span><h1>Cotisez ensemble. Recevez à votre tour.</h1><p>Chaque versement se voit, chaque tour est écrit d’avance.</p><p class="hint">Faites défiler ↓</p></div>
+    <div class="beat" id="b2" aria-hidden="true"><span class="pot num"><span id="pot">0</span> FCFA</span><p>Chaque semaine, chacun verse sa part. Le pot se remplit sous les yeux de tout le monde.</p></div>
+    <div class="beat" id="b3" aria-hidden="true"><h1>Puis le pot passe à une personne.</h1><p>Cette semaine, Akoua reçoit 120 000 FCFA. La semaine suivante, ce sera Dossou.</p></div>
+    <div class="beat" id="b4" aria-hidden="true"><h1>Le cercle suit ses règles.</h1><ul class="rules"><li>Les règles sont écrites avant le premier versement.</li><li>Chaque versement est visible par tous les membres.</li><li>Personne ne reçoit deux fois avant la fin du cercle.</li></ul></div>
+    <ul class="members" id="mem" aria-hidden="true"></ul>
+  </div>
+  <div class="sr"><h1>Calebasse : cotisez ensemble, recevez à votre tour.</h1><p>Six membres versent chacun 20 000 FCFA. Le pot de 120 000 FCFA est versé à une personne par tour : Akoua cette semaine, Dossou la suivante. Les règles sont écrites avant le premier versement, chaque versement est visible par tous, et personne ne reçoit deux fois avant la fin du cercle.</p></div>
+</section>
+
+<section id="sim" class="sec" data-section="simulator">
+  <h2>Calculez votre cercle</h2>
+  <p>Choisissez le nombre de membres et la cotisation : le calendrier des tours se construit.</p>
+  <div class="card">
+    <div class="row">
+      <div><label for="n">Membres : <span id="nv" class="num"></span></label><input id="n" type="range" min="3" max="20" value="8"></div>
+      <div><label for="m">Cotisation par semaine</label><select id="m"><option value="5000">5 000 FCFA</option><option value="10000" selected>10 000 FCFA</option><option value="20000">20 000 FCFA</option><option value="50000">50 000 FCFA</option></select></div>
+    </div>
+    <div class="out" id="simout" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="reg" class="sec" data-section="ledger">
+  <h2>Chaque versement se voit</h2>
+  <p>Les statuts sont écrits en toutes lettres : personne n’a à deviner.</p>
+  <div class="card">
+    <p><strong>Cette semaine :</strong> <span id="regtot" class="num" aria-live="polite"></span></p>
+    <progress id="regbar" max="6" value="0" aria-label="Versements reçus"></progress>
+    <ul id="regl"></ul>
+    <p style="margin-top:1rem"><button class="btn" id="regbtn" type="button"></button></p>
+  </div>
+</section>
+
+<section class="cta" data-section="cta">
+  <h2>Prêts à faire tourner le pot ?</h2>
+  <a class="btn" href="#story">Créer un cercle (démo)</a>
+</section>
+</main>
+<footer>Calebasse est un produit fictif. Noms, montants et textes : démonstration.</footer>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const clamp=v=>Math.max(0,Math.min(1,v)),seg=(p,a,b)=>clamp((p-a)/(b-a)),ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const REDUCE=matchMedia("(prefers-reduced-motion: reduce)").matches,fmt=n=>n.toLocaleString("fr-FR");
+const rng=a=>()=>{a|=0;a=a+0x6d2b79f5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const mk=n=>Object.assign(document.createElement("canvas"),{width:n,height:n});
+
+/* ---------- 1. Scène canvas ---------- */
+const cv=$("#cv"),g=cv.getContext("2d");
+let W=0,H=0,dpr=1,T={},shellPat,grainPat,tm=0;
+const mob=()=>innerWidth<700;
+function size(){dpr=Math.min(devicePixelRatio||1,mob()?1.5:2);W=cv.width=Math.round(cv.clientWidth*dpr);H=cv.height=Math.round(cv.clientHeight*dpr)}
+
+/* Géométrie : sprite 400×400. P = coque extérieure, Pi = intérieur (coque ≈ 20 unités d’épaisseur) */
+const P=new Path2D();P.ellipse(200,250,150,130,0,0,6.2832);P.moveTo(262,110);P.ellipse(200,110,62,70,0,0,6.2832);
+const Pi=new Path2D();Pi.ellipse(200,250,130,110,0,0,6.2832);Pi.moveTo(242,110);Pi.ellipse(200,110,42,58,0,0,6.2832);
+
+function textures(){
+  const t0=performance.now(),s=getComputedStyle(document.documentElement),v=n=>s.getPropertyValue(n).trim();
+  T={shell:v("--shell"),inside:v("--inside"),g1:v("--g1"),g2:v("--g2"),g3:v("--g3"),ink:v("--ink")};
+  const r=rng(7),a=mk(160),x=a.getContext("2d");
+  x.fillStyle=T.shell;x.fillRect(0,0,160,160);
+  for(let i=0;i<140;i++){const px=r()*160,py=r()*160;x.strokeStyle=r()<.5?"rgba(40,25,5,"+(.06+r()*.1)+")":"rgba(255,240,200,"+(.05+r()*.08)+")";x.lineWidth=.8+r()*1.2;x.beginPath();x.moveTo(px,py);x.lineTo(px+(r()-.5)*8,py+14+r()*40);x.stroke()}
+  for(let i=0;i<120;i++){x.fillStyle="rgba(40,25,5,"+(.05+r()*.1)+")";x.fillRect(r()*160,r()*160,1+r()*1.5,1+r()*1.5)}
+  shellPat=g.createPattern(a,"repeat");
+  const b=mk(96),y=b.getContext("2d"),c=[T.g1,T.g3,T.g2,"rgba(255,255,255,.35)"];
+  y.fillStyle=T.g2;y.fillRect(0,0,96,96);
+  for(let i=0;i<110;i++){y.fillStyle=c[i%4];y.beginPath();y.ellipse(r()*96,r()*96,1+r()*1.6,.8+r()*1.2,r()*3,0,6.3);y.fill()}
+  grainPat=g.createPattern(b,"repeat");
+  console.info("[calebasse] textures",Math.round(performance.now()-t0),"ms");
+}
+
+/* Un vase : M = matrice sprite→pixels, a = remplissage 0..1 */
+function vessel(M,a){
+  const s=Math.hypot(M.a,M.b);
+  g.setTransform(M);g.fillStyle=shellPat;g.fill(P);
+  const gr=g.createRadialGradient(120,190,10,200,250,210);gr.addColorStop(0,"rgba(255,255,255,.2)");gr.addColorStop(1,"rgba(0,0,0,.24)");
+  g.fillStyle=gr;g.fill(P);
+  g.save();g.clip(Pi);g.fillStyle=T.inside;g.fillRect(0,0,400,400);
+  if(a>.003){
+    let low=-1e9;
+    for(let i=0;i<24;i++){const q=M.transformPoint(new DOMPoint(200+130*Math.cos(i*.2618),250+110*Math.sin(i*.2618)));low=Math.max(low,q.y)}
+    const y=low-a*200*s;
+    g.setTransform(1,0,0,1,0,0);g.fillStyle=grainPat;g.beginPath();g.moveTo(0,y);
+    for(let x=0;x<=W;x+=24)g.lineTo(x,y+Math.sin(x*.05+tm*.002)*1.5*s);
+    g.lineTo(W,H);g.lineTo(0,H);g.fill();
+  }
+  g.restore();
+  g.setTransform(M);g.fillStyle="rgba(30,20,5,.45)";g.beginPath();g.ellipse(200,48,42,9,0,0,6.2832);g.fill();
+}
+
+function draw(p,now){
+  tm=REDUCE?0:now;
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);
+  const ww=W/dpr,sc=Math.min(H*.46/380,W*.6/300),cy=H*.63,ax=ww>900?W*.64:W*.5,D=380*sc;
+  const kz=Math.min(1,.92*W/(D+300*sc));
+  const pan=ease(seg(p,.44,.52)),zin=ease(seg(p,.62,.74));
+  const k=1-(1-kz)*pan*(1-zin),camX=D*.5*pan+D*.5*zin;
+  const f=ease(seg(p,.08,.44)),pf=ease(seg(p,.52,.6));
+  const th=74*ease(seg(p,.5,.58))*(1-ease(seg(p,.62,.72))),lift=H*.17*th/74;
+  const cam=new DOMMatrix().translate(ax,cy).scale(k).translate(-camX,0);
+  const M1=cam.translate(0,-lift).scale(sc).rotate(th).translate(-200,-215);
+  const M2=cam.translate(D,0).scale(sc).translate(-200,-215);
+  const v2=seg(p,.34,.5);
+  /* ombres au sol */
+  g.fillStyle=T.ink;
+  g.setTransform(cam.scale(sc).translate(-200,-215));g.globalAlpha=.1*(1-th/74);g.beginPath();g.ellipse(200,395,120,11,0,0,6.2832);g.fill();
+  g.setTransform(M2);g.globalAlpha=.1*v2;g.beginPath();g.ellipse(200,395,120,11,0,0,6.2832);g.fill();
+  /* grains qui tombent pendant le remplissage (décor, coupé si reduced-motion) */
+  const w=seg(p,.1,.14)*(1-seg(p,.42,.46)),cols=[T.g1,T.g3,T.g2];
+  if(w>0&&!REDUCE){
+    const L=M1.transformPoint(new DOMPoint(200,40)),s=sc*k,n=mob()?18:34;
+    g.setTransform(1,0,0,1,0,0);g.globalAlpha=w;
+    for(let i=0;i<n;i++){const ph=(now*.0007+i/n)%1,x=L.x+Math.sin(i*12.9)*16*s*(1-ph*.6),y=L.y-H*.3+(H*.3+8*s)*ph*ph;g.fillStyle=cols[i%3];g.beginPath();g.arc(x,y,3.6*s,0,6.3);g.fill()}
+  }
+  g.globalAlpha=1;
+  g.globalAlpha=v2;vessel(M2,f*pf);g.globalAlpha=1;
+  vessel(M1,f*(1-pf));
+  /* filet de grains de la 1re vers la 2e calebasse */
+  const sw=seg(p,.52,.54)*(1-seg(p,.6,.62));
+  if(sw>0){
+    const A=M1.transformPoint(new DOMPoint(200,44)),B=M2.transformPoint(new DOMPoint(200,70)),C={x:A.x+(B.x-A.x)*.65,y:A.y-H*.02},s=sc*k;
+    g.setTransform(1,0,0,1,0,0);g.globalAlpha=sw;
+    for(let i=0;i<26;i++){const u=(i/26+(REDUCE?0:now*.0006))%1,q=1-u,x=q*q*A.x+2*q*u*C.x+u*u*B.x,y=q*q*A.y+2*q*u*C.y+u*u*B.y;g.fillStyle=cols[i%3];g.beginPath();g.arc(x,y,3.4*s,0,6.3);g.fill()}
+    g.globalAlpha=1;
+  }
+  g.setTransform(1,0,0,1,0,0);
+}
+
+/* ---------- 2. Textes et interface ---------- */
+const NAMES=["Akoua","Dossou","Fatou","Koffi","Mariam","Sèna"],mem=$("#mem");
+mem.innerHTML=NAMES.map(n=>`<li><b>${n[0]}</b>${n}</li>`).join("");
+const chips=[...mem.children],B=[$("#b1"),$("#b2"),$("#b3"),$("#b4")],pot=$("#pot"),bar=$("#bar");
+function beat(el,p,a,b,c,d){const i=seg(p,a,b),o=seg(p,c,d),k=i*(1-o);el.style.opacity=k;el.style.visibility=k>0?"visible":"hidden";el.style.transform=`translateY(${(1-i)*22-o*26}px)`}
+function ui(p){
+  beat(B[0],p,-1,0,.03,.1);beat(B[1],p,.09,.15,.4,.46);beat(B[2],p,.54,.6,.7,.74);beat(B[3],p,.76,.82,.97,1);
+  const f=ease(seg(p,.08,.44));pot.textContent=fmt(Math.round(120*f)*1000);
+  mem.style.opacity=seg(p,.06,.1)*(1-seg(p,.58,.64));
+  chips.forEach((c,i)=>{const k=seg(p,.1+i*.055,.14+i*.055);c.style.opacity=.25+.75*k;c.style.transform=`scale(${.9+.1*k})`});
+  bar.style.transform=`scaleX(${p})`;
+}
+
+/* ---------- 3. Boucle unique ---------- */
+const story=$("#story");let sp=0,last=0,vis=true;
+new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(story);
+function frame(now){
+  const dt=Math.min(64,now-(last||now));last=now;
+  const p=clamp(-story.getBoundingClientRect().top/(story.offsetHeight-innerHeight));
+  sp+=(p-sp)*(1-Math.pow(.86,dt/16.7));if(Math.abs(p-sp)<2e-4)sp=p;
+  bar.style.transform=`scaleX(${clamp(-story.getBoundingClientRect().top/(document.documentElement.scrollHeight-innerHeight))||0})`;
+  if(vis){ui(sp);draw(sp,now)}
+  requestAnimationFrame(frame);
+}
+size();textures();addEventListener("resize",size);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",textures);
+requestAnimationFrame(frame);
+
+/* ---------- 4. Simulateur (calcul réel : pot = membres × cotisation) ---------- */
+const rn=$("#n"),rm=$("#m");
+function sim(){
+  const n=+rn.value,m=+rm.value,pot=n*m;
+  $("#nv").textContent=n;
+  $("#simout").innerHTML=`<p class="big num">${fmt(pot)} FCFA <span style="font:400 1rem var(--fb)">de pot par tour</span></p><p>Le cercle dure ${n} semaines, un tour par semaine. Chaque membre verse ${fmt(m)} FCFA par semaine et reçoit le pot une fois. Simulation sans frais ni intérêts.</p><ol>${Array.from({length:n},(_,i)=>`<li>Semaine ${i+1} : membre ${i+1} reçoit ${fmt(pot)} FCFA</li>`).join("")}</ol>`;
+}
+rn.addEventListener("input",sim);rm.addEventListener("change",sim);sim();
+
+/* ---------- 5. Registre de cotisations ---------- */
+const R=NAMES.map((n,i)=>[n,i<4?"ok":i===4?"wait":"late"]),AMT=20000,LB={ok:["✓","Versé"],wait:["◔","En attente"],late:["!","En retard"]},rb=$("#regbtn");
+function reg(){
+  $("#regl").innerHTML=R.map(([n,s])=>`<li class="st-${s}"><span>${n}</span><span class="am num">${fmt(AMT)} FCFA</span><span class="tag"><span aria-hidden="true">${LB[s][0]}</span> ${LB[s][1]}</span></li>`).join("");
+  const ok=R.filter(r=>r[1]==="ok").length;
+  $("#regtot").textContent=`${fmt(ok*AMT)} / ${fmt(R.length*AMT)} FCFA`;$("#regbar").value=ok;
+  rb.textContent=ok===R.length?"Remettre à zéro":"Simuler un versement";
+}
+rb.addEventListener("click",()=>{const n=R.find(r=>r[1]!=="ok");if(n)n[1]="ok";else R.forEach((r,i)=>r[1]=i<4?"ok":i===4?"wait":"late");reg()});
+reg();
+})();
+</script>
+</body>
+</html>

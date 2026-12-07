@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Braise — Voir le feu avant qu'il naisse</title>
+<!--
+  Braise · Détection précoce de feux de forêt
+  licence    PRODUIT ET CONTENU FICTIFS (test de l'agent scroll:story). Noms, chiffres, délais inventés.
+  crédits    principes de structure (scène sticky + fenêtres seg() + dolly de couches) inspirés de la page Bryo ; code et visuels originaux.
+
+  MAP
+  tokens    :root → --bg, --ink, --ember, --gold, --teal, --serif, --sans, --mono
+  sections  nav · #story (hero sticky 620vh) · #sim (simulation de propagation) · #net (réseau de capteurs) · #cta · footer
+  scripts   1. outils (PRNG, bruits 1D/2D, seg/ease)
+            2. génération procédurale (ciel nuit/aube, 10 crêtes + forêts, 2 voiles de brume) — async, couche par couche
+            3. frame() : UNE boucle rAF → progression lissée → caméra (dolly) + textes + HUD
+            4. simulation de feu (automate cellulaire 240×135)
+            5. réseau de capteurs (canvas 2D)
+  assets    aucun fichier image/vidéo ; tout est généré en code. Seules les polices viennent de Google Fonts.
+
+  ADAPTING
+  - TIMING : tout est dans frame(). Fenêtres de scroll en valeurs 0→1 de la progression ; la hauteur du récit est #story { height: 620vh }.
+    Si tu changes un texte de beat, modifie son data-t="entrée_début,entrée_fin,sortie_début,sortie_fin" (même échelle).
+  - CAMÉRA : c = ease(seg(sp, .04, .86)) * ZEND. Chaque couche a un z ; elle disparaît quand z - c < ~0.8. La braise vit sur la couche z≈6.1 (EMBER_I).
+  - GÉOMÉTRIE : scène de référence 1600×900, point de fuite (VPX, VPY) = (800, 480). La « vallée » est un creux dans les crêtes proches (valley()).
+  - COÛT AU CHARGEMENT : génération des sprites (≈10 canvas 1600×900, 4 en double résolution). Temps affiché dans la console (« Scène générée en … ms »).
+  - REDUCED-MOTION : étoiles fixes, pas d'étincelles/brume/étoile filante, textes sans flou. Le scroll pilote toujours la caméra.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #04060d;
+    --ink: #f0e8dc;
+    --mute: #9ba5c4;
+    --ember: #ff7a2b;
+    --gold: #ffc26b;
+    --teal: #7fd6c2;
+    --line: rgba(240, 232, 220, 0.14);
+    --glass: rgba(9, 13, 28, 0.58);
+    --serif: "Instrument Serif", Georgia, serif;
+    --sans: "Inter Tight", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  body { overflow-x: hidden; }
+  a { color: inherit; text-decoration: none; }
+  .mono { font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; font-size: 11px; }
+
+  /* ---------- chargement ---------- */
+  #loader { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: grid; place-items: center; transition: opacity 0.9s ease, visibility 0.9s; }
+  #loader.off { opacity: 0; visibility: hidden; }
+  #loader div { text-align: center; color: var(--mute); }
+  #loader b { display: block; font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 34px; color: var(--ink); margin-bottom: 14px; }
+  #loader i { display: block; width: 160px; height: 1px; background: var(--line); margin: 0 auto 14px; position: relative; overflow: hidden; }
+  #loader i::after { content: ""; position: absolute; inset: 0; background: var(--ember); transform-origin: left; transform: scaleX(var(--ld, 0)); transition: transform 0.3s; }
+
+  /* ---------- nav ---------- */
+  .nav { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; padding: 22px 4vw; mix-blend-mode: normal; }
+  .logo { font-family: var(--serif); font-size: 28px; font-style: italic; display: flex; align-items: center; gap: 10px; }
+  .logo i { width: 9px; height: 9px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 12px 2px var(--ember); animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.45; box-shadow: 0 0 5px 1px var(--ember); } }
+  .nav ul { display: flex; gap: 34px; list-style: none; font-size: 14px; color: var(--mute); }
+  .nav ul a:hover { color: var(--ink); }
+  .pill { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: rgba(8, 12, 26, 0.5); backdrop-filter: blur(10px); padding: 10px 18px; border-radius: 99px; font-size: 14px; transition: border-color 0.3s, background 0.3s; cursor: pointer; color: var(--ink); font-family: inherit; }
+  .pill:hover { border-color: var(--gold); background: rgba(255, 122, 43, 0.12); }
+
+  /* ---------- histoire ---------- */
+  #story { position: relative; height: 620vh; }
+  .stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #02030a; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(125% 95% at 50% 46%, transparent 52%, rgba(0, 0, 0, 0.6)); }
+  .grain { position: absolute; inset: 0; pointer-events: none; opacity: 0.08; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+
+  .w { display: inline-block; will-change: transform, filter, opacity; white-space: pre; }
+  #hero { position: absolute; left: 0; right: 0; top: 17vh; text-align: center; padding: 0 5vw; will-change: transform, filter, opacity; }
+  #hero .chip { display: inline-flex; align-items: center; gap: 10px; color: var(--gold); border: 1px solid rgba(255, 194, 107, 0.3); padding: 9px 16px; border-radius: 99px; background: rgba(6, 9, 20, 0.45); backdrop-filter: blur(8px); margin-bottom: 3.2vh; animation: rise 1.2s 0.5s both cubic-bezier(0.16, 1, 0.3, 1); }
+  #hero .chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--ember); }
+  #hero h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(3.4rem, 9.2vw, 9.6rem); line-height: 0.93; letter-spacing: -0.025em; text-shadow: 0 6px 60px rgba(0, 0, 0, 0.55); }
+  #hero h1 em { color: var(--gold); }
+  #hero h1 .w { animation: wIn 1.5s calc(0.7s + var(--i) * 0.1s) both cubic-bezier(0.16, 1, 0.3, 1); }
+  #hero p { margin: 3.4vh auto 0; max-width: 520px; color: var(--mute); font-size: 17px; line-height: 1.5; animation: rise 1.4s 1.5s both cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes wIn { from { opacity: 0; transform: translateY(0.5em); filter: blur(14px); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+
+  .beat { position: absolute; max-width: min(520px, 86vw); opacity: 0; visibility: hidden; }
+  .beat .mono { color: var(--gold); display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .beat .mono i { width: 28px; height: 1px; background: var(--gold); }
+  .beat h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(2.4rem, 5vw, 5rem); line-height: 1; letter-spacing: -0.02em; text-shadow: 0 4px 40px rgba(0, 0, 0, 0.7); }
+  .beat h2 em { color: var(--gold); }
+  .beat p { margin-top: 20px; color: #c3cae0; font-size: 17px; line-height: 1.55; text-shadow: 0 2px 20px rgba(0, 0, 0, 0.8); }
+  #b1 { left: 6vw; bottom: 17vh; }
+  #b2 { right: 6vw; top: 21vh; text-align: right; }
+  #b2 .mono { justify-content: flex-end; }
+  #b3 { left: 6vw; bottom: 15vh; }
+
+  .hud { position: absolute; right: 4vw; top: 92px; text-align: right; color: var(--mute); display: grid; gap: 6px; }
+  .hud b { display: block; font-family: var(--mono); font-weight: 500; font-size: 30px; color: var(--ink); letter-spacing: 0.02em; text-transform: none; }
+  .hud-b { position: absolute; left: 4vw; bottom: 4vh; color: var(--mute); display: flex; gap: 26px; }
+  #hint { position: absolute; left: 50%; bottom: 4vh; transform: translateX(-50%); color: var(--mute); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  #hint i { width: 1px; height: 38px; background: linear-gradient(var(--gold), transparent); animation: drip 2s ease-in-out infinite; transform-origin: top; }
+  @keyframes drip { 0% { transform: scaleY(0); } 60% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
+  #progress { position: absolute; left: 0; top: 0; height: 2px; width: 100%; background: linear-gradient(90deg, var(--ember), var(--gold)); transform-origin: left; transform: scaleX(0); z-index: 5; }
+
+  #alert { position: absolute; right: 5vw; bottom: 14vh; width: min(400px, 86vw); padding: 24px; border-radius: 18px; background: var(--glass); backdrop-filter: blur(18px) saturate(1.3); border: 1px solid rgba(255, 194, 107, 0.25); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06); opacity: 0; visibility: hidden; }
+  #alert .top { display: flex; align-items: center; gap: 10px; color: var(--ember); }
+  #alert .top i { width: 8px; height: 8px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 10px var(--ember); animation: pulse 1.2s infinite; }
+  #alert .big { display: flex; align-items: baseline; gap: 10px; margin: 16px 0 4px; }
+  #alert .big b { font-family: var(--serif); font-weight: 400; font-size: 78px; line-height: 0.9; letter-spacing: -0.03em; }
+  #alert .big small { color: var(--mute); font-size: 14px; }
+  #alert svg { width: 100%; height: 56px; margin: 10px 0 14px; overflow: visible; }
+  #alert ul { list-style: none; display: grid; gap: 9px; font-size: 14px; color: #c3cae0; }
+  #alert li { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 9px; }
+  #alert li span:last-child { font-family: var(--mono); font-size: 11px; color: var(--teal); text-transform: uppercase; letter-spacing: 0.06em; }
+
+  #outro { position: absolute; left: 50%; bottom: 13vh; transform: translateX(-50%); width: min(760px, 90vw); text-align: center; opacity: 0; visibility: hidden; }
+  #outro h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(2.8rem, 6.4vw, 6.4rem); line-height: 0.98; letter-spacing: -0.025em; text-shadow: 0 4px 50px rgba(0, 0, 0, 0.65); }
+  #outro p { margin: 20px auto 28px; max-width: 480px; color: #e7d9cc; font-size: 17px; line-height: 1.5; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
+  .btn { display: inline-flex; align-items: center; gap: 10px; background: linear-gradient(135deg, var(--gold), var(--ember)); color: #1b0d03; padding: 15px 28px; border-radius: 99px; font-weight: 600; font-size: 15px; border: 0; cursor: pointer; font-family: inherit; transition: transform 0.25s, box-shadow 0.25s; box-shadow: 0 10px 40px rgba(255, 122, 43, 0.35); }
+  .btn:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 16px 50px rgba(255, 122, 43, 0.5); }
+  .btn:active { transform: scale(0.97); }
+
+  /* ---------- sections ---------- */
+  .sec { position: relative; padding: 18vh 5vw 14vh; max-width: 1360px; margin: 0 auto; }
+  .sec .rv { opacity: 0; transform: translateY(26px); transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1), transform 1s cubic-bezier(0.16, 1, 0.3, 1); }
+  .sec .rv.in { opacity: 1; transform: none; }
+  .head { max-width: 760px; margin-bottom: 6vh; }
+  .head .mono { color: var(--gold); display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+  .head .mono i { width: 28px; height: 1px; background: var(--gold); }
+  .head h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(2.6rem, 5.6vw, 5.6rem); line-height: 0.98; letter-spacing: -0.025em; }
+  .head h2 em { color: var(--gold); }
+  .head p { margin-top: 22px; color: var(--mute); font-size: 18px; line-height: 1.55; max-width: 600px; }
+  .note { margin-top: 18px; color: #6c7596; font-size: 13px; line-height: 1.5; max-width: 720px; }
+
+  .sim { display: grid; grid-template-columns: 1fr 330px; gap: 22px; }
+  .view { position: relative; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: #05070f; aspect-ratio: 16/9; cursor: crosshair; box-shadow: 0 40px 100px rgba(0, 0, 0, 0.5); }
+  .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #glowCv { filter: blur(7px) saturate(1.5); mix-blend-mode: screen; opacity: 0.95; pointer-events: none; }
+  .view .tip { position: absolute; left: 18px; top: 16px; color: var(--mute); background: rgba(5, 8, 18, 0.6); backdrop-filter: blur(8px); padding: 8px 12px; border-radius: 99px; border: 1px solid var(--line); pointer-events: none; transition: opacity 0.5s; }
+  .ctrl { display: grid; gap: 14px; align-content: start; }
+  .card { border: 1px solid var(--line); background: rgba(12, 17, 34, 0.6); border-radius: 18px; padding: 20px; }
+  .card h4 { font-family: var(--mono); font-weight: 400; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute); margin-bottom: 14px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: rgba(0, 0, 0, 0.3); padding: 5px; border-radius: 12px; }
+  .seg button { background: transparent; border: 0; color: var(--mute); padding: 12px 8px; border-radius: 8px; font: 500 14px var(--sans); cursor: pointer; transition: 0.25s; line-height: 1.25; }
+  .seg button small { display: block; font: 400 11px var(--mono); margin-top: 3px; opacity: 0.8; }
+  .seg button[aria-pressed="true"] { background: linear-gradient(135deg, rgba(255, 194, 107, 0.2), rgba(255, 122, 43, 0.22)); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255, 194, 107, 0.4); }
+  .range { display: grid; gap: 8px; margin-bottom: 14px; font-size: 14px; color: #c3cae0; }
+  .range:last-child { margin-bottom: 0; }
+  .range span { display: flex; justify-content: space-between; }
+  .range output { font-family: var(--mono); font-size: 12px; color: var(--gold); }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 3px; background: var(--line); border-radius: 3px; outline: none; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 14px var(--ember); cursor: pointer; }
+  input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--gold); box-shadow: 0 0 14px var(--ember); cursor: pointer; }
+  .read { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .read div b { display: block; font-family: var(--serif); font-weight: 400; font-size: 44px; line-height: 1; letter-spacing: -0.02em; }
+  .read div span { font: 400 11px var(--mono); color: var(--mute); text-transform: uppercase; letter-spacing: 0.08em; }
+  #verdict { margin-top: 14px; font-size: 14px; color: var(--teal); min-height: 20px; line-height: 1.4; }
+  .ghost { width: 100%; margin-top: 4px; }
+
+  .netwrap { position: relative; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: #05070f; box-shadow: 0 40px 100px rgba(0, 0, 0, 0.5); cursor: crosshair; }
+  #netCv { width: 100%; height: auto; display: block; aspect-ratio: 1200/560; }
+  .netpanel { position: absolute; left: 18px; bottom: 18px; background: var(--glass); backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; min-width: 250px; pointer-events: none; }
+  .netpanel .mono { color: var(--mute); display: block; margin-bottom: 6px; }
+  .netpanel b { font-family: var(--serif); font-weight: 400; font-size: 30px; display: block; line-height: 1.05; }
+  .netpanel .s { color: var(--gold); font: 400 12px var(--mono); margin-top: 8px; display: block; }
+
+  #cta { text-align: center; padding-top: 20vh; }
+  #cta h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(3rem, 8vw, 8.4rem); line-height: 0.93; letter-spacing: -0.03em; }
+  #cta h2 em { color: var(--gold); }
+  #cta form { display: inline-flex; gap: 8px; margin-top: 44px; background: rgba(12, 17, 34, 0.7); border: 1px solid var(--line); border-radius: 99px; padding: 6px; }
+  #cta input { background: transparent; border: 0; outline: 0; color: var(--ink); font: 400 16px var(--sans); padding: 0 20px; width: 280px; }
+  #cta input::placeholder { color: #6c7596; }
+  #msg { margin-top: 18px; color: var(--teal); font-size: 14px; min-height: 20px; }
+  footer { padding: 40px 5vw 50px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; color: #6c7596; font-size: 13px; gap: 20px; flex-wrap: wrap; }
+
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  @media (max-width: 900px) { .sim { grid-template-columns: 1fr; } .nav ul { display: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    #hero h1 .w, #hero .chip, #hero p { animation: none; }
+    .logo i, #hint i, #alert .top i { animation: none; }
+    .sec .rv { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loader"><div><b>Braise</b><i></i><span class="mono">Allumage de la scène…</span></div></div>
+
+<nav class="nav" aria-label="Navigation principale">
+  <a class="logo" href="#story"><i></i>Braise</a>
+  <ul>
+    <li><a href="#sim">Simulation</a></li>
+    <li><a href="#net">Capteurs</a></li>
+    <li><a href="#cta">Démo</a></li>
+  </ul>
+  <a class="pill" href="#cta">Demander une démo</a>
+</nav>
+
+<main>
+  <!-- ============ HISTOIRE ============ -->
+  <section id="story" data-section="hero">
+    <div class="stage">
+      <canvas id="cv" aria-hidden="true"></canvas>
+      <div class="vig"></div>
+      <div class="grain"></div>
+      <div id="progress"></div>
+
+      <div class="layer">
+        <div id="hero">
+          <span class="chip mono"><i></i>Détection précoce de feux de forêt</span>
+          <h1 data-split="hero">Voir le feu avant qu'il <em>naisse.</em></h1>
+          <p>Braise écoute la forêt, la nuit, quand personne ne regarde.</p>
+        </div>
+
+        <div class="hud mono" id="hud">
+          <span>Heure locale</span>
+          <b id="clock">23:41</b>
+          <span id="hudSub">Veille active</span>
+        </div>
+        <div class="hud-b mono" id="hudB">
+          <span>Vent 14 km/h NE</span><span>Humidité 22 %</span><span>Indice de risque : extrême</span>
+        </div>
+        <div id="hint" class="mono"><span>Faites défiler</span><i></i></div>
+
+        <div class="beat" id="b1" data-t="0.12,0.22,0.30,0.35">
+          <div class="mono"><i></i>23:41 — Crête nord</div>
+          <h2 data-split>Personne ne voit rien.</h2>
+          <p>Pas de fumée. Pas de flamme. Seulement une sécheresse, un orage sec passé il y a trois heures, et des milliers d'hectares de pins.</p>
+        </div>
+
+        <div class="beat" id="b2" data-t="0.32,0.42,0.50,0.55">
+          <div class="mono">212 capteurs au sol<i></i></div>
+          <h2 data-split>La forêt, elle, le sent déjà.</h2>
+          <p>Un souffle de chaleur à quelques degrés au-dessus du sol. Un humain ne le percevrait pas. Braise l'entend.</p>
+        </div>
+
+        <div class="beat" id="b3" data-t="0.54,0.64,0.74,0.79">
+          <div class="mono"><i></i>Anomalie confirmée</div>
+          <h2 data-split>Une braise. <em>Pas un incendie.</em></h2>
+          <p>Triangulée à une dizaine de mètres, recoupée avec le vent, l'humidité et le relief.</p>
+        </div>
+
+        <aside id="alert" aria-label="Alerte envoyée">
+          <div class="top mono"><i></i>Alerte envoyée</div>
+          <div class="big"><b id="aSec">0</b><small>secondes après l'apparition</small></div>
+          <svg viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 50 C30 49 50 47 80 44 S130 38 160 30 S215 8 245 5 L300 4" fill="none" stroke="rgba(255,194,107,.18)" stroke-width="1.5"/>
+            <path id="spark" d="M0 50 C30 49 50 47 80 44 S130 38 160 30 S215 8 245 5 L300 4" fill="none" stroke="#ffc26b" stroke-width="2" stroke-linecap="round" stroke-dasharray="320" stroke-dashoffset="320"/>
+          </svg>
+          <ul>
+            <li class="al"><span>Brigade de secteur</span><span>Reçu</span></li>
+            <li class="al"><span>Poste forestier 3</span><span>Reçu</span></li>
+            <li class="al"><span>Drone de reconnaissance</span><span>En route</span></li>
+          </ul>
+        </aside>
+
+        <div id="outro">
+          <h2 data-split>Au matin, rien n'a <em>brûlé.</em></h2>
+          <p>La braise a été éteinte avant d'avoir un nom. C'est tout ce que fait Braise : arriver avant.</p>
+          <a class="btn" href="#sim">Voir ce que ça change →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SIMULATION ============ -->
+  <section id="sim" class="sec" data-section="simulation">
+    <div class="head rv">
+      <div class="mono"><i></i>02 — Simulation</div>
+      <h2>Trois minutes, ou <em>quarante-cinq.</em> Même feu.</h2>
+      <p>Cliquez sur la carte pour allumer un départ de feu. Réglez le vent. Puis comparez : repéré par un humain, ou par Braise.</p>
+    </div>
+    <div class="sim rv">
+      <div class="view" id="fireView">
+        <canvas id="fireCv" width="240" height="135" aria-label="Simulation de propagation d'un feu"></canvas>
+        <canvas id="glowCv" width="240" height="135" aria-hidden="true"></canvas>
+        <div class="tip mono" id="tip">Cliquez pour allumer un feu</div>
+      </div>
+      <div class="ctrl">
+        <div class="card">
+          <h4>Qui détecte le feu ?</h4>
+          <div class="seg" role="group" aria-label="Mode de détection">
+            <button id="mHuman" aria-pressed="false">Humain<small>≈ 45 min</small></button>
+            <button id="mBraise" aria-pressed="true">Braise<small>≈ 3 min</small></button>
+          </div>
+        </div>
+        <div class="card">
+          <h4>Conditions</h4>
+          <label class="range"><span>Force du vent <output id="wOut">45 %</output></span><input type="range" id="wind" min="0" max="100" value="45" /></label>
+          <label class="range"><span>Direction <output id="dOut">Est</output></span><input type="range" id="dir" min="0" max="359" value="20" /></label>
+        </div>
+        <div class="card">
+          <h4>Résultat</h4>
+          <div class="read">
+            <div><b id="haOut">0</b><span>hectares</span></div>
+            <div><b id="tOut">0</b><span>minutes</span></div>
+          </div>
+          <div id="verdict"></div>
+        </div>
+        <button class="pill ghost" id="reset" style="justify-content:center">Réinitialiser la carte</button>
+      </div>
+    </div>
+    <p class="note rv">Simulation pédagogique simplifiée (automate cellulaire : combustible, vent, sautes d'étincelles). Les délais de 45 min et 3 min sont des hypothèses de démonstration, pas des mesures.</p>
+  </section>
+
+  <!-- ============ RÉSEAU ============ -->
+  <section id="net" class="sec" data-section="network">
+    <div class="head rv">
+      <div class="mono"><i></i>03 — Réseau</div>
+      <h2>Des capteurs qui se <em>parlent.</em></h2>
+      <p>Cliquez n'importe où sur la carte. Une chaleur apparaît, les capteurs voisins la sentent l'un après l'autre, le réseau triangule le foyer.</p>
+    </div>
+    <div class="netwrap rv" id="netWrap">
+      <canvas id="netCv" width="1200" height="560" aria-label="Carte de capteurs"></canvas>
+      <div class="netpanel">
+        <span class="mono" id="nState">En veille</span>
+        <b id="nMain">Aucune anomalie</b>
+        <span class="s" id="nSub">212 nœuds · réseau nominal</span>
+      </div>
+    </div>
+    <p class="note rv">Démonstration visuelle. Le temps affiché est un temps simulé (×9), pas une mesure de performance.</p>
+  </section>
+
+  <!-- ============ CTA ============ -->
+  <section id="cta" class="sec" data-section="cta">
+    <h2 class="rv">Voir le feu avant <em>qu'il naisse.</em></h2>
+    <form class="rv" id="form">
+      <input type="email" required placeholder="vous@organisation.fr" aria-label="Adresse e-mail" />
+      <button class="btn" type="submit">Demander une démo</button>
+    </form>
+    <div id="msg" role="status"></div>
+  </section>
+</main>
+
+<footer>
+  <span>© 2026 Braise — produit fictif</span>
+  <span>Page de démonstration : textes, chiffres et délais inventés.</span>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+  const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  const seg = (p, a, b) => clamp((p - a) / (b - a));
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  /* ======================= OUTILS ======================= */
+  const mkRng = (a) => () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const mkNoise1 = (seed) => {
+    const r = mkRng(seed), v = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) v[i] = r();
+    const n = (x) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return v[i & 1023] * (1 - u) + v[(i + 1) & 1023] * u; };
+    return (x, o = 4) => { let a = 0, am = 0.5, fr = 1, nm = 0; for (let k = 0; k < o; k++) { a += n(x * fr + k * 17.31) * am; nm += am; am *= 0.5; fr *= 2.07; } return a / nm; };
+  };
+  const mkNoise2 = (seed) => {
+    const r = mkRng(seed), v = new Float32Array(65536);
+    for (let i = 0; i < 65536; i++) v[i] = r();
+    const at = (x, y) => v[((y & 255) << 8) | (x & 255)];
+    const n = (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), w = yf * yf * (3 - 2 * yf);
+      const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1);
+      return a + (b - a) * u + (c - a) * w + (a - b - c + d) * u * w;
+    };
+    return (x, y, o = 4) => { let a = 0, am = 0.5, fr = 1, nm = 0; for (let k = 0; k < o; k++) { a += n(x * fr + k * 7.7, y * fr + k * 3.1) * am; nm += am; am *= 0.5; fr *= 2.03; } return a / nm; };
+  };
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mixC = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${Math.round(lerp(A[0], B[0], t))},${Math.round(lerp(A[1], B[1], t))},${Math.round(lerp(A[2], B[2], t))})`; };
+  const mkC = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+
+  /* ======================= SCÈNE PROCÉDURALE ======================= */
+  const FW = 1600, FH = 900, VPX = 800, VPY = 480, ZEND = 5.2;
+  const NL = 10, EMBER_I = 3;         // 10 crêtes ; la braise vit sur la couche d'indice 3
+  const LAYERS = [];                  // toutes les couches (crêtes + brumes), triées de la plus lointaine à la plus proche
+  let skyNight, skyDawn, EMBER = null;
+  const stars = [];
+
+  function buildSky(dawn) {
+    const c = mkC(FW, FH), g = c.getContext("2d"), r = mkRng(dawn ? 7 : 3);
+    const gr = g.createLinearGradient(0, 0, 0, 580);
+    const stops = dawn
+      ? [[0, "#10163a"], [0.3, "#2a3874"], [0.58, "#a8657c"], [0.8, "#f3a070"], [1, "#ffd29a"]]
+      : [[0, "#02030a"], [0.35, "#060a1f"], [0.62, "#121a44"], [0.85, "#262c60"], [1, "#46385a"]];
+    stops.forEach(([o, col]) => gr.addColorStop(o, col));
+    g.fillStyle = gr; g.fillRect(0, 0, FW, FH);
+    if (!dawn) {
+      // voie lactée : bande diagonale de points + halo
+      g.save(); g.translate(560, 190); g.rotate(-0.38);
+      const band = g.createLinearGradient(0, -170, 0, 170);
+      band.addColorStop(0, "rgba(150,170,255,0)"); band.addColorStop(0.5, "rgba(170,185,255,.10)"); band.addColorStop(1, "rgba(150,170,255,0)");
+      g.fillStyle = band; g.fillRect(-1300, -170, 2600, 340);
+      for (let i = 0; i < 9000; i++) {
+        const x = (r() - 0.5) * 2400, y = (r() + r() + r() - 1.5) * 150;
+        g.fillStyle = `rgba(210,220,255,${0.05 + r() * 0.28})`; g.fillRect(x, y, r() < 0.07 ? 1.6 : 0.9, r() < 0.07 ? 1.6 : 0.9);
+      }
+      g.restore();
+      // lune + halo
+      const mx = 1220, my = 150;
+      const halo = g.createRadialGradient(mx, my, 10, mx, my, 330);
+      halo.addColorStop(0, "rgba(190,205,255,.30)"); halo.addColorStop(1, "rgba(190,205,255,0)");
+      g.fillStyle = halo; g.fillRect(mx - 340, my - 340, 680, 680);
+      const disk = g.createRadialGradient(mx - 10, my - 10, 4, mx, my, 34);
+      disk.addColorStop(0, "#fbfaff"); disk.addColorStop(1, "#c9d2f2");
+      g.fillStyle = disk; g.beginPath(); g.arc(mx, my, 32, 0, 7); g.fill();
+      g.fillStyle = "rgba(120,135,185,.28)";
+      [[-10, -8, 8], [9, 7, 6], [-3, 14, 4.5], [13, -11, 3.5]].forEach(([dx, dy, rr]) => { g.beginPath(); g.arc(mx + dx, my + dy, rr, 0, 7); g.fill(); });
+    } else {
+      const sun = g.createRadialGradient(800, 470, 10, 800, 470, 620);
+      sun.addColorStop(0, "rgba(255,236,190,.95)"); sun.addColorStop(0.18, "rgba(255,190,120,.6)"); sun.addColorStop(1, "rgba(255,150,100,0)");
+      g.fillStyle = sun; g.fillRect(0, 0, FW, FH);
+      for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.35})`; g.fillRect(r() * FW, r() * 230, 1, 1); }
+    }
+    return c;
+  }
+
+  // creux dans les crêtes proches : la « vallée » par laquelle la caméra avance
+  const valley = (x) => 138 * Math.exp(-Math.pow((x - 820) / 310, 2));
+
+  function defRidge(i) {
+    const t = i / (NL - 1), u = Math.pow(t, 0.75);
+    const z = 8.65 - i * 0.85;
+    const base = lerp(405, 735, Math.pow(t, 1.15)), amp = lerp(55, 165, t), f = lerp(1 / 340, 1 / 150, t);
+    const nz = mkNoise1(100 + i * 13);
+    const ridge = (x) => {
+      let y = base - amp * clamp((nz(x * f, 5) - 0.26) * 2.0) * 1.3;
+      if (i > EMBER_I) y += valley(x);
+      return y;
+    };
+    return {
+      kind: "ridge", i, t, z, base, amp, ridge, seed: 50 + i,
+      Q: i <= EMBER_I ? 2 : 1,
+      cTop: mixC("#0a0e1f", "#46568f", 1 - u), cMid: mixC("#05070f", "#2a3668", 1 - u), cBot: mixC("#020307", "#151c44", 1 - u),
+      cTree: mixC("#010206", "#1c2552", 1 - u),
+      haze: "#6b7cb8", hazeA: lerp(0.5, 0, Math.pow(t, 0.8)),
+      rim: t < 0.6 ? `rgba(150,168,235,${lerp(0.4, 0.1, t / 0.6)})` : null,
+      tw: lerp(5, 34, t), th: lerp(12, 92, t), trees: true,
+    };
+  }
+  function pine(g, x, y, w, h, r) {
+    const lean = (r() - 0.5) * w * 0.25;
+    for (let k = 0; k < 3; k++) {
+      const by = y - h * 0.26 * k, tw = w * (1 - 0.22 * k), th = h * 0.52;
+      g.beginPath(); g.moveTo(x - tw / 2, by); g.lineTo(x + lean * (k + 1) / 3, by - th); g.lineTo(x + tw / 2, by); g.closePath(); g.fill();
+    }
+  }
+  function buildRidge(d) {
+    const Q = d.Q, c = mkC(FW * Q, FH * Q), g = c.getContext("2d"), r = mkRng(d.seed);
+    g.scale(Q, Q);
+    g.beginPath(); g.moveTo(-20, FH + 20);
+    for (let x = -20; x <= FW + 20; x += 3) g.lineTo(x, d.ridge(x));
+    g.lineTo(FW + 20, FH + 20); g.closePath();
+    const gr = g.createLinearGradient(0, d.base - d.amp * 1.3, 0, FH);
+    gr.addColorStop(0, d.cTop); gr.addColorStop(0.28, d.cMid); gr.addColorStop(1, d.cBot);
+    g.fillStyle = gr; g.fill();
+    if (d.trees) {
+      g.fillStyle = d.cTree;
+      for (let x = -10; x < FW + 10;) {
+        const w = d.tw * (0.7 + r() * 0.9), h = d.th * (0.6 + r() * 0.9);
+        pine(g, x, d.ridge(x) + 4, w, h, r);
+        x += w * (0.5 + r() * 0.55);
+      }
+    }
+    if (d.rim) {
+      g.strokeStyle = d.rim; g.lineWidth = 1.3; g.beginPath();
+      for (let x = -20; x <= FW + 20; x += 3) { const y = d.ridge(x); x === -20 ? g.moveTo(x, y) : g.lineTo(x, y); }
+      g.stroke();
+    }
+    if (d.hazeA > 0.01) { // brume de pied de crête, uniquement à l'intérieur de la silhouette
+      g.globalCompositeOperation = "source-atop";
+      const hz = g.createLinearGradient(0, d.base - 30, 0, d.base + 190);
+      hz.addColorStop(0, "rgba(107,124,184,0)"); hz.addColorStop(1, `rgba(107,124,184,${d.hazeA})`);
+      g.fillStyle = hz; g.fillRect(0, 0, FW, FH);
+      g.globalCompositeOperation = "source-over";
+    }
+    return c;
+  }
+  function buildFog(seed) {
+    const W = 1200, H = 250, c = mkC(W, H), g = c.getContext("2d"), n2 = mkNoise2(seed);
+    const im = g.createImageData(W, H), d = im.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const v = n2(x / 130, y / 55, 4), band = Math.exp(-Math.pow((y - 125) / 72, 2));
+      const a = clamp((v - 0.36) * 2.6) * band * 0.5, i = (y * W + x) * 4;
+      d[i] = 130; d[i + 1] = 148; d[i + 2] = 205; d[i + 3] = a * 255;
+    }
+    g.putImageData(im, 0, 0);
+    return c;
+  }
+
+  async function build() {
+    const t0 = performance.now(), ld = $("#loader");
+    const prog = (v) => ld.style.setProperty("--ld", v);
+    skyNight = buildSky(false); prog(0.1); await tick();
+    skyDawn = buildSky(true); prog(0.2); await tick();
+    for (let i = 0; i < NL; i++) {
+      const d = defRidge(i);
+      d.img = buildRidge(d);
+      LAYERS.push(d);
+      prog(0.2 + 0.6 * ((i + 1) / NL)); await tick();
+    }
+    // brumes intercalées entre les crêtes
+    [[7.3, 11], [5.6, 12], [3.9, 13], [2.5, 14]].forEach(([z, s], k) => LAYERS.push({ kind: "fog", z, img: buildFog(s), flip: k % 2, ph: k * 1.7 }));
+    LAYERS.sort((a, b) => b.z - a.z);
+    prog(0.9); await tick();
+    // la braise : posée sur le sommet de la couche EMBER_I, au bord de la vallée
+    const E = LAYERS.find((l) => l.kind === "ridge" && l.i === EMBER_I);
+    const ex = 858;
+    EMBER = { z: E.z, x: ex, y: E.ridge(ex) - 2 };
+    // étoiles dynamiques
+    const r = mkRng(77);
+    for (let i = 0; i < 260; i++) stars.push({ x: r() * FW, y: Math.pow(r(), 1.6) * 430, s: 0.5 + r() * 1.1, ph: r() * 6.28, sp: 0.6 + r() * 2 });
+    console.info("Scène générée en", Math.round(performance.now() - t0), "ms");
+    prog(1);
+  }
+
+  /* ======================= BOUCLE PRINCIPALE ======================= */
+  const story = $("#story"), cv = $("#cv"), g = cv.getContext("2d");
+  let DPR = 1, CW = 0, CH = 0, ready = false;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    CW = cv.width = Math.round(innerWidth * DPR); CH = cv.height = Math.round(innerHeight * DPR);
+  }
+  addEventListener("resize", resize); resize();
+
+  let mx = 0, my = 0, sx = 0, sy = 0, sp = 0, last = 0;
+  addEventListener("pointermove", (e) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; }, { passive: true });
+
+  // mots séparés pour les révélations mot à mot
+  $$("[data-split]").forEach((el) => {
+    const walk = (node, out) => {
+      node.childNodes.forEach((n) => {
+        if (n.nodeType === 3) n.textContent.split(/(\s+)/).forEach((w) => { if (!w) return; const s = document.createElement("span"); s.className = "w"; s.textContent = w; out.appendChild(s); });
+        else { const c = n.cloneNode(false); out.appendChild(c); walk(n, c); }
+      });
+    };
+    const clone = el.cloneNode(false); walk(el, clone); el.innerHTML = clone.innerHTML;
+    el.querySelectorAll(".w").forEach((w, i) => w.style.setProperty("--i", i));
+  });
+
+  const beats = $$(".beat").map((el) => ({ el, t: el.dataset.t.split(",").map(Number), words: [...el.querySelectorAll("h2 .w")], rest: [...el.querySelectorAll(".mono,p")] }));
+  const alertEl = $("#alert"), outro = $("#outro"), heroEl = $("#hero");
+  const outroWords = [...outro.querySelectorAll("h2 .w")], outroRest = [...outro.querySelectorAll("p,.btn")];
+  const alis = $$("#alert .al"), spark = $("#spark"), aSec = $("#aSec");
+  const clockEl = $("#clock"), hudSub = $("#hudSub");
+
+  // particules
+  const sparks = [];
+  const motes = Array.from({ length: 46 }, (_, i) => { const r = mkRng(900 + i); return { x: r(), y: r(), z: 0.3 + r() * 0.9, s: 0.6 + r() * 1.4, ph: r() * 6.28 }; });
+  let shoot = { t0: -99, x: 0, y: 0, dx: 0, dy: 0 }, nextShoot = 4;
+
+  function drawReticle(X, Y, lock, out, conf, t) {
+    const a = lock * (1 - out);
+    if (a <= 0.01) return;
+    const sz = lerp(300, 56, ease(lock)) * DPR, L = sz * 0.26;
+    g.save(); g.globalAlpha = a; g.strokeStyle = "rgba(255,206,130,.95)"; g.lineWidth = 1.6 * DPR; g.lineCap = "round";
+    g.shadowColor = "rgba(255,150,60,.8)"; g.shadowBlur = 10 * DPR;
+    for (const a1 of [-1, 1]) for (const b1 of [-1, 1]) {
+      g.beginPath(); g.moveTo(X + a1 * sz / 2, Y + b1 * (sz / 2 - L)); g.lineTo(X + a1 * sz / 2, Y + b1 * sz / 2); g.lineTo(X + a1 * (sz / 2 - L), Y + b1 * sz / 2); g.stroke();
+    }
+    g.shadowBlur = 0; g.lineWidth = 1 * DPR; g.globalAlpha = a * 0.6;
+    const tk = 7 * DPR + Math.sin(t * 3) * 1.5 * DPR;
+    g.beginPath(); g.moveTo(X - sz / 2 - tk, Y); g.lineTo(X - sz / 2 + tk, Y); g.moveTo(X + sz / 2 - tk, Y); g.lineTo(X + sz / 2 + tk, Y);
+    g.moveTo(X, Y - sz / 2 - tk); g.lineTo(X, Y - sz / 2 + tk); g.moveTo(X, Y + sz / 2 - tk); g.lineTo(X, Y + sz / 2 + tk); g.stroke();
+    const la = seg(lock, 0.55, 1) * (1 - out);
+    if (la > 0.01) {
+      g.globalAlpha = la; const lx = X + sz / 2 + 46 * DPR, ly = Y - sz / 2 - 40 * DPR;
+      g.strokeStyle = "rgba(255,206,130,.6)"; g.beginPath(); g.moveTo(X + sz / 2, Y - sz / 2); g.lineTo(lx - 8 * DPR, ly + 6 * DPR); g.lineTo(lx + 180 * DPR, ly + 6 * DPR); g.stroke();
+      g.fillStyle = "#ffd89a"; g.font = `500 ${11 * DPR}px "JetBrains Mono", monospace`;
+      g.fillText("ANOMALIE THERMIQUE", lx, ly - 4 * DPR);
+      g.fillStyle = "#f0e8dc"; g.font = `400 ${11 * DPR}px "JetBrains Mono", monospace`;
+      g.fillText("+3,1 °C AU-DESSUS DU SOL", lx, ly + 22 * DPR);
+      g.fillText(`CONFIANCE  ${conf} %`, lx, ly + 40 * DPR);
+      g.fillStyle = "#9ba5c4"; g.fillText("PRÉCISION ± 11 m", lx, ly + 58 * DPR);
+    }
+    g.restore();
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!ready) return;
+    const dt = Math.min(64, now - (last || now)); last = now;
+    const t = now / 1000, rect = story.getBoundingClientRect();
+    const p = clamp(-rect.top / (story.offsetHeight - innerHeight));
+    sp += (p - sp) * (1 - Math.pow(0.86, dt / 16.7)); if (Math.abs(p - sp) < 0.0002) sp = p;
+    if (rect.bottom < 0 || rect.top > innerHeight) return;           // hors écran : on ne dessine pas
+    sx += (mx - sx) * 0.06; sy += (my - sy) * 0.06;
+
+    const c = ease(seg(sp, 0.04, 0.86)) * ZEND;
+    const dawn = ease(seg(sp, 0.86, 1));
+    const I = (0.05 * seg(sp, 0.28, 0.36) + 0.95 * ease(seg(sp, 0.44, 0.62))) * (1 - seg(sp, 0.88, 0.985));
+    const k = Math.max(CW / FW, CH / FH), ox = (CW - FW * k) / 2, oy = (CH - FH * k) / 2;
+
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+    g.fillStyle = "#02030a"; g.fillRect(0, 0, CW, CH);
+
+    // ----- ciel -----
+    const ss = 1 + c * 0.028, skyPar = -sx * 8 * k;
+    g.setTransform(k * ss, 0, 0, k * ss, ox + k * VPX * (1 - ss) + skyPar, oy + k * VPY * (1 - ss));
+    g.drawImage(skyNight, 0, 0, FW, FH);
+    if (dawn > 0) { g.globalAlpha = dawn; g.drawImage(skyDawn, 0, 0, FW, FH); g.globalAlpha = 1; }
+    const sa = (1 - dawn);
+    if (sa > 0.02) {
+      for (const s of stars) {
+        const tw = REDUCE ? 0.8 : 0.55 + 0.45 * Math.sin(t * s.sp + s.ph);
+        g.fillStyle = `rgba(225,232,255,${(0.2 + tw * 0.7) * sa * (1 - s.y / 520)})`; g.fillRect(s.x, s.y, s.s, s.s);
+      }
+      if (!REDUCE) {
+        if (t > nextShoot) { shoot = { t0: t, x: 200 + Math.random() * 900, y: 40 + Math.random() * 150, dx: 340 + Math.random() * 120, dy: 130 + Math.random() * 60 }; nextShoot = t + 6 + Math.random() * 7; }
+        const q = (t - shoot.t0) / 0.8;
+        if (q >= 0 && q < 1) {
+          const hx = shoot.x + shoot.dx * q, hy = shoot.y + shoot.dy * q, tx = hx - shoot.dx * 0.35, ty = hy - shoot.dy * 0.35;
+          const gr = g.createLinearGradient(tx, ty, hx, hy); gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(1, `rgba(255,255,255,${0.9 * Math.sin(q * Math.PI) * sa})`);
+          g.strokeStyle = gr; g.lineWidth = 1.6; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
+        }
+      }
+    }
+
+    // ----- couches (de la plus lointaine à la plus proche) -----
+    let emberXY = null;
+    for (const L of LAYERS) {
+      const d = L.z - c, a = clamp((d - 0.22) / 0.6);
+      if (d <= 0.05 || a <= 0.003) continue;
+      const s = L.z / d, par = -sx * 34 / (0.6 + L.z * 0.35) * k;
+      g.globalAlpha = a;
+      if (L.kind === "fog") {
+        const drift = REDUCE ? 0 : Math.sin(t * 0.07 + L.ph) * 160 + t * 6 * (L.flip ? -1 : 1);
+        g.setTransform(k * s, 0, 0, k * s, ox + k * VPX * (1 - s) + par, oy + k * VPY * (1 - s));
+        g.globalAlpha = a * (0.55 + 0.45 * (1 - dawn * 0.4));
+        const W2 = 2400, off = ((drift % W2) + W2) % W2 - W2;
+        for (let rep = 0; rep < 2; rep++) {
+          g.save(); g.translate(off + rep * W2 * 0 , 0);
+          g.drawImage(L.img, off + rep * 1200 * 2 - 0, 300, 2400, 500);
+          g.restore();
+        }
+        continue;
+      }
+      g.setTransform(k * s, 0, 0, k * s, ox + k * VPX * (1 - s) + par, oy + k * VPY * (1 - s));
+      g.drawImage(L.img, 0, 0, FW, FH);
+      if (L.i === EMBER_I && EMBER) {
+        // ----- la braise (projetée avec la même caméra que sa couche) -----
+        const X = ox + k * (VPX + (EMBER.x - VPX) * s) + par, Y = oy + k * (VPY + (EMBER.y - VPY) * s);
+        emberXY = [X, Y, s];
+        if (I > 0.003) {
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          const fl = REDUCE ? 1 : 0.82 + 0.18 * Math.sin(t * 11.3) * Math.sin(t * 4.1 + 1) + 0.06 * Math.sin(t * 27);
+          const R = (6 + 24 * I) * s * k * fl;
+          g.globalCompositeOperation = "lighter"; g.globalAlpha = a;
+          let gr = g.createRadialGradient(X, Y, 0, X, Y, R * 7 * I + 8);
+          gr.addColorStop(0, `rgba(255,150,70,${0.34 * I})`); gr.addColorStop(1, "rgba(255,90,30,0)");
+          g.fillStyle = gr; g.beginPath(); g.arc(X, Y, R * 7 * I + 8, 0, 7); g.fill();
+          gr = g.createRadialGradient(X, Y, 0, X, Y, R);
+          gr.addColorStop(0, "rgba(255,246,214,1)"); gr.addColorStop(0.2, "rgba(255,206,110,.95)"); gr.addColorStop(0.55, "rgba(255,110,36,.5)"); gr.addColorStop(1, "rgba(255,60,10,0)");
+          g.fillStyle = gr; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill();
+          // étincelles
+          if (!REDUCE) {
+            const rate = I * 34 * dt / 1000;
+            for (let n = 0; n < rate + Math.random(); n++) if (sparks.length < 140 && Math.random() < I) sparks.push({ x: (Math.random() - 0.5) * 6, y: 0, vx: 5 + Math.random() * 14, vy: -(14 + Math.random() * 38), life: 0, max: 1.4 + Math.random() * 2.2, s: 0.7 + Math.random() * 1.5 });
+          }
+          for (let q = sparks.length - 1; q >= 0; q--) {
+            const sp2 = sparks[q]; sp2.life += dt / 1000; if (sp2.life > sp2.max) { sparks.splice(q, 1); continue; }
+            sp2.x += sp2.vx * dt / 1000; sp2.y += sp2.vy * dt / 1000; sp2.vx += (Math.random() - 0.5) * 12 * dt / 1000;
+            const f = sp2.life / sp2.max, px = X + sp2.x * s * k, py = Y + sp2.y * s * k, rr = sp2.s * s * k * (1 - f * 0.6) * 0.55;
+            g.fillStyle = `rgba(255,${Math.round(210 - 130 * f)},${Math.round(110 - 90 * f)},${(1 - f) * 0.95 * a})`;
+            g.beginPath(); g.arc(px, py, Math.max(0.5, rr), 0, 7); g.fill();
+          }
+          // lueur chaude projetée sur le relief voisin
+          gr = g.createRadialGradient(X, Y, 0, X, Y, 260 * s * k * 0.45 * I + 4);
+          gr.addColorStop(0, `rgba(255,120,50,${0.22 * I})`); gr.addColorStop(1, "rgba(255,100,40,0)");
+          g.fillStyle = gr; g.beginPath(); g.arc(X, Y, 260 * s * k * 0.45 * I + 4, 0, 7); g.fill();
+          g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+        }
+      }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+
+    // ----- aube : lumière chaude sur les silhouettes -----
+    if (dawn > 0.001) {
+      const gr = g.createLinearGradient(0, oy + k * 300, 0, oy + k * 760);
+      gr.addColorStop(0, "rgba(255,170,110,0)"); gr.addColorStop(0.55, `rgba(255,165,100,${0.34 * dawn})`); gr.addColorStop(1, `rgba(255,120,70,${0.16 * dawn})`);
+      g.globalCompositeOperation = "screen"; g.fillStyle = gr; g.fillRect(0, 0, CW, CH); g.globalCompositeOperation = "source-over";
+    }
+
+    // ----- poussières chaudes au premier plan -----
+    if (!REDUCE) {
+      g.globalCompositeOperation = "lighter";
+      const boost = c * 0.12;
+      for (const m of motes) {
+        const yy = (((m.y - t * 0.012 * m.z - boost * m.z) % 1) + 1) % 1, xx = (m.x + Math.sin(t * 0.3 + m.ph) * 0.02 - sx * 0.04 * m.z + 1) % 1;
+        g.fillStyle = `rgba(255,${170 + m.z * 40},110,${0.12 * m.z * (0.6 + 0.4 * Math.sin(t * 1.3 + m.ph)) * (1 - dawn)})`;
+        g.beginPath(); g.arc(xx * CW, yy * CH, m.s * m.z * DPR * 1.2, 0, 7); g.fill();
+      }
+      g.globalCompositeOperation = "source-over";
+    }
+
+    // ----- réticule -----
+    if (emberXY) {
+      const lock = ease(seg(sp, 0.50, 0.64)), out = seg(sp, 0.82, 0.9), conf = Math.round(97 * seg(sp, 0.54, 0.66));
+      drawReticle(emberXY[0], emberXY[1], lock, out, conf, t);
+    }
+
+    // ================= TEXTES / HUD =================
+    const h = seg(sp, 0.02, 0.1);
+    heroEl.style.transform = `translate3d(${-sx * 10}px,${-h * 80 - sy * 6}px,0) scale(${1 + h * 0.12})`;
+    heroEl.style.filter = REDUCE ? "none" : `blur(${h * 14}px)`;
+    heroEl.style.opacity = 1 - h;
+    heroEl.style.visibility = h >= 1 ? "hidden" : "visible";
+    $("#hint").style.opacity = 1 - seg(sp, 0.01, 0.05);
+    $("#hud").style.opacity = 1 - seg(sp, 0.93, 0.98);
+    $("#hudB").style.opacity = 1 - seg(sp, 0.01, 0.05);
+    $("#progress").style.transform = `scaleX(${sp})`;
+
+    const mins = Math.floor(1421 + 370 * seg(sp, 0.08, 0.95)) % 1440;
+    clockEl.textContent = String(Math.floor(mins / 60)).padStart(2, "0") + ":" + String(mins % 60).padStart(2, "0");
+    hudSub.textContent = sp < 0.5 ? "Veille active" : sp < 0.76 ? "Anomalie en cours" : sp < 0.88 ? "Intervention" : "Situation maîtrisée";
+
+    const revealWords = (words, vIn, vOut) => words.forEach((w, i) => {
+      const kk = clamp(vIn * 1.6 - (i / Math.max(1, words.length)) * 0.6);
+      w.style.opacity = kk * (1 - vOut);
+      w.style.transform = REDUCE ? "none" : `translate3d(0,${(1 - kk) * 28 - vOut * 50}px,0)`;
+      w.style.filter = REDUCE ? "none" : `blur(${(1 - kk) * 12 + vOut * 14}px)`;
+    });
+    beats.forEach((b) => {
+      const vIn = seg(sp, b.t[0], b.t[1]), vOut = seg(sp, b.t[2], b.t[3]), op = clamp(vIn * 2 - 0.6) * (1 - vOut);
+      b.el.style.visibility = vIn > 0 && vOut < 1 ? "visible" : "hidden";
+      b.el.style.opacity = 1;
+      revealWords(b.words, vIn, vOut);
+      b.rest.forEach((r) => { r.style.opacity = op; r.style.transform = `translateY(${-vOut * 40}px)`; });
+    });
+
+    // carte d'alerte
+    const aIn = ease(seg(sp, 0.72, 0.8)), aOut = seg(sp, 0.87, 0.915);
+    alertEl.style.visibility = aIn > 0 && aOut < 1 ? "visible" : "hidden";
+    alertEl.style.opacity = aIn * (1 - aOut);
+    alertEl.style.transform = `translate3d(${-sx * 12}px,${(1 - aIn) * 50 + sy * -8 - aOut * 30}px,0) rotateY(${sx * 6}deg)`;
+    aSec.textContent = Math.round(41 * seg(sp, 0.74, 0.84));
+    spark.style.strokeDashoffset = 320 * (1 - seg(sp, 0.74, 0.86));
+    alis.forEach((li, i) => { const q = ease(seg(sp, 0.77 + i * 0.015, 0.81 + i * 0.015)); li.style.opacity = q; li.style.transform = `translateX(${(1 - q) * 24}px)`; });
+
+    // épilogue
+    const oIn = seg(sp, 0.9, 0.96), oOpacity = clamp(oIn * 2 - 0.6);
+    outro.style.visibility = oIn > 0 ? "visible" : "hidden"; outro.style.opacity = 1;
+    revealWords(outroWords, oIn, 0);
+    outroRest.forEach((r) => { r.style.opacity = oOpacity; r.style.transform = `translateY(${(1 - oOpacity) * 18}px)`; });
+    outro.style.pointerEvents = oOpacity > 0.6 ? "auto" : "none";
+  }
+
+  /* ======================= SIMULATION DE FEU ======================= */
+  (function sim() {
+    const W = 240, H = 135, N = W * H, view = $("#fireView");
+    const cx = $("#fireCv").getContext("2d"), gx = $("#glowCv").getContext("2d");
+    const img = cx.createImageData(W, H), gimg = gx.createImageData(W, H);
+    const fuel = new Float32Array(N), base = new Uint8Array(N * 3);
+    let st = new Uint8Array(N), tm = new Uint8Array(N);
+    const BURN = 7;
+    const n2 = mkNoise2(2026);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, n = n2(x / 36, y / 36, 5), sh = (n2(x / 36 + 0.5, y / 36 + 0.5, 5) - n) * 3.2;
+      const shade = clamp(0.45 + n * 0.7 + sh * 0.5);
+      const river = Math.abs(y - (H * 0.62 + Math.sin(x / 26) * 9 + n2(x / 20, 3.3, 2) * 12)) < 2.3;
+      const clear = n < 0.36;
+      fuel[i] = river ? 0 : clear ? 0.22 : clamp((n - 0.3) * 1.5 + 0.3);
+      let r, gg, b;
+      if (river) { r = 18; gg = 46 + shade * 20; b = 84 + shade * 30; }
+      else if (clear) { r = 58 + shade * 26; gg = 54 + shade * 22; b = 36 + shade * 14; }
+      else { r = 10 + shade * 22; gg = 28 + shade * 52; b = 24 + shade * 30; }
+      base[i * 3] = r; base[i * 3 + 1] = gg; base[i * 3 + 2] = b;
+    }
+    let mode = "braise", running = false, stepN = 0, igniteStep = -1, burntCount = 0, timer = 0, auto = false;
+    const wind = $("#wind"), dir = $("#dir"), haOut = $("#haOut"), tOut = $("#tOut"), verdict = $("#verdict"), tip = $("#tip");
+    const DIRS = ["Est", "Sud-est", "Sud", "Sud-ouest", "Ouest", "Nord-ouest", "Nord", "Nord-est"];
+    const dirName = (a) => DIRS[Math.round(a / 45) % 8];
+    wind.oninput = () => ($("#wOut").textContent = wind.value + " %");
+    dir.oninput = () => ($("#dOut").textContent = dirName(+dir.value));
+    dir.oninput();
+    const setMode = (m) => { mode = m; $("#mHuman").setAttribute("aria-pressed", m === "human"); $("#mBraise").setAttribute("aria-pressed", m === "braise"); };
+    $("#mHuman").onclick = () => setMode("human"); $("#mBraise").onclick = () => setMode("braise");
+
+    function paint() {
+      const d = img.data, gd = gimg.data;
+      for (let i = 0; i < N; i++) {
+        const o = i * 4, s = st[i];
+        let r = base[i * 3], gg = base[i * 3 + 1], b = base[i * 3 + 2], ga = 0;
+        if (s === 1) {
+          const a = tm[i] / BURN;
+          r = 255; gg = Math.round(lerp(230, 70, a)); b = Math.round(lerp(150, 10, a)); ga = 255 * (1 - a * 0.5);
+          gd[o] = 255; gd[o + 1] = Math.round(lerp(170, 60, a)); gd[o + 2] = 30;
+        } else if (s === 2) { const ash = 14 + ((i * 7) % 9); r = ash + 3; gg = ash; b = ash + 2; }
+        d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255; gd[o + 3] = ga;
+      }
+      cx.putImageData(img, 0, 0); gx.putImageData(gimg, 0, 0);
+    }
+    function ignite(x, y, rad = 1) {
+      let ok = false;
+      for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+        const xx = x + dx, yy = y + dy; if (xx < 1 || yy < 1 || xx >= W - 1 || yy >= H - 1) continue;
+        const i = yy * W + xx; if (st[i] === 0 && fuel[i] > 0) { st[i] = 1; tm[i] = 0; ok = true; }
+      }
+      if (ok && !running) { running = true; stepN = 0; igniteStep = 0; verdict.textContent = ""; }
+      if (ok) tip.style.opacity = 0;
+      return ok;
+    }
+    function step() {
+      stepN++;
+      const wd = +wind.value / 100, ang = (+dir.value * Math.PI) / 180, wx = Math.cos(ang), wy = Math.sin(ang);
+      const delay = mode === "braise" ? 3 : 45, suppress = stepN - igniteStep >= delay;
+      const ns = st.slice(); let burning = 0;
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const i = y * W + x; if (st[i] !== 1) continue;
+        burning++; tm[i]++;
+        if (tm[i] > BURN) ns[i] = 2;
+        if (suppress && Math.random() < 0.17) { ns[i] = 2; continue; }
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const j = i + dy * W + dx; if (st[j] !== 0 || ns[j] !== 0) continue;
+          const wdot = (dx * wx + dy * wy) / Math.hypot(dx, dy);
+          const f = Math.max(0.12, Math.min(3.2, 1 + wd * wdot * 2.2));
+          if (Math.random() < 0.1 * fuel[j] * f) { ns[j] = 1; tm[j] = 0; }
+        }
+        if (wd > 0.1 && Math.random() < 0.0016 * wd) { // saute d'étincelle sous le vent
+          const dd = 3 + Math.random() * 8, jx = Math.round(x + wx * dd + (Math.random() - 0.5) * 2), jy = Math.round(y + wy * dd + (Math.random() - 0.5) * 2);
+          if (jx > 0 && jy > 0 && jx < W - 1 && jy < H - 1) { const j = jy * W + jx; if (st[j] === 0 && ns[j] === 0 && fuel[j] > 0) { ns[j] = 1; tm[j] = 0; } }
+        }
+      }
+      st = ns;
+      burntCount = 0; for (let i = 0; i < N; i++) if (st[i] !== 0) burntCount++;
+      haOut.textContent = Math.round(burntCount * 0.8); tOut.textContent = stepN;
+      paint();
+      if (burning === 0) {
+        running = false;
+        const ha = Math.round(burntCount * 0.8);
+        verdict.textContent = mode === "braise"
+          ? `Feu contenu en ${stepN} min — ${ha} ha touchés.`
+          : `Feu éteint après ${stepN} min — ${ha} ha ravagés.`;
+      }
+    }
+    function reset() { st = new Uint8Array(N); tm = new Uint8Array(N); running = false; stepN = 0; burntCount = 0; haOut.textContent = "0"; tOut.textContent = "0"; verdict.textContent = ""; tip.style.opacity = 1; paint(); }
+    $("#reset").onclick = reset;
+    view.addEventListener("pointerdown", (e) => {
+      const r = view.getBoundingClientRect(), x = Math.floor(((e.clientX - r.left) / r.width) * W), y = Math.floor(((e.clientY - r.top) / r.height) * H);
+      if (running) return; // un feu à la fois : on lit d'abord le résultat
+      if (st.some((v) => v === 2)) reset();
+      ignite(x, y, 1);
+    });
+    paint();
+    setInterval(() => { if (running && visible) step(); }, 110);
+    let visible = false;
+    new IntersectionObserver((es) => {
+      visible = es[0].isIntersecting;
+      if (visible && !auto && !REDUCE) { auto = true; setTimeout(() => ignite(70, 78, 1), 900); } // démonstration automatique une fois
+    }, { threshold: 0.35 }).observe(view);
+  })();
+
+  /* ======================= RÉSEAU DE CAPTEURS ======================= */
+  (function net() {
+    const cvn = $("#netCv"), ng = cvn.getContext("2d"), W = 1200, H = 560, wrap = $("#netWrap");
+    const n2 = mkNoise2(404), r = mkRng(9);
+    // fond topographique pré-rendu
+    const terr = mkC(W, H), tg = terr.getContext("2d");
+    tg.fillStyle = "#05070f"; tg.fillRect(0, 0, W, H);
+    for (let y = 6; y < H; y += 10) for (let x = 6; x < W; x += 10) {
+      const e = n2(x / 210, y / 210, 5), lv = (e * 9) % 1, contour = lv < 0.07;
+      tg.fillStyle = contour ? "rgba(150,170,235,.42)" : `rgba(110,135,215,${0.05 + e * 0.16})`;
+      const s = contour ? 1.8 : 0.7 + e * 1.1; tg.fillRect(x - s / 2, y - s / 2, s, s);
+    }
+    const sensors = [];
+    for (let tries = 0; tries < 4000 && sensors.length < 64; tries++) {
+      const x = 40 + r() * (W - 80), y = 40 + r() * (H - 80);
+      if (sensors.every((s) => Math.hypot(s.x - x, s.y - y) > 88)) sensors.push({ x, y, ph: r() * 6.28 });
+    }
+    const SPEED = 150, events = [], ripples = [];
+    const stateEl = $("#nState"), mainEl = $("#nMain"), subEl = $("#nSub");
+    let visible = false, lastAuto = 0;
+    const spawn = (x, y, now) => { events.push({ x, y, t0: now, det: new Map(), est: null, lock: -1, fade: 0 }); if (events.length > 1) events.shift(); };
+    wrap.addEventListener("pointerdown", (e) => { const b = wrap.getBoundingClientRect(); spawn(((e.clientX - b.left) / b.width) * W, ((e.clientY - b.top) / b.height) * H, performance.now() / 1000); lastAuto = performance.now() / 1000; });
+    new IntersectionObserver((es) => { visible = es[0].isIntersecting; }, { threshold: 0.1 }).observe(wrap);
+
+    function loop(now) {
+      requestAnimationFrame(loop);
+      if (!visible) return;
+      const t = now / 1000;
+      if (!REDUCE && t - lastAuto > 9) { lastAuto = t; spawn(120 + Math.random() * (W - 240), 90 + Math.random() * (H - 180), t); }
+      ng.setTransform(1, 0, 0, 1, 0, 0); ng.drawImage(terr, 0, 0);
+      const ev = events[0];
+      if (ev) {
+        const age = t - ev.t0, R = age * SPEED;
+        const heat = Math.max(0, 1 - Math.max(0, age - 8) / 2);
+        if (heat > 0) {
+          let gr = ng.createRadialGradient(ev.x, ev.y, 0, ev.x, ev.y, 46 + R * 0.35);
+          gr.addColorStop(0, `rgba(255,170,80,${0.55 * heat})`); gr.addColorStop(1, "rgba(255,90,30,0)");
+          ng.globalCompositeOperation = "lighter"; ng.fillStyle = gr; ng.beginPath(); ng.arc(ev.x, ev.y, 46 + R * 0.35, 0, 7); ng.fill(); ng.globalCompositeOperation = "source-over";
+          ng.strokeStyle = `rgba(255,190,110,${0.35 * heat * Math.max(0, 1 - R / 520)})`; ng.lineWidth = 1.5; ng.beginPath(); ng.arc(ev.x, ev.y, R, 0, 7); ng.stroke();
+        }
+        sensors.forEach((s, i) => {
+          const d = Math.hypot(s.x - ev.x, s.y - ev.y);
+          if (!ev.det.has(i) && R >= d && d < 330) { ev.det.set(i, t); ripples.push({ x: s.x, y: s.y, t0: t }); }
+        });
+        if (ev.det.size >= 3 && ev.lock < 0 && !ev.est) {
+          ev.est = { x: ev.x + (Math.random() - 0.5) * 8, y: ev.y + (Math.random() - 0.5) * 8 }; ev.lock = t;
+        }
+        // lignes de triangulation
+        if (ev.est) {
+          const q = ease(clamp((t - ev.lock) / 0.7));
+          ng.lineWidth = 1; ng.strokeStyle = `rgba(255,206,130,${0.55 * q * heat})`; ng.setLineDash([4, 5]);
+          ev.det.forEach((_, i) => { const s = sensors[i]; ng.beginPath(); ng.moveTo(s.x, s.y); ng.lineTo(lerp(s.x, ev.est.x, q), lerp(s.y, ev.est.y, q)); ng.stroke(); });
+          ng.setLineDash([]);
+          const sz = lerp(70, 16, q);
+          ng.strokeStyle = `rgba(255,220,150,${0.95 * heat})`; ng.lineWidth = 1.6;
+          for (const a1 of [-1, 1]) for (const b1 of [-1, 1]) {
+            ng.beginPath(); ng.moveTo(ev.est.x + a1 * sz, ev.est.y + b1 * (sz - 8)); ng.lineTo(ev.est.x + a1 * sz, ev.est.y + b1 * sz); ng.lineTo(ev.est.x + a1 * (sz - 8), ev.est.y + b1 * sz); ng.stroke();
+          }
+          if (q > 0.95) { stateEl.textContent = "Foyer localisé"; mainEl.textContent = "± 11 m"; subEl.textContent = `T+${Math.round((ev.lock - ev.t0) * 9 + 8)} s (temps simulé) · ${ev.det.size} capteurs`; }
+        } else if (ev.det.size) { stateEl.textContent = "Anomalie détectée"; mainEl.textContent = "Triangulation…"; subEl.textContent = `${ev.det.size} capteur${ev.det.size > 1 ? "s" : ""} en alerte`; }
+        else { stateEl.textContent = "Chaleur détectée"; mainEl.textContent = "Propagation du signal…"; subEl.textContent = "Aucun capteur n'a encore répondu"; }
+        if (age > 10) { events.length = 0; stateEl.textContent = "En veille"; mainEl.textContent = "Aucune anomalie"; subEl.textContent = "212 nœuds · réseau nominal"; }
+      }
+      // capteurs
+      sensors.forEach((s, i) => {
+        const on = ev && ev.det.has(i), pulse = 0.5 + 0.5 * Math.sin(t * 1.6 + s.ph);
+        ng.strokeStyle = on ? "rgba(255,150,70,.95)" : `rgba(127,214,194,${0.25 + 0.2 * pulse})`; ng.lineWidth = 1.2;
+        ng.beginPath(); ng.arc(s.x, s.y, on ? 7 : 5, 0, 7); ng.stroke();
+        ng.fillStyle = on ? "#ffb070" : "rgba(127,214,194,.9)"; ng.beginPath(); ng.arc(s.x, s.y, 1.8, 0, 7); ng.fill();
+      });
+      for (let q = ripples.length - 1; q >= 0; q--) {
+        const rp = ripples[q], a = (t - rp.t0) / 1.4; if (a > 1) { ripples.splice(q, 1); continue; }
+        ng.strokeStyle = `rgba(255,170,90,${0.6 * (1 - a)})`; ng.lineWidth = 1.4; ng.beginPath(); ng.arc(rp.x, rp.y, 8 + a * 46, 0, 7); ng.stroke();
+      }
+    }
+    requestAnimationFrame(loop);
+  })();
+
+  /* ======================= DIVERS ======================= */
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.15 });
+  $$(".rv").forEach((el) => io.observe(el));
+  $("#form").addEventListener("submit", (e) => { e.preventDefault(); $("#msg").textContent = "Démo fictive — rien n'a été envoyé. Merci d'avoir regardé."; });
+  $$('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => { const t = document.querySelector(a.getAttribute("href")); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: REDUCE ? "auto" : "smooth" }); } }));
+
+  requestAnimationFrame(frame);
+  (document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve())
+    .then(build)
+    .then(() => { ready = true; $("#loader").classList.add("off"); });
+})();
+</script>
+</body>
+</html>
