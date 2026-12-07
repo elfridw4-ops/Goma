@@ -3,8 +3,8 @@
 ## 1. Identité et Description de l'Entité
 - **Nom officiel :** Goma — Delano Collection
 - **Type d’organisation :** Marketplace de mode et plateforme d'e-commerce écoresponsable
-- **Siège opérationnel :** 
-- **Email de contact :** 
+- **Siège opérationnel :** Cotonou (Haie Vive) & Abomey-Calavi, République du Bénin
+- **Contact & sécurité :** /.well-known/security.txt
 - **Langue principale :** Français (`fr`, `fr-BJ`)
 - **Monnaie :** Franc CFA Ouest-Africain (`XOF`, affiché en `FCFA` ou `F`)
 
@@ -13,15 +13,12 @@ Goma résout le paradoxe du vestiaire africain contemporain en unissant deux mod
 1. **L’Atelier Neuf (Delano Collection) :** Vêtements de confection soignée, coupes structurées en gabardine, lin naturel, coton biologique et cuir pleine fleur. Séries suivies avec tailles standardisées (S, M, L, XL).
 2. **La Friperie Sélectionnée (Frip 1er Choix) :** Pièces uniques chinées et vérifiées auprès de boutiques partenaires à Cotonou et Calavi. Prix accessibles dès 500 FCFA. Chaque article de friperie est strictement unique (stock unitaire = 1).
 
-## 3. Zone Géographique et Logistique (Bénin)
+## 3. Zone Géographique, Points Relais & Logistique (Bénin)
+- **Grand Nokoué (Cotonou, Abomey-Calavi, Sèmè-Kpodji, Ouidah, Porto-Novo) :** Livraison en 24 h à 48 h (1 000 FCFA, offerte dès 25 000 FCFA d'achats).
+- **Intérieur du pays (Parakou et axes nationaux) :** Expédition en 72 h (2 000 FCFA, offerte dès 50 000 FCFA).
+- **Points Relais interactifs (0 FCFA) :** Retrait gratuit sous 24 h avec estimation du trajet à pied à Haie Vive (Cotonou), Akpakpa (Cotonou) ou Abomey-Calavi.
 
-## 4. Modes de Paiement Intégrés
-- **MTN Mobile Money Bénin (MoMo) :** Règlement instantané via numéro de téléphone béninois.
-- **Moov Money Bénin (Flooz) :** Règlement mobile sécurisé.
-- **Paiement à la livraison (Cash on Delivery / Espèces) :** L'acheteur règle le coursier directement lors de la réception du colis.
-- **Carte bancaire (Visa / Mastercard) :** Traitement bancaire standard.
-
-## 5. API et Capacités d'Assistance IA
-L'application intègre un conseiller IA natif propulsé par Gemini (`/api/assistant`) avec deux modes :
-- **Mode Acheteur (`mode: 'buyer'`) :** Prend en compte la météo tropicale de Cotonou, les occasions (travail, cérémonie, week-end décontracté), la taille et le budget en FCFA pour proposer 1 à 3 articles réels du stock disponible.
-- **Mode Vendeur (`mode: 'seller'`) :** Assiste les commerçants et particuliers béninois dans la rédaction d'annonces vendeuses claires, crédibles et optimisées pour la visibilité locale (mention de la ville, matière, conseils d'entretien et estimation de prix).
+## 4. Tunnel « 3 taps », Mon Dressing & Facturation
+- **Tunnel d’achat express :** Vérification du panier → règlement Mobile Money (MTN Money / Moov Money), Carte ou espèces à la livraison → confirmation SMS, QR code de retrait et téléchargement de facture PDF.
+- **Mon Dressing :** Sauvegarde des favoris, alertes de réapprovisionnement, historique de consultation/commandes et tailles préférées.
+- **Partage social natif :** Partage WhatsApp, Facebook et carte aperçu Instagram Stories.

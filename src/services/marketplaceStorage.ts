@@ -1,29 +1,38 @@
 import type {
   CartItem,
-  OrderConfirmation,
+  DressingProfile,
   Product,
+  Shop,
   UserSession,
 } from '../types/marketplace';
-import { mergeWishlistOnAuth } from '../utils/marketplaceLogic';
 
 /**
- * Couche d'abstraction locale prête pour un futur raccordement
- * Firebase Auth + Firestore sans modifier les composants UI.
- * Les favoris enregistrés hors connexion sont conservés localement
- * puis synchronisés automatiquement dès la connexion ou création de compte.
+ * Persistance locale légère pour le panier navigateur, les favoris hors-connexion,
+ * les préférences Mon Dressing ainsi que le snapshot hors-ligne catalogue/boutiques/session.
  */
 
 const KEYS = {
   cart: 'goma_market_cart_v2',
-  session: 'goma_market_session_v2',
-  customProducts: 'goma_market_custom_products_v2',
-  orders: 'goma_market_orders_v2',
   guestWishlist: 'goma_market_wishlist_v2',
   accountWishlists: 'goma_market_account_wishlists_v1',
+  dressing: 'goma_market_dressing_v1',
+  knownOutOfStock: 'goma_market_oos_v1',
+  cachedProducts: 'goma_market_products_cache_v1',
+  cachedShops: 'goma_market_shops_cache_v1',
+  cachedSession: 'goma_market_session_cache_v1',
 } as const;
+
+const DEFAULT_DRESSING: DressingProfile = {
+  uid: 'guest',
+  preferredSizes: [],
+  preferredNeighborhoodId: 'haie-vive',
+  recentlyViewedIds: [],
+  restockAlertProductIds: [],
+};
 
 function safeReadJson<T>(key: string, fallback: T): T {
   try {
+    if (typeof window === 'undefined') return fallback;
     const raw = window.localStorage.getItem(key);
     if (!raw) return fallback;
     return JSON.parse(raw) as T;
@@ -34,65 +43,12 @@ function safeReadJson<T>(key: string, fallback: T): T {
 
 function safeWriteJson<T>(key: string, value: T): void {
   try {
+    if (typeof window === 'undefined') return;
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Ignore storage quota / private mode failures
   }
 }
-
-export function getAccountKey(session: UserSession): string {
-  if (session.provider === 'google' && session.email) {
-    return `google:${session.email.toLowerCase()}`;
-  }
-  const normalizedPhone = session.phone.replace(/[\s+.-]/g, '');
-  return `phone:${normalizedPhone || session.id}`;
-}
-
-export const authService = {
-  getSession(): UserSession | null {
-    return safeReadJson<UserSession | null>(KEYS.session, null);
-  },
-
-  signInWithPhone(params: {
-    phone: string;
-    fullName?: string;
-    rememberMe: boolean;
-  }): UserSession {
-    const cleanName = params.fullName?.trim();
-    const session: UserSession = {
-      id: `usr-${Date.now()}`,
-      fullName: cleanName && cleanName.length > 0 ? cleanName : 'Client Goma',
-      phone: params.phone.trim(),
-      provider: 'phone',
-      rememberMe: params.rememberMe,
-      createdAt: new Date().toISOString(),
-    };
-    safeWriteJson(KEYS.session, session);
-    return session;
-  },
-
-  signInWithGoogle(): UserSession {
-    const session: UserSession = {
-      id: `usr-google-${Date.now()}`,
-      fullName: 'Amina Tossou',
-      phone: '+229 97 45 21 10',
-      email: 'amina.tossou@gmail.com',
-      provider: 'google',
-      rememberMe: true,
-      createdAt: new Date().toISOString(),
-    };
-    safeWriteJson(KEYS.session, session);
-    return session;
-  },
-
-  signOut(): void {
-    try {
-      window.localStorage.removeItem(KEYS.session);
-    } catch {
-      // Ignore
-    }
-  },
-};
 
 export const marketplaceRepository = {
   getCart(): CartItem[] {
@@ -102,24 +58,6 @@ export const marketplaceRepository = {
 
   saveCart(cart: CartItem[]): void {
     safeWriteJson(KEYS.cart, cart);
-  },
-
-  getCustomProducts(): Product[] {
-    const parsed = safeReadJson<Product[]>(KEYS.customProducts, []);
-    return Array.isArray(parsed) ? parsed : [];
-  },
-
-  saveCustomProducts(products: Product[]): void {
-    safeWriteJson(KEYS.customProducts, products);
-  },
-
-  getOrders(): OrderConfirmation[] {
-    const parsed = safeReadJson<OrderConfirmation[]>(KEYS.orders, []);
-    return Array.isArray(parsed) ? parsed : [];
-  },
-
-  saveOrders(orders: OrderConfirmation[]): void {
-    safeWriteJson(KEYS.orders, orders);
   },
 
   getGuestWishlist(): string[] {
@@ -135,39 +73,112 @@ export const marketplaceRepository = {
     safeWriteJson(KEYS.guestWishlist, []);
   },
 
-  getAccountWishlist(session: UserSession): string[] {
-    const all = safeReadJson<Record<string, string[]>>(KEYS.accountWishlists, {});
-    const accountKey = getAccountKey(session);
-    const list = all[accountKey];
+  getAccountWishlist(uid: string): string[] {
+    if (!uid) return [];
+    const map = safeReadJson<Record<string, string[]>>(
+      KEYS.accountWishlists,
+      {},
+    );
+    const list = map && typeof map === 'object' ? map[uid] : undefined;
     return Array.isArray(list) ? list : [];
   },
 
-  saveAccountWishlist(session: UserSession, ids: string[]): void {
-    const all = safeReadJson<Record<string, string[]>>(KEYS.accountWishlists, {});
-    const accountKey = getAccountKey(session);
-    safeWriteJson(KEYS.accountWishlists, {
-      ...all,
-      [accountKey]: ids,
+  saveAccountWishlist(uid: string, ids: string[]): void {
+    if (!uid) return;
+    const map = safeReadJson<Record<string, string[]>>(
+      KEYS.accountWishlists,
+      {},
+    );
+    const nextMap = map && typeof map === 'object' ? { ...map } : {};
+    nextMap[uid] = ids.slice(0, 100);
+    safeWriteJson(KEYS.accountWishlists, nextMap);
+  },
+
+  getDressingProfile(): DressingProfile {
+    const parsed = safeReadJson<Partial<DressingProfile>>(KEYS.dressing, {});
+    return {
+      uid: typeof parsed.uid === 'string' ? parsed.uid : DEFAULT_DRESSING.uid,
+      preferredSizes: Array.isArray(parsed.preferredSizes)
+        ? parsed.preferredSizes.slice(0, 30)
+        : [],
+      preferredNeighborhoodId:
+        typeof parsed.preferredNeighborhoodId === 'string'
+          ? parsed.preferredNeighborhoodId
+          : DEFAULT_DRESSING.preferredNeighborhoodId,
+      recentlyViewedIds: Array.isArray(parsed.recentlyViewedIds)
+        ? parsed.recentlyViewedIds.slice(0, 40)
+        : [],
+      restockAlertProductIds: Array.isArray(parsed.restockAlertProductIds)
+        ? parsed.restockAlertProductIds.slice(0, 100)
+        : [],
+      updatedAt:
+        typeof parsed.updatedAt === 'string' ? parsed.updatedAt : undefined,
+    };
+  },
+
+  saveDressingProfile(profile: DressingProfile): void {
+    safeWriteJson(KEYS.dressing, {
+      ...profile,
+      preferredSizes: profile.preferredSizes.slice(0, 30),
+      recentlyViewedIds: profile.recentlyViewedIds.slice(0, 40),
+      restockAlertProductIds: profile.restockAlertProductIds.slice(0, 100),
+      updatedAt: new Date().toISOString(),
     });
   },
 
-  syncGuestWishlistToAccount(session: UserSession): {
-    accountIds: string[];
-    syncedCount: number;
-  } {
-    const guestIds = this.getGuestWishlist();
-    const existingAccountIds = this.getAccountWishlist(session);
-    const { merged, syncedCount } = mergeWishlistOnAuth(
-      existingAccountIds,
-      guestIds,
-    );
-    this.saveAccountWishlist(session, merged);
-    if (guestIds.length > 0) {
-      this.clearGuestWishlist();
+  getKnownOutOfStockIds(): string[] {
+    const parsed = safeReadJson<string[]>(KEYS.knownOutOfStock, []);
+    return Array.isArray(parsed) ? parsed : [];
+  },
+
+  saveKnownOutOfStockIds(ids: string[]): void {
+    safeWriteJson(KEYS.knownOutOfStock, ids.slice(0, 200));
+  },
+
+  getCachedProducts(): Product[] | null {
+    const parsed = safeReadJson<Product[] | null>(KEYS.cachedProducts, null);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  },
+
+  saveCachedProducts(products: Product[]): void {
+    if (!Array.isArray(products) || products.length === 0) return;
+    // Alléger uniquement d'éventuelles maps blur volumineuses afin de préserver le quota localStorage
+    const compact = products.slice(0, 250).map((p) => {
+      if (!p.imageBlurMap) return p;
+      const { imageBlurMap: _omitted, ...rest } = p;
+      return rest;
+    });
+    safeWriteJson(KEYS.cachedProducts, compact);
+  },
+
+  getCachedShops(): Shop[] | null {
+    const parsed = safeReadJson<Shop[] | null>(KEYS.cachedShops, null);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  },
+
+  saveCachedShops(shops: Shop[]): void {
+    if (!Array.isArray(shops) || shops.length === 0) return;
+    safeWriteJson(KEYS.cachedShops, shops.slice(0, 150));
+  },
+
+  getCachedSession(): UserSession | null {
+    const parsed = safeReadJson<UserSession | null>(KEYS.cachedSession, null);
+    return parsed && typeof parsed === 'object' && typeof parsed.id === 'string'
+      ? parsed
+      : null;
+  },
+
+  saveCachedSession(session: UserSession | null): void {
+    if (!session) {
+      try {
+        if (typeof window !== 'undefined') {
+          window.localStorage.removeItem(KEYS.cachedSession);
+        }
+      } catch {
+        // Ignore storage failures
+      }
+      return;
     }
-    return {
-      accountIds: merged,
-      syncedCount,
-    };
+    safeWriteJson(KEYS.cachedSession, session);
   },
 };

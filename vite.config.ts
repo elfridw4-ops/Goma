@@ -6,38 +6,42 @@ import path from 'path';
 import { buildSync as esbuildSync } from 'esbuild';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  const isProd = mode === 'production';
+
   return {
     plugins: [
       react(),
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        manifestFilename: 'site.webmanifest',
         includeAssets: [
           'favicon.ico',
           'favicon-16x16.png',
           'favicon-32x32.png',
           'apple-touch-icon.png',
           'icon.svg',
-          'og-image.jpg',
-          'og-image.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
           'robots.txt',
-          'sitemap.xml',
-          'llms.txt',
-          'llms-full.txt',
         ],
         manifest: {
           id: '/',
           name: 'Goma — Delano Collection',
           short_name: 'Goma',
           description:
-            'Marketplace de vêtements et accessoires au Bénin : pièces neuves d’atelier, friperie 1er choix et conseiller IA en FCFA.',
+            'Marketplace de vêtements et accessoires au Bénin : pièces neuves d’atelier, friperie 1er choix et points relais en FCFA.',
           theme_color: '#2B211B',
           background_color: '#FDFCFB',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
+          orientation: 'portrait-primary',
           start_url: '/',
           scope: '/',
           lang: 'fr',
+          dir: 'ltr',
           categories: ['shopping', 'lifestyle'],
           icons: [
             {
@@ -59,15 +63,103 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            {
+              name: 'Catalogue',
+              short_name: 'Catalogue',
+              description: 'Parcourir les pièces neuves et friperie',
+              url: '/market/catalogue',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Mon Dressing',
+              short_name: 'Dressing',
+              description: 'Favoris, tailles préférées et alertes stock',
+              url: '/market/account',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Panier',
+              short_name: 'Panier',
+              description: 'Consulter vos articles et commander',
+              url: '/market/cart',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
+          screenshots: [
+            {
+              src: '/og-image.png',
+              sizes: '1200x630',
+              type: 'image/png',
+              form_factor: 'wide',
+              label: 'Goma — Delano Collection Marketplace Bénin',
+            },
+          ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          globPatterns: [
+            '**/*.{js,css,html,ico,png,svg,woff,woff2,webp,webmanifest}',
+          ],
+          globIgnores: [
+            '**/assets/aistudio/**',
+            '**/og/**',
+            'og-image.*',
+            'src/assets/**',
+          ],
+          cleanupOutdatedCaches: true,
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/@/],
           runtimeCaching: [
+            ...(!isProd
+              ? [
+                  {
+                    // Cache des modules ES / deps Vite en prévisualisation dev pour navigation 100 % hors ligne
+                    urlPattern:
+                      /\/(?:@[^/?#]+|src|node_modules)(?:\/.*|$)|[?&]import\b|\/firebase-applet-config\.json/i,
+                    handler: 'NetworkFirst' as const,
+                    options: {
+                      cacheName: 'goma-vite-dev-modules',
+                      networkTimeoutSeconds: 2,
+                      matchOptions: {
+                        ignoreVary: true,
+                      },
+                      expiration: {
+                        maxEntries: 500,
+                        maxAgeSeconds: 60 * 60 * 24 * 7,
+                      },
+                      cacheableResponse: {
+                        statuses: [0, 200],
+                      },
+                    },
+                  },
+                ]
+              : []),
+            {
+              urlPattern: /\/(?:site\.webmanifest|manifest\.json|robots\.txt)$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'goma-pwa-manifest-cache',
+                matchOptions: {
+                  ignoreVary: true,
+                },
+                expiration: {
+                  maxEntries: 10,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'google-fonts-stylesheets',
+                matchOptions: {
+                  ignoreVary: true,
+                },
                 expiration: {
                   maxEntries: 10,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
@@ -82,9 +174,49 @@ export default defineConfig(() => {
               handler: 'CacheFirst',
               options: {
                 cacheName: 'google-fonts-webfonts',
+                matchOptions: {
+                  ignoreVary: true,
+                },
                 expiration: {
                   maxEntries: 20,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              // Images optimisées, uploads produits et visuels statiques atelier
+              urlPattern:
+                /\/(?:optimized\/images|uploads\/products|src\/assets\/images)\/.*\.(?:webp|jpg|jpeg|png|svg)$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'goma-product-and-atelier-images',
+                matchOptions: {
+                  ignoreVary: true,
+                },
+                expiration: {
+                  maxEntries: 250,
+                  maxAgeSeconds: 60 * 60 * 24 * 30, // 30 jours
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              // Règle générale pour toute image (locales, CDN, badges)
+              urlPattern: /\.(?:png|jpg|jpeg|svg|webp|avif|ico|gif)$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'goma-all-images-cache',
+                matchOptions: {
+                  ignoreVary: true,
+                },
+                expiration: {
+                  maxEntries: 300,
+                  maxAgeSeconds: 60 * 60 * 24 * 30, // 30 jours
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -96,6 +228,8 @@ export default defineConfig(() => {
         devOptions: {
           enabled: true,
           type: 'module',
+          navigateFallback: '/index.html',
+          navigateFallbackAllowlist: [/^\/(?!api\/|@).*/],
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
@@ -119,10 +253,6 @@ export default defineConfig(() => {
           if (fs.existsSync(builtHtml)) {
             fs.mkdirSync(path.dirname(apiShellHtml), {recursive: true});
             fs.copyFileSync(builtHtml, apiShellHtml);
-            // On Vercel, remove static dist/index.html so "/" routes through /api/render for dynamic OG tags
-            if (process.env.VERCEL === '1' || process.env.VERCEL === 'true') {
-              fs.rmSync(builtHtml, {force: true});
-            }
           }
 
           // Bundle OG resolver into a self-contained ESM module for Vercel Node runtime (/api/render.ts)

@@ -2,17 +2,35 @@ import type {
   CartItem,
   CheckoutFormValues,
   DeliveryCheckResult,
+  DeliveryMode,
+  GeoCoordinates,
   MarketSegment,
   PaymentMethod,
   Product,
+  ProductColor,
   ProductCondition,
   SellerDraft,
+  Shop,
   SortOption,
 } from '../types/marketplace';
+import {
+  derivePickupPointId,
+  deriveProductColor,
+  isProductNewArrival,
+  normalizeProduct,
+  PRODUCT_COLORS,
+} from './catalogHelpers';
+import { computeProductDistanceKm } from './geoDistance';
 
 export const FREE_SHIPPING_THRESHOLD_FCFA = 25000;
 export const STANDARD_SHIPPING_NOKOUE_FCFA = 1000;
 export const STANDARD_SHIPPING_NATIONAL_FCFA = 2000;
+
+export const PICKUP_POINTS = [
+  'Point Relais Delano Haie Vive (Cotonou)',
+  'Point Relais Chic Frip Akpakpa (Cotonou)',
+  'Point Relais Atelier Calavi (Abomey-Calavi)',
+] as const;
 
 export const BENIN_CITIES = [
   'Cotonou',
@@ -45,7 +63,20 @@ export function formatPriceFcfa(amount: number): string {
 export function checkDeliveryByCity(
   city: string,
   subtotalFcfa = 0,
+  deliveryMode: DeliveryMode = 'delivery',
 ): DeliveryCheckResult {
+  if (deliveryMode === 'pickup') {
+    return {
+      deliverable: true,
+      city: city || 'Cotonou',
+      delay: 'Prêt sous 24h en point relais',
+      feeFcfa: 0,
+      payOnDelivery: true,
+      message:
+        'Retrait gratuit (0 F) à Haie Vive, Akpakpa (Cotonou) ou Atelier Calavi · Prêt sous 24h.',
+    };
+  }
+
   const normalized = city.trim().toLowerCase();
 
   if (!normalized) {
@@ -60,18 +91,26 @@ export function checkDeliveryByCity(
   }
 
   if (normalized === 'cotonou' || normalized === 'abomey-calavi') {
-    const isFree = subtotalFcfa === 0 || subtotalFcfa >= FREE_SHIPPING_THRESHOLD_FCFA;
+    const isFree = subtotalFcfa >= FREE_SHIPPING_THRESHOLD_FCFA;
+    const fee = isFree ? 0 : STANDARD_SHIPPING_NOKOUE_FCFA;
     return {
       deliverable: true,
       city,
       delay: 'Livraison en 24h à 48h',
-      feeFcfa: isFree ? 0 : 0,
+      feeFcfa: fee,
       payOnDelivery: true,
-      message: `Livraison gratuite en 48h à ${city} · Paiement à la livraison disponible.`,
+      message: isFree
+        ? `Livraison offerte en 48h à ${city} (dès ${formatPriceFcfa(FREE_SHIPPING_THRESHOLD_FCFA)}) · Paiement à la livraison disponible.`
+        : `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}, offerte dès ${formatPriceFcfa(FREE_SHIPPING_THRESHOLD_FCFA)}) · Retrait gratuit en point relais disponible.`,
     };
   }
 
-  if (normalized === 'sèmè-kpodji' || normalized === 'seme-kpodji' || normalized === 'ouidah' || normalized === 'porto-novo') {
+  if (
+    normalized === 'sèmè-kpodji' ||
+    normalized === 'seme-kpodji' ||
+    normalized === 'ouidah' ||
+    normalized === 'porto-novo'
+  ) {
     const isFree = subtotalFcfa >= FREE_SHIPPING_THRESHOLD_FCFA;
     const fee = isFree ? 0 : STANDARD_SHIPPING_NOKOUE_FCFA;
     return {
@@ -82,7 +121,7 @@ export function checkDeliveryByCity(
       payOnDelivery: true,
       message: isFree
         ? `Livraison offerte en 48h à ${city} · Paiement à la livraison disponible.`
-        : `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}) · Paiement à la livraison disponible.`,
+        : `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}, offerte dès ${formatPriceFcfa(FREE_SHIPPING_THRESHOLD_FCFA)}) · Paiement à la livraison disponible.`,
     };
   }
 
@@ -106,61 +145,145 @@ export function checkDeliveryByCity(
     feeFcfa: 0,
     payOnDelivery: false,
     message:
-      'Si votre ville n’est pas dans la liste desservie, contactez le retrait en boutique à Cotonou ou Calavi.',
+      'Si votre ville n’est pas dans la liste desservie, choisissez le retrait gratuit en point relais à Cotonou ou Abomey-Calavi.',
   };
+}
+
+export interface ExtendedCatalogFilterOptions {
+  condition?: ProductCondition | 'all';
+  segment: MarketSegment;
+  query: string;
+  shopId?: string;
+  filter?: 'all' | 'nouveautes';
+  sizes?: string[];
+  color?: ProductColor | 'all';
+  minPriceFcfa?: number;
+  maxPriceFcfa?: number;
+  inStockOnly?: boolean;
+  maxDistanceKm?: number;
+  userCoords?: GeoCoordinates | null;
+  shops?: Shop[];
+  sortBy: SortOption;
+  referenceNowMs?: number;
 }
 
 export function filterAndSortProducts(
   products: Product[],
-  options: {
-    condition?: ProductCondition | 'all';
-    segment: MarketSegment;
-    query: string;
-    shopId?: string;
-    sortBy: SortOption;
-  },
+  options: ExtendedCatalogFilterOptions,
 ): Product[] {
   const normalizedQuery = options.query.trim().toLowerCase();
+  const nowMs = options.referenceNowMs ?? Date.now();
+  const normalizedSizes = (options.sizes ?? [])
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const shops = options.shops ?? [];
 
-  const filtered = products.filter((product) => {
-    if (
-      options.condition &&
-      options.condition !== 'all' &&
-      product.condition !== options.condition
-    ) {
-      return false;
-    }
+  const filtered = products
+    .map((raw) => normalizeProduct(raw))
+    .filter((product) => {
+      if (product.status === 'archived' || product.status === 'draft') {
+        return false;
+      }
 
-    if (options.shopId && product.shopId !== options.shopId) {
-      return false;
-    }
+      if (
+        options.condition &&
+        options.condition !== 'all' &&
+        product.condition !== options.condition
+      ) {
+        return false;
+      }
 
-    const matchesSegment =
-      options.segment === 'Tous' || product.segment === options.segment;
+      if (options.shopId && product.shopId !== options.shopId) {
+        return false;
+      }
 
-    if (!matchesSegment) {
-      return false;
-    }
+      if (
+        options.filter === 'nouveautes' &&
+        !isProductNewArrival(product, nowMs)
+      ) {
+        return false;
+      }
 
-    if (!normalizedQuery) {
-      return true;
-    }
+      const matchesSegment =
+        options.segment === 'Tous' || product.segment === options.segment;
+      if (!matchesSegment) {
+        return false;
+      }
 
-    const haystack = [
-      product.name,
-      product.reference,
-      product.segment,
-      product.condition,
-      product.material,
-      product.shopName,
-      product.geoCity,
-      product.description,
-    ]
-      .join(' ')
-      .toLowerCase();
+      if (options.inStockOnly && product.stockCount <= 0) {
+        return false;
+      }
 
-    return haystack.includes(normalizedQuery);
-  });
+      if (options.color && options.color !== 'all') {
+        const prodColor = product.color ?? deriveProductColor(product);
+        if (prodColor !== options.color) {
+          return false;
+        }
+      }
+
+      if (
+        typeof options.minPriceFcfa === 'number' &&
+        Number.isFinite(options.minPriceFcfa) &&
+        product.priceFcfa < options.minPriceFcfa
+      ) {
+        return false;
+      }
+
+      if (
+        typeof options.maxPriceFcfa === 'number' &&
+        Number.isFinite(options.maxPriceFcfa) &&
+        options.maxPriceFcfa > 0 &&
+        product.priceFcfa > options.maxPriceFcfa
+      ) {
+        return false;
+      }
+
+      if (normalizedSizes.length > 0) {
+        const productSizes = product.sizes.map((s) => s.trim().toLowerCase());
+        const hasMatch = normalizedSizes.some((wanted) =>
+          productSizes.includes(wanted),
+        );
+        if (!hasMatch) {
+          return false;
+        }
+      }
+
+      if (
+        options.userCoords &&
+        typeof options.maxDistanceKm === 'number' &&
+        Number.isFinite(options.maxDistanceKm) &&
+        options.maxDistanceKm > 0
+      ) {
+        const distanceKm = computeProductDistanceKm(
+          product,
+          options.userCoords,
+          shops,
+        );
+        if (distanceKm > options.maxDistanceKm) {
+          return false;
+        }
+      }
+
+      if (!normalizedQuery) {
+        return true;
+      }
+
+      const haystack = [
+        product.name,
+        product.reference,
+        product.segment,
+        product.condition,
+        product.color ?? '',
+        product.material,
+        product.shopName,
+        product.geoCity,
+        product.description,
+      ]
+        .join(' ')
+        .toLowerCase();
+
+      return haystack.includes(normalizedQuery);
+    });
 
   if (options.sortBy === 'price-asc') {
     return [...filtered].sort((a, b) => a.priceFcfa - b.priceFcfa);
@@ -168,6 +291,23 @@ export function filterAndSortProducts(
 
   if (options.sortBy === 'price-desc') {
     return [...filtered].sort((a, b) => b.priceFcfa - a.priceFcfa);
+  }
+
+  if (options.sortBy === 'recent') {
+    return [...filtered].sort((a, b) => {
+      const timeA = Date.parse(a.publishedAt ?? '') || 0;
+      const timeB = Date.parse(b.publishedAt ?? '') || 0;
+      return timeB - timeA;
+    });
+  }
+
+  if (options.sortBy === 'distance' && options.userCoords) {
+    const coords = options.userCoords;
+    return [...filtered].sort((a, b) => {
+      const distA = computeProductDistanceKm(a, coords, shops);
+      const distB = computeProductDistanceKm(b, coords, shops);
+      return distA - distB || a.priceFcfa - b.priceFcfa;
+    });
   }
 
   return filtered;
@@ -206,7 +346,9 @@ export function addToCart(
       selectedSize: size,
       quantity: 1,
       isUniquePiece: product.isUniquePiece,
+      shopId: product.shopId,
       shopName: product.shopName,
+      ownerUid: product.ownerUid,
       maxStock,
     },
   ];
@@ -245,6 +387,7 @@ export function removeFromCart(
 export function calculateCartTotals(
   cart: CartItem[],
   city = 'Cotonou',
+  deliveryMode: DeliveryMode = 'delivery',
 ): {
   itemCount: number;
   subtotalFcfa: number;
@@ -268,8 +411,10 @@ export function calculateCartTotals(
     };
   }
 
-  const delivery = checkDeliveryByCity(city, subtotalFcfa);
-  const shippingFcfa = delivery.deliverable ? delivery.feeFcfa : STANDARD_SHIPPING_NOKOUE_FCFA;
+  const delivery = checkDeliveryByCity(city, subtotalFcfa, deliveryMode);
+  const shippingFcfa = delivery.deliverable
+    ? delivery.feeFcfa
+    : STANDARD_SHIPPING_NOKOUE_FCFA;
   const freeShippingRemainingFcfa = Math.max(
     0,
     FREE_SHIPPING_THRESHOLD_FCFA - subtotalFcfa,
@@ -322,13 +467,18 @@ export function validateCheckoutForm(
     errors.phone = 'Numéro de téléphone Bénin invalide.';
   }
 
-  const delivery = checkDeliveryByCity(values.city, 0);
+  const delivery = checkDeliveryByCity(values.city, 0, values.deliveryMode);
   if (!delivery.deliverable) {
-    errors.city = 'Sélectionnez une ville desservie (Cotonou, Calavi, Porto-Novo…).';
+    errors.city =
+      'Sélectionnez une ville desservie (Cotonou, Calavi, Porto-Novo…) ou optez pour le retrait en point relais.';
   }
 
-  if (values.address.trim().length < 4) {
+  if (values.deliveryMode === 'delivery' && values.address.trim().length < 4) {
     errors.address = 'Indiquez votre quartier et repère de livraison.';
+  }
+
+  if (values.deliveryMode === 'pickup' && values.address.trim().length < 2) {
+    errors.address = 'Sélectionnez le point relais souhaité.';
   }
 
   return errors;
@@ -346,6 +496,11 @@ export function validateSellerDraft(
   const parsedPrice = Number(draft.priceFcfa);
   if (!Number.isFinite(parsedPrice) || parsedPrice < 100) {
     errors.priceFcfa = 'Indiquez un prix valide (minimum 100 F).';
+  }
+
+  const parsedStock = Number(draft.stockCount);
+  if (!Number.isInteger(parsedStock) || parsedStock < 0 || parsedStock > 10000) {
+    errors.stockCount = 'Indiquez un stock entier valide (>= 0).';
   }
 
   if (draft.material.trim().length < 3) {
@@ -366,68 +521,77 @@ export function validateSellerDraft(
 
   if (draft.description.trim().length < 15) {
     errors.description =
-      'Ajoutez une description d’au moins 15 caractères (ou générez-la via l’IA).';
+      'Ajoutez une description détaillée d’au moins 15 caractères (coupe, état, finitions).';
+  }
+
+  if (!Array.isArray(draft.images) || draft.images.filter(Boolean).length === 0) {
+    errors.images =
+      'Ajoutez au moins une photo réelle de votre article (PNG, JPG ou WebP).';
   }
 
   return errors;
 }
 
-const FALLBACK_IMAGES_BY_SEGMENT: Record<
-  Exclude<MarketSegment, 'Tous'>,
-  string[]
-> = {
-  Homme: [
-    '/src/assets/images/product_jean_vintage_1795346535535.jpg',
-    '/src/assets/images/product_veste_moutarde_1795342522981.jpg',
-  ],
-  Femme: [
-    '/src/assets/images/product_robe_noire_1795346536134.jpg',
-    '/src/assets/images/product_manteau_argile_1795342522861.jpg',
-  ],
-  Chaussure: ['/src/assets/images/product_mocassins_cuir_1795346537039.jpg'],
-  Sacs: ['/src/assets/images/prod_sac_bandouliere_ivoire_1795442302858.jpg'],
-  Bijoux: ['/src/assets/images/prod_collier_laiton_marte_1795442301646.jpg'],
-  Enfant: ['/src/assets/images/product_chemise_enfant_1795346537168.jpg'],
-  Accessoires: [
-    '/src/assets/images/product_sac_cuir_1795342521974.jpg',
-    '/src/assets/images/product_lunettes_ambre_1795342523617.jpg',
-  ],
-};
-
 export function createProductFromDraft(
   draft: SellerDraft,
   sequenceNumber: number,
   shopName = 'Boutique Partenaire Goma',
+  options?: { shopId?: string; ownerUid?: string; nowIso?: string },
 ): Product {
   const sizes = draft.sizesInput
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
   const isUnique = draft.condition === 'frip' || draft.isUniquePiece;
+  const parsedStock = Math.max(0, Math.floor(Number(draft.stockCount) || 1));
+  const nowIso = options?.nowIso ?? new Date().toISOString();
+  const shopId = options?.shopId ?? 'shop-partenaire-goma';
+  const cleanId =
+    draft.id ??
+    `goma-${shopId.replace(/[^a-z0-9-]/gi, '')}-${Date.now()}-${sequenceNumber}`;
+
+  const color =
+    draft.color && PRODUCT_COLORS.includes(draft.color)
+      ? draft.color
+      : deriveProductColor({
+          name: draft.name,
+          material: draft.material,
+          description: draft.description,
+        });
 
   return {
-    id: `goma-vendeur-${sequenceNumber}`,
+    id: cleanId,
     reference: `GM-${100 + sequenceNumber}`,
     name: draft.name.trim(),
     brand: draft.condition === 'neuf' ? 'Delano Collection' : shopName,
-    shopId: 'shop-partenaire-goma',
+    shopId,
     shopName,
+    ownerUid: options?.ownerUid ?? 'vendor-local',
     condition: draft.condition,
     segment: draft.segment,
+    color,
     priceFcfa: Math.round(Number(draft.priceFcfa)),
     material: draft.material.trim(),
     origin: `Vendeur vérifié · ${draft.geoCity.trim()}`,
     sizes: sizes.length > 0 ? sizes : ['Unique'],
-    stockCount: isUnique ? 1 : 5,
+    stockCount: isUnique ? Math.min(1, parsedStock || 1) : parsedStock,
     isUniquePiece: isUnique,
     isNewArrival: true,
     isBestSeller: false,
-    images: FALLBACK_IMAGES_BY_SEGMENT[draft.segment],
+    status: 'published',
+    images: draft.images.filter(Boolean),
+    ...(draft.imageBlurMap && Object.keys(draft.imageBlurMap).length > 0
+      ? { imageBlurMap: draft.imageBlurMap }
+      : {}),
     description: draft.description.trim(),
     geoCity: draft.geoCity.trim(),
+    pickupPointId: derivePickupPointId(shopId),
     paymentMethods: ['mtn_money', 'moov_money', 'cod', 'card'],
     reviews: [],
     featuredNote: isUnique ? 'Pièce unique' : 'Nouveau',
+    publishedAt: nowIso,
+    updatedAt: nowIso,
+    createdAt: nowIso,
   };
 }
 
@@ -475,9 +639,16 @@ export function mergeWishlistOnAuth(
 export interface UrlSearchState {
   etat?: ProductCondition | 'all';
   segment?: MarketSegment;
+  filter?: 'all' | 'nouveautes';
   q?: string;
   sort?: SortOption;
-  tab?: 'buyer' | 'seller';
+  size?: string;
+  color?: ProductColor;
+  pmin?: number;
+  pmax?: number;
+  stock?: boolean;
+  near?: string;
+  dist?: number;
 }
 
 const VALID_SEGMENTS: MarketSegment[] = [
@@ -491,7 +662,13 @@ const VALID_SEGMENTS: MarketSegment[] = [
   'Accessoires',
 ];
 
-const VALID_SORTS: SortOption[] = ['featured', 'price-asc', 'price-desc'];
+const VALID_SORTS: SortOption[] = [
+  'featured',
+  'price-asc',
+  'price-desc',
+  'recent',
+  'distance',
+];
 
 export function parseUrlSearchState(search: string): UrlSearchState {
   const params = new URLSearchParams(search);
@@ -507,6 +684,11 @@ export function parseUrlSearchState(search: string): UrlSearchState {
     result.segment = segment;
   }
 
+  const filter = params.get('filter');
+  if (filter === 'nouveautes' || filter === 'all') {
+    result.filter = filter;
+  }
+
   const q = params.get('q');
   if (q !== null) {
     result.q = q;
@@ -517,9 +699,39 @@ export function parseUrlSearchState(search: string): UrlSearchState {
     result.sort = sort;
   }
 
-  const tab = params.get('tab');
-  if (tab === 'buyer' || tab === 'seller') {
-    result.tab = tab;
+  const size = params.get('size');
+  if (size && size.trim().length > 0 && size.trim().length <= 16) {
+    result.size = size.trim();
+  }
+
+  const color = params.get('color') as ProductColor | null;
+  if (color && PRODUCT_COLORS.includes(color)) {
+    result.color = color;
+  }
+
+  const pmin = Number(params.get('pmin'));
+  if (params.has('pmin') && Number.isFinite(pmin) && pmin > 0) {
+    result.pmin = Math.round(pmin);
+  }
+
+  const pmax = Number(params.get('pmax'));
+  if (params.has('pmax') && Number.isFinite(pmax) && pmax > 0) {
+    result.pmax = Math.round(pmax);
+  }
+
+  const stock = params.get('stock');
+  if (stock === '1' || stock === 'true') {
+    result.stock = true;
+  }
+
+  const near = params.get('near');
+  if (near && near.trim().length > 0 && near.trim().length <= 40) {
+    result.near = near.trim();
+  }
+
+  const dist = Number(params.get('dist'));
+  if (params.has('dist') && Number.isFinite(dist) && dist > 0 && dist <= 500) {
+    result.dist = dist;
   }
 
   return result;
@@ -537,14 +749,35 @@ export function buildUrlWithSearchState(
   if (state.segment && state.segment !== 'Tous') {
     params.set('segment', state.segment);
   }
+  if (state.filter && state.filter === 'nouveautes') {
+    params.set('filter', state.filter);
+  }
   if (state.q && state.q.trim() !== '') {
     params.set('q', state.q.trim());
   }
+  if (state.size && state.size.trim() !== '') {
+    params.set('size', state.size.trim());
+  }
+  if (state.color) {
+    params.set('color', state.color);
+  }
+  if (typeof state.pmin === 'number' && state.pmin > 0) {
+    params.set('pmin', String(Math.round(state.pmin)));
+  }
+  if (typeof state.pmax === 'number' && state.pmax > 0) {
+    params.set('pmax', String(Math.round(state.pmax)));
+  }
+  if (state.stock) {
+    params.set('stock', '1');
+  }
+  if (state.near && state.near.trim() !== '') {
+    params.set('near', state.near.trim());
+  }
+  if (typeof state.dist === 'number' && state.dist > 0) {
+    params.set('dist', String(state.dist));
+  }
   if (state.sort && state.sort !== 'featured') {
     params.set('sort', state.sort);
-  }
-  if (state.tab && state.tab !== 'buyer') {
-    params.set('tab', state.tab);
   }
 
   const qs = params.toString();

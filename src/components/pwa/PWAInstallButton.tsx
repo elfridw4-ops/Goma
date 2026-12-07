@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, Share, Smartphone, X } from 'lucide-react';
+import { useModalAccessibility } from '../../utils/useModalAccessibility';
 import { usePWAInstall } from './usePWAInstall';
 
 interface PWAInstallButtonProps {
@@ -12,24 +14,55 @@ export function PWAInstallButton({
   variant = 'pill',
 }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
 
-  // Suppress button if already installed as standalone PWA
+  const closeGuide = useCallback(() => setShowGuide(false), []);
+  useModalAccessibility(showGuide, closeGuide, closeBtnRef);
+
   if (isInstalled) {
     return null;
   }
 
-  // Chromium / Android / Desktop flow
-  if (isInstallable) {
+  const handleAction = async () => {
+    if (isInstallable) {
+      const success = await install();
+      if (!success) {
+        setShowGuide(true);
+      }
+    } else {
+      setShowGuide(true);
+    }
+  };
+
+  const getButtonText = () => {
+    if (variant === 'account') {
+      return 'Ajouter à l’écran d’accueil…';
+    }
+    if (variant === 'footer') {
+      return 'Ajouter à l’écran d’accueil…';
+    }
+    return 'Ajouter à l’écran d’accueil…';
+  };
+
+  const hasCustomDisplay = /\b(?:[a-z]+:)?(?:hidden|block|inline-block|flex|inline-flex|grid)\b/.test(
+    className,
+  );
+
+  const renderButton = () => {
     if (variant === 'account') {
       return (
         <button
           type="button"
-          onClick={install}
-          className={`w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2B211B] px-4 py-3 text-xs font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.98] transition-[background-color,transform] cursor-pointer ${className}`}
+          onClick={() => void handleAction()}
+          className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[var(--radius-button)] bg-text-high px-4 py-3 text-xs font-display font-bold text-bg-surface-1 hover:opacity-90 active:scale-[0.97] transition-[opacity,transform] duration-150 ease-out cursor-pointer ${className}`}
         >
-          <Download className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
-          <span>Installer l’application Goma</span>
+          {isIOS ? (
+            <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
+          ) : (
+            <Download className="w-4 h-4 text-primary" aria-hidden="true" />
+          )}
+          <span>{getButtonText()}</span>
         </button>
       );
     }
@@ -38,11 +71,11 @@ export function PWAInstallButton({
       return (
         <button
           type="button"
-          onClick={install}
-          className={`inline-flex items-center gap-1.5 font-body text-xs text-[#78716C] hover:text-[#201F1C] transition-colors cursor-pointer ${className}`}
+          onClick={() => void handleAction()}
+          className={`min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 font-body text-xs text-[#F2E9DA]/85 hover:text-[#FBF7EF] transition-colors duration-150 ease-out cursor-pointer ${className}`}
         >
-          <Download className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
-          <span>Installer l’application (PWA)</span>
+          <Download className="w-3.5 h-3.5 text-[#D4A574]" aria-hidden="true" />
+          <span>{getButtonText()}</span>
         </button>
       );
     }
@@ -50,149 +83,129 @@ export function PWAInstallButton({
     return (
       <button
         type="button"
-        onClick={install}
-        className={`inline-flex items-center gap-1.5 rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-all cursor-pointer ${className}`}
+        onClick={() => void handleAction()}
+        className={`${hasCustomDisplay ? '' : 'inline-flex '}items-center gap-1.5 rounded-[var(--radius-button)] border border-border bg-bg-surface-1 px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-primary active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out cursor-pointer ${className}`}
       >
-        <Download className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
-        <span>Installer l’application</span>
+        <Download className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+        <span>{getButtonText()}</span>
       </button>
     );
-  }
+  };
 
-  // iOS Safari flow (beforeinstallprompt is not supported on WebKit iOS)
-  if (isIOS) {
-    return (
-      <>
-        {variant === 'account' ? (
-          <button
-            type="button"
-            onClick={() => setShowIOSGuide(true)}
-            className={`w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#E7E2D9] bg-white px-4 py-3 text-xs font-display font-bold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.98] transition-all cursor-pointer ${className}`}
-          >
-            <Smartphone className="w-4 h-4 text-[#8A5A36]" aria-hidden="true" />
-            <span>Installer sur iPhone / iPad</span>
-          </button>
-        ) : variant === 'footer' ? (
-          <button
-            type="button"
-            onClick={() => setShowIOSGuide(true)}
-            className={`inline-flex items-center gap-1.5 font-body text-xs text-[#78716C] hover:text-[#201F1C] transition-colors cursor-pointer ${className}`}
-          >
-            <Smartphone className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
-            <span>Installer sur iOS</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setShowIOSGuide(true)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border border-[#E7E2D9] bg-white px-3 py-1.5 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] active:scale-[0.97] transition-all cursor-pointer ${className}`}
-          >
-            <Smartphone className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
-            <span>Installer sur iOS</span>
-          </button>
-        )}
+  return (
+    <>
+      {renderButton()}
 
-        {showIOSGuide && (
+      {showGuide &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
             role="dialog"
             aria-modal="true"
-            aria-labelledby="ios-guide-title"
-            className="fixed inset-0 z-[300] glass-surface-toast flex items-center justify-center p-4"
+            aria-labelledby="pwa-guide-title"
+            onClick={closeGuide}
+            className="fixed inset-0 z-[300] glass-surface-toast flex items-center justify-center p-4 cursor-pointer"
           >
-            <div className="w-full max-w-sm rounded-2xl bg-[#FDFCFB] p-6 shadow-layer-lg border border-[#E7E2D9] space-y-4">
-              <div className="flex items-center justify-between">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-[var(--radius-modal)] bg-bg-surface-1 p-6 shadow-layer-lg border border-border space-y-4 cursor-default"
+            >
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#2B211B] flex items-center justify-center text-[#F2E9DA]">
-                    <Smartphone className="w-4 h-4 text-[#C08A2E]" aria-hidden="true" />
+                  <div className="w-8 h-8 rounded-lg bg-[#2B211B] border border-[#453528] flex items-center justify-center text-[#F2E9DA]">
+                    <Smartphone className="w-4 h-4 text-[#D4A574]" aria-hidden="true" />
                   </div>
                   <h3
-                    id="ios-guide-title"
-                    className="font-display text-base font-bold text-[#201F1C]"
+                    id="pwa-guide-title"
+                    className="font-display text-base font-bold text-text-high"
                   >
-                    Installer Goma sur iPhone
+                    Ajouter <span translate="no">Goma</span> à l’écran d’accueil
                   </h3>
                 </div>
                 <button
+                  ref={closeBtnRef}
                   type="button"
-                  onClick={() => setShowIOSGuide(false)}
+                  onClick={closeGuide}
                   aria-label="Fermer le guide d’installation"
-                  className="rounded-lg p-1 text-[#78716C] hover:text-[#201F1C] cursor-pointer"
+                  className="w-11 h-11 sm:w-9 sm:h-9 rounded-lg inline-flex items-center justify-center text-text-medium hover:text-text-high hover:bg-bg-surface-2 transition-colors duration-150 cursor-pointer"
                 >
                   <X className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="space-y-3 font-body text-sm text-[#44403C]">
-                <div className="flex items-start gap-3">
-                  <span className="w-6 h-6 rounded-full bg-[#F2E9DA] text-[#2B211B] font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                    1
-                  </span>
-                  <p>
-                    Touchez le bouton <strong>Partager</strong>{' '}
-                    <Share className="inline w-3.5 h-3.5 text-[#8A5A36] mx-0.5" aria-hidden="true" />{' '}
-                    dans la barre Safari.
-                  </p>
-                </div>
-                <div className="flex items-start gap-3">
-                  <span className="w-6 h-6 rounded-full bg-[#F2E9DA] text-[#2B211B] font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                    2
-                  </span>
-                  <p>
-                    Faites défiler puis touchez{' '}
-                    <strong>« Sur l’écran d’accueil »</strong>.
-                  </p>
-                </div>
-                <div className="flex items-start gap-3">
-                  <span className="w-6 h-6 rounded-full bg-[#F2E9DA] text-[#2B211B] font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                    3
-                  </span>
-                  <p>
-                    Touchez <strong>Ajouter</strong> en haut à droite pour accéder à Goma comme une vraie application.
-                  </p>
-                </div>
+              <div className="space-y-3 font-body text-sm text-text-medium">
+                {isIOS ? (
+                  <>
+                    <div className="flex items-start gap-3">
+                      <span className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-high font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        1
+                      </span>
+                      <p>
+                        Touchez le bouton <strong>Partager</strong>{' '}
+                        <Share className="inline w-3.5 h-3.5 text-secondary mx-0.5" aria-hidden="true" />{' '}
+                        dans la barre Safari.
+                      </p>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <span className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-high font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        2
+                      </span>
+                      <p>
+                        Faites défiler puis touchez{' '}
+                        <strong>«{'\u00A0'}Sur l’écran d’accueil{'\u00A0'}»</strong>.
+                      </p>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <span className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-high font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        3
+                      </span>
+                      <p>
+                        Touchez <strong>Ajouter</strong> en haut à droite pour profiter d’un accès direct plein écran.
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-start gap-3">
+                      <span className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-high font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        1
+                      </span>
+                      <p>
+                        Ouvrez le menu de votre navigateur (icône <strong>⋮</strong> en haut à droite ou menu de partage).
+                      </p>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <span className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-high font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        2
+                      </span>
+                      <p>
+                        Sélectionnez <strong>«{'\u00A0'}Ajouter à l’écran d’accueil{'\u00A0'}»</strong> ou <strong>«{'\u00A0'}Installer{'\u00A0'}»</strong>.
+                      </p>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <span className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-high font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        3
+                      </span>
+                      <p>
+                        Profitez d’un accès direct plein écran, rapide et disponible hors ligne.
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
 
               <button
                 type="button"
-                onClick={() => setShowIOSGuide(false)}
-                className="w-full rounded-xl bg-[#2B211B] py-2.5 text-xs font-display font-bold text-[#FDFCFB] hover:bg-[#201F1C] active:scale-[0.98] transition-transform cursor-pointer"
+                onClick={closeGuide}
+                data-testid="pwa-guide-close-btn"
+                className="w-full min-h-[44px] rounded-[var(--radius-button)] bg-text-high py-2.5 text-xs font-display font-bold text-bg-surface-1 hover:opacity-90 active:scale-[0.97] transition-[opacity,transform] duration-150 ease-out cursor-pointer"
               >
                 Compris
               </button>
             </div>
-          </div>
+          </div>,
+          document.body,
         )}
-      </>
-    );
-  }
-
-  // Fallback for browsers that don't dispatch prompt yet (render unobtrusive footer / account option)
-  if (variant === 'account' || variant === 'footer') {
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          if (navigator.share) {
-            void navigator.share({
-              title: 'Goma — Delano Collection',
-              text: 'Marketplace de vêtements et accessoires au Bénin.',
-              url: window.location.href,
-            });
-          } else {
-            void navigator.clipboard?.writeText(window.location.href);
-          }
-        }}
-        className={
-          variant === 'account'
-            ? `w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#E7E2D9] bg-white px-4 py-3 text-xs font-display font-semibold text-[#201F1C] hover:border-[#8A5A36] cursor-pointer ${className}`
-            : `inline-flex items-center gap-1.5 font-body text-xs text-[#78716C] hover:text-[#201F1C] transition-colors cursor-pointer ${className}`
-        }
-      >
-        <Smartphone className="w-3.5 h-3.5 text-[#8A5A36]" aria-hidden="true" />
-        <span>Application web Goma (PWA)</span>
-      </button>
-    );
-  }
-
-  return null;
+    </>
+  );
 }

@@ -29,6 +29,8 @@ export function GomaMarkIcon({ className = 'w-6 h-6' }: { className?: string }) 
         height="28"
         rx="8"
         fill="#2B211B"
+        stroke="#453528"
+        strokeWidth="1"
       />
       <path
         d="M21.5 11.5C20.2 9.6 18.1 8.5 15.6 8.5C11.4 8.5 8.5 11.7 8.5 16C8.5 20.3 11.4 23.5 15.8 23.5C19.8 23.5 22.8 20.8 23 16.4H16.2"
@@ -37,7 +39,7 @@ export function GomaMarkIcon({ className = 'w-6 h-6' }: { className?: string }) 
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="22.5" cy="9.5" r="2.2" fill="#C08A2E" />
+      <circle cx="22.5" cy="9.5" r="2.2" fill="var(--color-primary)" />
     </svg>
   );
 }

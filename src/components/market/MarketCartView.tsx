@@ -1,16 +1,27 @@
-import { useCallback, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import QRCode from 'qrcode';
 import {
+  AlertCircle,
   CheckCircle2,
+  ExternalLink,
+  FileText,
+  Loader2,
+  MapPin,
+  MessageSquare,
   Minus,
   Plus,
+  QrCode,
   ShoppingBag,
   Trash2,
+  Truck,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type {
   CartItem,
   CheckoutFormValues,
+  DeliveryMode,
   OrderConfirmation,
   PaymentMethod,
   UserSession,
@@ -18,11 +29,14 @@ import type {
 import {
   BENIN_CITIES,
   PAYMENT_METHOD_LABELS,
+  PICKUP_POINTS,
   calculateCartTotals,
   formatPriceFcfa,
   validateCheckoutForm,
 } from '../../utils/marketplaceLogic';
+import { downloadOrderInvoicePdf } from '../../utils/pdfInvoice';
 import { soundFx } from '../../utils/soundService';
+import { useUnsavedChangesWarning } from '../../utils/uiHelpers';
 import {
   focusFirstInvalidField,
   useModalAccessibility,
@@ -30,15 +44,23 @@ import {
 import { PaymentMethodIcon } from '../icons/BrandIcons';
 import { ResilientImage } from '../ResilientImage';
 
+export interface CompleteOrderResult {
+  order: OrderConfirmation;
+  paymentRedirectUrl?: string;
+  paymentNote?: string;
+}
+
 interface MarketCartViewProps {
   cart: CartItem[];
   session: UserSession | null;
   lastOrder: OrderConfirmation | null;
+  lastPaymentNotice?: { redirectUrl?: string; note?: string } | null;
   onUpdateQuantity: (productId: string, size: string, delta: number) => void;
   onRemoveItem: (productId: string, size: string) => void;
   onGoCatalogue: () => void;
+  onGoOrders?: () => void;
   onRequireAuth: () => void;
-  onCompleteOrder: (values: CheckoutFormValues) => void;
+  onCompleteOrder: (values: CheckoutFormValues) => Promise<CompleteOrderResult>;
   onClearReceipt: () => void;
 }
 
@@ -53,15 +75,20 @@ export function MarketCartView({
   cart,
   session,
   lastOrder,
+  lastPaymentNotice,
   onUpdateQuantity,
   onRemoveItem,
   onGoCatalogue,
+  onGoOrders,
   onRequireAuth,
   onCompleteOrder,
   onClearReceipt,
 }: MarketCartViewProps) {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const authCloseBtnRef = useRef<HTMLButtonElement>(null);
 
   const closeAuthModal = useCallback(() => {
@@ -71,18 +98,65 @@ export function MarketCartView({
 
   useModalAccessibility(authModalOpen, closeAuthModal, authCloseBtnRef);
 
+  useEffect(() => {
+    if (!lastOrder) {
+      setQrDataUrl('');
+      return;
+    }
+    const token = lastOrder.qrToken || `GOMA-QR-${lastOrder.orderNumber}`;
+    let cancelled = false;
+    void QRCode.toDataURL(token, {
+      width: 200,
+      margin: 1,
+      color: { dark: '#1E1A16', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [lastOrder]);
+
   const [form, setForm] = useState<CheckoutFormValues>({
     fullName: session?.fullName || '',
     phone: session?.phone || '',
-    city: 'Cotonou',
-    address: '',
+    city: session?.city || 'Cotonou',
+    address: session?.address || '',
+    deliveryMode: 'delivery',
     paymentMethod: 'mtn_money',
   });
   const [errors, setErrors] = useState<
     Partial<Record<keyof CheckoutFormValues, string>>
   >({});
 
-  const totals = calculateCartTotals(cart, form.city);
+  const isCheckoutDirty =
+    checkoutOpen &&
+    !submitting &&
+    (form.phone.trim() !== (session?.phone || '') ||
+      form.address.trim() !== (session?.address || ''));
+  useUnsavedChangesWarning(isCheckoutDirty);
+
+  const totals = calculateCartTotals(cart, form.city, form.deliveryMode);
+  const activeStep = lastOrder ? 3 : checkoutOpen ? 2 : 1;
+
+  const handleModeChange = (mode: DeliveryMode) => {
+    soundFx.playClick();
+    setForm((prev) => ({
+      ...prev,
+      deliveryMode: mode,
+      address:
+        mode === 'pickup'
+          ? PICKUP_POINTS.includes(prev.address as (typeof PICKUP_POINTS)[number])
+            ? prev.address
+            : PICKUP_POINTS[0]
+          : PICKUP_POINTS.includes(prev.address as (typeof PICKUP_POINTS)[number])
+            ? ''
+            : prev.address,
+    }));
+    setErrors({});
+  };
 
   const handleCheckoutTrigger = () => {
     soundFx.playClick();
@@ -94,12 +168,25 @@ export function MarketCartView({
       ...prev,
       fullName: prev.fullName || session.fullName,
       phone: prev.phone || session.phone,
+      city: prev.city || session.city || 'Cotonou',
+      address: prev.address || session.address || '',
     }));
     setCheckoutOpen(true);
   };
 
-  const handleOrderSubmit = (e: FormEvent) => {
+  const handleOrderSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitError(null);
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      soundFx.playError();
+      setSubmitError(
+        'Connexion Internet requise pour valider votre commande et réserver les stocks en direct. Vos articles restent précieusement enregistrés dans votre panier hors-ligne.',
+      );
+      return;
+    }
+
     const validationErrors = validateCheckoutForm(form);
     if (Object.keys(validationErrors).length > 0) {
       soundFx.playError();
@@ -112,96 +199,253 @@ export function MarketCartView({
       ]);
       return;
     }
-    soundFx.playSuccess();
+
     setErrors({});
-    onCompleteOrder(form);
-    setCheckoutOpen(false);
+    setSubmitting(true);
+    const startedAt = Date.now();
+    try {
+      await onCompleteOrder(form);
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 320) {
+        await new Promise((r) => window.setTimeout(r, 320 - elapsed));
+      }
+      soundFx.playSuccess();
+      setCheckoutOpen(false);
+    } catch (err) {
+      soundFx.playError();
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : 'Impossible d’enregistrer la commande. Vérifiez le stock ou votre connexion.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div className="mx-auto max-w-[960px] px-4 sm:px-6 py-6 sm:py-10 pb-28 md:pb-14">
-      <div className="mb-6">
-        <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#C08A2E] mb-1">
-          Panier · {totals.itemCount}{' '}
-          {totals.itemCount > 1 ? 'pièces' : 'pièce'}
-        </p>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#201F1C]">
-          Votre panier
-        </h1>
+    <div className="mx-auto max-w-[1160px] px-4 sm:px-6 py-6 sm:py-10 pb-28 md:pb-14">
+      <div className="mb-6 space-y-4">
+        <div>
+          <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary dark:text-primary mb-1">
+            Tunnel 3 taps · {totals.itemCount}{' '}
+            {totals.itemCount > 1 ? 'pièces' : 'pièce'}
+          </p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high">
+            {lastOrder
+              ? 'Commande confirmée'
+              : checkoutOpen
+                ? 'Paiement Mobile Money'
+                : 'Votre panier'}
+          </h1>
+        </div>
+
+        {(cart.length > 0 || lastOrder) && (
+          <ol
+            aria-label="Étapes de commande en 3 taps"
+            data-testid="checkout-3tap-stepper"
+            className="grid grid-cols-3 gap-2"
+          >
+            {[
+              { step: 1, label: '1. Panier' },
+              { step: 2, label: '2. Mobile Money' },
+              { step: 3, label: '3. SMS + QR Code' },
+            ].map((item) => {
+              const isCurrent = activeStep === item.step;
+              const isDone = activeStep > item.step;
+              return (
+                <li
+                  key={item.step}
+                  aria-current={isCurrent ? 'step' : undefined}
+                  className={`rounded-xl border px-3 py-2 text-xs font-display font-semibold text-center transition-colors ${
+                    isCurrent
+                      ? 'border-primary bg-primary/18 text-text-high'
+                      : isDone
+                        ? 'border-secondary/45 bg-bg-surface-2 text-secondary'
+                        : 'border-border bg-bg-surface-1 text-text-medium'
+                  }`}
+                >
+                  {item.label}
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </div>
 
       {lastOrder ? (
         <div
           data-testid="order-confirmation-card"
-          className="rounded-2xl border border-[#E7E2D9] bg-white p-6 sm:p-8 space-y-5"
+          className="rounded-2xl border border-border bg-bg-surface-1 p-6 sm:p-8 space-y-5"
         >
           <div className="flex items-start gap-3">
             <CheckCircle2
-              className="w-6 h-6 text-[#8A5A36] shrink-0 mt-0.5"
+              className="w-6 h-6 text-success shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <div>
-              <p className="font-mono-tabular text-xs font-semibold text-[#8A5A36]">
-                Commande {lastOrder.orderNumber} confirmée
+              <p className="font-mono-tabular text-xs font-semibold text-secondary">
+                Commande {lastOrder.orderNumber} enregistrée
               </p>
-              <h2 className="font-display text-xl font-bold text-[#201F1C] mt-1">
-                Commande enregistrée pour {lastOrder.customerName}.
+              <h2 className="font-display text-xl font-bold text-text-high mt-1">
+                Merci {lastOrder.customerName}, votre commande est suivie en temps réel.
               </h2>
             </div>
           </div>
 
-          <div className="rounded-xl bg-[#F5F3EF] p-4 space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-[#78716C]">Livraison prévue</span>
-              <span className="font-display font-semibold text-[#201F1C]">
-                {lastOrder.city} · {lastOrder.estimatedDelivery}
+          <div className="rounded-xl border border-border bg-bg-surface-2 p-4 space-y-2 text-sm">
+            <div className="flex justify-between gap-4">
+              <span className="text-text-medium">Mode</span>
+              <span className="font-display font-semibold text-text-high text-right">
+                {lastOrder.deliveryMode === 'pickup'
+                  ? `Retrait gratuit · ${lastOrder.address}`
+                  : `Livraison ${lastOrder.city} · ${lastOrder.estimatedDelivery}`}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#78716C]">Paiement choisi</span>
-              <span className="font-display font-semibold text-[#201F1C]">
-                {PAYMENT_METHOD_LABELS[lastOrder.paymentMethod]}
+            <div className="flex justify-between gap-4">
+              <span className="text-text-medium">Paiement</span>
+              <span className="font-display font-semibold text-text-high">
+                {PAYMENT_METHOD_LABELS[lastOrder.paymentMethod]} ·{' '}
+                {lastOrder.paymentStatus === 'paid'
+                  ? 'Payé'
+                  : lastOrder.paymentStatus === 'cod_confirmed'
+                    ? 'À régler à la remise'
+                    : 'En attente de règlement'}
               </span>
             </div>
-            <div className="flex justify-between pt-2 border-t border-[#E7E2D9]">
-              <span className="font-display font-bold text-[#201F1C]">
+            <div className="flex justify-between gap-4">
+              <span className="text-text-medium">Frais de livraison</span>
+              <span className="font-mono-tabular font-semibold text-text-high">
+                {lastOrder.shippingFcfa === 0
+                  ? 'Offerte (0 F)'
+                  : formatPriceFcfa(lastOrder.shippingFcfa)}
+              </span>
+            </div>
+            <div className="flex justify-between pt-2 border-t border-border">
+              <span className="font-display font-bold text-text-high">
                 Montant total
               </span>
-              <span className="font-mono-tabular font-bold text-[#C08A2E]">
+              <span className="font-mono-tabular font-bold text-secondary dark:text-primary">
                 {formatPriceFcfa(lastOrder.totalFcfa)}
               </span>
+            </div>
+          </div>
+
+          {lastPaymentNotice?.note && (
+            <div className="rounded-xl border border-primary/40 bg-primary/15 px-4 py-3 text-xs font-body text-text-high">
+              {lastPaymentNotice.note}
+            </div>
+          )}
+
+          {/* Tap 3 : Confirmation SMS + QR Code Retrait / Livraison */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center rounded-xl border border-border bg-bg-surface-2/65 p-4">
+            <div className="sm:col-span-4 flex flex-col items-center text-center gap-2">
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt={`QR code de vérification pour la commande ${lastOrder.orderNumber}`}
+                  data-testid="order-qr-image"
+                  className="w-36 h-36 rounded-xl border border-border bg-white p-1.5"
+                />
+              ) : (
+                <div className="w-36 h-36 rounded-xl border border-border bg-bg-surface-1 flex items-center justify-center text-secondary">
+                  <QrCode className="w-12 h-12" aria-hidden="true" />
+                </div>
+              )}
+              <p className="font-mono-tabular text-[11px] font-bold text-text-high">
+                {lastOrder.qrToken || `GOMA-QR-${lastOrder.orderNumber}`}
+              </p>
+            </div>
+
+            <div className="sm:col-span-8 space-y-2.5">
+              <div className="inline-flex items-center gap-1.5 rounded-md bg-primary/18 border border-primary/35 px-2.5 py-1 text-xs font-display font-semibold text-text-high">
+                <MessageSquare className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
+                <span>
+                  {lastOrder.smsSent
+                    ? `SMS envoyé au ${lastOrder.phone}`
+                    : `Confirmation SMS prête (${lastOrder.phone})`}
+                </span>
+              </div>
+              <p
+                data-testid="order-sms-preview"
+                className="font-mono-tabular text-xs leading-relaxed text-text-medium bg-bg-surface-1 rounded-lg p-3 border border-border"
+              >
+                {lastOrder.smsPreview ||
+                  `Goma : Commande ${lastOrder.orderNumber} confirmée (${formatPriceFcfa(lastOrder.totalFcfa)}). Présentez le code ${lastOrder.qrToken || `GOMA-QR-${lastOrder.orderNumber}`} au retrait ou à la livraison.`}
+              </p>
+              <p className="font-body text-[11px] text-text-medium">
+                Présentez ce QR code au point relais ou au livreur lors de la remise.
+              </p>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
+              data-testid="download-invoice-pdf-btn"
+              onClick={() => {
+                soundFx.playClick();
+                downloadOrderInvoicePdf(lastOrder);
+              }}
+              className="inline-flex items-center gap-2 rounded-[10px] border border-text-high bg-text-high px-5 py-3 min-h-[44px] sm:min-h-0 text-sm font-display font-bold text-bg-surface-1 hover:opacity-90 active:scale-[0.98] transition-[opacity,transform] cursor-pointer"
+            >
+              <FileText className="w-4 h-4 text-primary" aria-hidden="true" />
+              <span>Télécharger la facture PDF</span>
+            </button>
+
+            {lastPaymentNotice?.redirectUrl && (
+              <a
+                href={lastPaymentNotice.redirectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-[10px] bg-text-high px-5 py-3 min-h-[44px] sm:min-h-0 text-sm font-display font-bold text-bg-surface-1 hover:opacity-90"
+              >
+                <span>
+                  Régler sur <span translate="no">FedaPay</span>
+                </span>
+                <ExternalLink className="w-4 h-4" aria-hidden="true" />
+              </a>
+            )}
+            {onGoOrders && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClearReceipt();
+                  onGoOrders();
+                }}
+                className="rounded-[10px] border border-border bg-bg-surface-1 px-5 py-3 min-h-[44px] sm:min-h-0 text-sm font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
+              >
+                Suivre dans Mon Dressing
+              </button>
+            )}
+            <button
+              type="button"
               onClick={() => {
                 onClearReceipt();
                 onGoCatalogue();
               }}
-              className="rounded-[10px] bg-[#C08A2E] px-5 py-3 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
+              className="rounded-[10px] bg-primary px-5 py-3 min-h-[44px] sm:min-h-0 text-sm font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
             >
               Continuer mes achats
             </button>
           </div>
         </div>
       ) : cart.length === 0 ? (
-        <div className="rounded-2xl border border-[#E7E2D9] bg-white p-10 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#F5F3EF] flex items-center justify-center mx-auto text-[#8A5A36]">
+        <div className="rounded-2xl border border-border bg-bg-surface-1 p-10 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-bg-surface-2 flex items-center justify-center mx-auto text-secondary">
             <ShoppingBag className="w-6 h-6" aria-hidden="true" />
           </div>
-          <h2 className="font-display text-lg font-bold text-[#201F1C]">
+          <h2 className="font-display text-lg font-bold text-text-high">
             Votre panier est vide
           </h2>
-          <p className="font-body text-sm text-[#78716C] max-w-md mx-auto">
+          <p className="font-body text-sm text-text-medium max-w-md mx-auto">
             Explorez les pièces neuves Delano Collection et les arrivages
             friperie premier choix dès 500 F.
           </p>
           <button
             type="button"
             onClick={onGoCatalogue}
-            className="rounded-[10px] bg-[#C08A2E] px-5 py-3 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] cursor-pointer"
+            className="rounded-[10px] bg-primary px-5 py-3 text-sm font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
           >
             Parcourir le catalogue
           </button>
@@ -213,11 +457,12 @@ export function MarketCartView({
             {cart.map((item) => (
               <div
                 key={`${item.productId}-${item.selectedSize}`}
-                className="rounded-2xl border border-[#E7E2D9] bg-white p-4 flex gap-4"
+                className="rounded-2xl border border-border bg-bg-surface-1 p-4 flex gap-4"
               >
-                <div className="w-24 h-24 rounded-xl overflow-hidden bg-[#F5F3EF] shrink-0">
+                <div className="w-28 h-32 sm:w-32 sm:h-36 rounded-xl overflow-hidden bg-bg-surface-2 shrink-0">
                   <ResilientImage
                     src={item.imageUrl}
+                    sizes="128px"
                     alt={item.name}
                     className="w-full h-full object-cover"
                   />
@@ -226,19 +471,20 @@ export function MarketCartView({
                 <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h2 className="font-display text-base font-bold text-[#201F1C] truncate">
+                      <h2 className="font-display text-base font-bold text-text-high truncate">
                         {item.name}
                       </h2>
-                      <p className="font-body text-xs text-[#78716C]">
-                        Taille {item.selectedSize} · {item.shopName}
+                      <p className="font-body text-xs text-text-medium">
+                        Taille {item.selectedSize} ·{' '}
+                        <span translate="no">{item.shopName}</span>
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="font-mono-tabular text-sm font-bold text-[#C08A2E]">
+                      <p className="font-mono-tabular text-sm font-bold text-secondary dark:text-primary whitespace-nowrap">
                         {formatPriceFcfa(item.priceFcfa * item.quantity)}
                       </p>
                       {item.isUniquePiece && (
-                        <p className="font-mono-tabular text-[10px] uppercase tracking-wide text-[#78716C]">
+                        <p className="font-mono-tabular text-[10px] uppercase tracking-wide text-text-medium">
                           Pièce unique
                         </p>
                       )}
@@ -253,18 +499,18 @@ export function MarketCartView({
                         onRemoveItem(item.productId, item.selectedSize);
                       }}
                       aria-label={`Retirer ${item.name} du panier`}
-                      className="inline-flex items-center gap-1 text-xs font-body text-[#78716C] hover:text-[#991B1B] underline underline-offset-2 cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-2 sm:px-0 -mx-2 sm:mx-0 text-xs font-body text-text-medium hover:text-error underline underline-offset-2 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Retirer</span>
                     </button>
 
                     {item.isUniquePiece ? (
-                      <span className="rounded-lg border border-[#E7E2D9] bg-[#F5F3EF] px-2.5 py-1 font-mono-tabular text-[11px] text-[#44403C]">
+                      <span className="rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1 font-mono-tabular text-[11px] text-text-medium">
                         Pièce unique · 1
                       </span>
                     ) : (
-                      <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E2D9] bg-[#F5F3EF] px-1.5 py-1">
+                      <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-bg-surface-2 px-1.5 py-1">
                         <button
                           type="button"
                           onClick={() => {
@@ -272,11 +518,11 @@ export function MarketCartView({
                             onUpdateQuantity(item.productId, item.selectedSize, -1);
                           }}
                           aria-label={`Diminuer la quantité de ${item.name}`}
-                          className="w-8 h-8 rounded flex items-center justify-center hover:bg-white active:scale-[0.95] transition-transform cursor-pointer"
+                          className="w-11 h-11 sm:w-8 sm:h-8 rounded text-text-high flex items-center justify-center hover:bg-bg-surface-1 active:scale-[0.95] transition-transform cursor-pointer"
                         >
                           <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
-                        <span className="font-mono-tabular text-xs font-semibold px-1.5">
+                        <span className="font-mono-tabular text-xs font-semibold text-text-high px-1.5">
                           {item.quantity}
                         </span>
                         <button
@@ -287,7 +533,7 @@ export function MarketCartView({
                           }}
                           disabled={item.quantity >= item.maxStock}
                           aria-label={`Augmenter la quantité de ${item.name}`}
-                          className="w-8 h-8 rounded flex items-center justify-center hover:bg-white disabled:opacity-40 active:scale-[0.95] transition-transform cursor-pointer"
+                          className="w-11 h-11 sm:w-8 sm:h-8 rounded text-text-high flex items-center justify-center hover:bg-bg-surface-1 disabled:opacity-40 active:scale-[0.95] transition-transform cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -301,63 +547,94 @@ export function MarketCartView({
 
           {/* Summary & Checkout Panel */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="rounded-2xl border border-[#E7E2D9] bg-white p-5 sm:p-6 space-y-4">
-              <h2 className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-[#78716C]">
+            <div className="rounded-2xl border border-border bg-bg-surface-1 p-5 sm:p-6 space-y-4">
+              <h2 className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-text-medium">
                 Récapitulatif de commande
               </h2>
 
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  aria-pressed={form.deliveryMode === 'delivery'}
+                  onClick={() => handleModeChange('delivery')}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-display font-semibold cursor-pointer ${
+                    form.deliveryMode === 'delivery'
+                      ? 'border-primary bg-primary/18 text-text-high'
+                      : 'border-border bg-bg-surface-2 text-text-medium hover:text-text-high'
+                  }`}
+                >
+                  <Truck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Livraison</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={form.deliveryMode === 'pickup'}
+                  onClick={() => handleModeChange('pickup')}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-display font-semibold cursor-pointer ${
+                    form.deliveryMode === 'pickup'
+                      ? 'border-primary bg-primary/18 text-text-high'
+                      : 'border-border bg-bg-surface-2 text-text-medium hover:text-text-high'
+                  }`}
+                >
+                  <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Retrait boutique (0 F)</span>
+                </button>
+              </div>
+
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-[#44403C]">
+                  <span className="text-text-medium">
                     {totals.itemCount}{' '}
                     {totals.itemCount > 1 ? 'pièces' : 'pièce'}
                   </span>
-                  <span className="font-mono-tabular font-semibold text-[#201F1C]">
+                  <span className="font-mono-tabular font-semibold text-text-high">
                     {formatPriceFcfa(totals.subtotalFcfa)}
                   </span>
                 </div>
 
-                {checkoutOpen && (
-                  <div className="flex justify-between">
-                    <span className="text-[#44403C]">
-                      Livraison ({form.city})
-                    </span>
-                    <span className="font-mono-tabular font-semibold text-[#201F1C]">
-                      {totals.shippingFcfa === 0
-                        ? 'Offerte'
-                        : formatPriceFcfa(totals.shippingFcfa)}
-                    </span>
-                  </div>
-                )}
+                <div className="flex justify-between">
+                  <span className="text-text-medium">
+                    {form.deliveryMode === 'pickup'
+                      ? 'Retrait en boutique'
+                      : `Livraison (${form.city})`}
+                  </span>
+                  <span className="font-mono-tabular font-semibold text-text-high">
+                    {totals.shippingFcfa === 0
+                      ? 'Offerte (0 F)'
+                      : formatPriceFcfa(totals.shippingFcfa)}
+                  </span>
+                </div>
 
-                <div className="flex items-baseline justify-between pt-3 border-t border-[#E7E2D9]">
-                  <span className="font-display text-sm font-bold uppercase text-[#201F1C]">
+                {form.deliveryMode === 'delivery' &&
+                  totals.freeShippingRemainingFcfa > 0 && (
+                    <p className="font-body text-[11px] text-secondary">
+                      Ajoutez {formatPriceFcfa(totals.freeShippingRemainingFcfa)} pour bénéficier de la livraison offerte dès 25 000 F (Cotonou/Calavi) ou choisissez le retrait gratuit.
+                    </p>
+                  )}
+
+                <div className="flex items-baseline justify-between pt-3 border-t border-border">
+                  <span className="font-display text-sm font-bold uppercase text-text-high">
                     Total à payer
                   </span>
-                  <span className="font-mono-tabular text-2xl font-extrabold text-[#C08A2E]">
-                    {formatPriceFcfa(
-                      checkoutOpen ? totals.totalFcfa : totals.subtotalFcfa,
-                    )}
+                  <span className="font-mono-tabular text-2xl font-extrabold text-secondary dark:text-primary">
+                    {formatPriceFcfa(totals.totalFcfa)}
                   </span>
                 </div>
               </div>
-
-              <p className="font-body text-xs text-[#78716C]">
-                Taxes incluses · Livraison calculée selon votre ville au Bénin
-              </p>
 
               {!checkoutOpen && (
                 <div className="space-y-2.5 pt-1">
                   <button
                     type="button"
+                    data-testid="cart-step-next-btn"
                     onClick={handleCheckoutTrigger}
-                    className="w-full rounded-[10px] bg-[#C08A2E] px-5 py-3.5 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
+                    className="w-full rounded-[10px] bg-primary px-5 py-3.5 min-h-[44px] text-sm font-display font-bold text-[#2B211B] hover:bg-accent active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
                   >
-                    Passer la commande
+                    Étape 2 · Paiement Mobile Money →
                   </button>
                   {!session && (
-                    <p className="text-center font-body text-xs text-[#78716C]">
-                      Connectez-vous pour finaliser votre commande.
+                    <p className="text-center font-body text-xs text-text-medium">
+                      Connectez-vous pour finaliser votre commande en 3 taps.
                     </p>
                   )}
                 </div>
@@ -367,12 +644,47 @@ export function MarketCartView({
                 <form
                   onSubmit={handleOrderSubmit}
                   noValidate
-                  className="space-y-3.5 pt-3 border-t border-[#E7E2D9]"
+                  className="space-y-3.5 pt-3 border-t border-border"
                 >
+                  {/* Mode de remise */}
+                  <div>
+                    <p className="block text-xs font-display font-semibold text-text-high mb-1.5">
+                      Mode de remise
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        aria-pressed={form.deliveryMode === 'delivery'}
+                        onClick={() => handleModeChange('delivery')}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-display font-semibold cursor-pointer ${
+                          form.deliveryMode === 'delivery'
+                            ? 'border-primary bg-primary/18 text-text-high'
+                            : 'border-border bg-bg-surface-2 text-text-medium hover:text-text-high'
+                        }`}
+                      >
+                        <Truck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Livraison</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={form.deliveryMode === 'pickup'}
+                        onClick={() => handleModeChange('pickup')}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-display font-semibold cursor-pointer ${
+                          form.deliveryMode === 'pickup'
+                            ? 'border-primary bg-primary/18 text-text-high'
+                            : 'border-border bg-bg-surface-2 text-text-medium hover:text-text-high'
+                        }`}
+                      >
+                        <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Retrait (0 F)</span>
+                      </button>
+                    </div>
+                  </div>
+
                   <div>
                     <label
                       htmlFor="co-name"
-                      className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                      className="block text-xs font-display font-semibold text-text-high mb-1"
                     >
                       Nom complet
                     </label>
@@ -387,13 +699,13 @@ export function MarketCartView({
                       }
                       aria-invalid={Boolean(errors.fullName)}
                       aria-describedby={errors.fullName ? 'co-name-error' : undefined}
-                      className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
+                      className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
                     />
                     {errors.fullName && (
                       <p
                         id="co-name-error"
                         aria-live="polite"
-                        className="mt-1 text-xs text-[#991B1B]"
+                        className="mt-1 text-xs text-error"
                       >
                         {errors.fullName}
                       </p>
@@ -403,7 +715,7 @@ export function MarketCartView({
                   <div>
                     <label
                       htmlFor="co-phone"
-                      className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
+                      className="block text-xs font-display font-semibold text-text-high mb-1"
                     >
                       Téléphone (Bénin)
                     </label>
@@ -421,89 +733,125 @@ export function MarketCartView({
                       aria-invalid={Boolean(errors.phone)}
                       aria-describedby={errors.phone ? 'co-phone-error' : undefined}
                       placeholder="+229 97 00 00 00"
-                      className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm font-mono-tabular text-[#201F1C]"
+                      className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high placeholder:text-text-muted"
                     />
                     {errors.phone && (
                       <p
                         id="co-phone-error"
                         aria-live="polite"
-                        className="mt-1 text-xs text-[#991B1B]"
+                        className="mt-1 text-xs text-error"
                       >
                         {errors.phone}
                       </p>
                     )}
                   </div>
 
-                  <div>
-                    <label
-                      htmlFor="co-city"
-                      className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
-                    >
-                      Ville de livraison
-                    </label>
-                    <select
-                      id="co-city"
-                      value={form.city}
-                      onChange={(e) =>
-                        setForm({ ...form, city: e.target.value })
-                      }
-                      aria-invalid={Boolean(errors.city)}
-                      aria-describedby={errors.city ? 'co-city-error' : undefined}
-                      className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
-                    >
-                      {BENIN_CITIES.filter((c) => c !== 'Autre ville').map(
-                        (city) => (
-                          <option key={city} value={city}>
-                            {city}
+                  {form.deliveryMode === 'delivery' ? (
+                    <>
+                      <div>
+                        <label
+                          htmlFor="co-city"
+                          className="block text-xs font-display font-semibold text-text-high mb-1"
+                        >
+                          Ville de livraison
+                        </label>
+                        <select
+                          id="co-city"
+                          name="city"
+                          autoComplete="address-level2"
+                          value={form.city}
+                          onChange={(e) =>
+                            setForm({ ...form, city: e.target.value })
+                          }
+                          aria-invalid={Boolean(errors.city)}
+                          aria-describedby={errors.city ? 'co-city-error' : undefined}
+                          className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
+                        >
+                          {BENIN_CITIES.filter((c) => c !== 'Autre ville').map(
+                            (city) => (
+                              <option key={city} value={city}>
+                                {city}
+                              </option>
+                            ),
+                          )}
+                        </select>
+                        {errors.city && (
+                          <p
+                            id="co-city-error"
+                            aria-live="polite"
+                            className="mt-1 text-xs text-error"
+                          >
+                            {errors.city}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="co-address"
+                          className="block text-xs font-display font-semibold text-text-high mb-1"
+                        >
+                          Quartier &amp; repère exact
+                        </label>
+                        <input
+                          id="co-address"
+                          name="street-address"
+                          type="text"
+                          autoComplete="street-address"
+                          value={form.address}
+                          onChange={(e) =>
+                            setForm({ ...form, address: e.target.value })
+                          }
+                          aria-invalid={Boolean(errors.address)}
+                          aria-describedby={errors.address ? 'co-address-error' : undefined}
+                          placeholder="Haie Vive, près de la pharmacie"
+                          className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
+                        />
+                        {errors.address && (
+                          <p
+                            id="co-address-error"
+                            aria-live="polite"
+                            className="mt-1 text-xs text-error"
+                          >
+                            {errors.address}
+                          </p>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div>
+                      <label
+                        htmlFor="co-address"
+                        className="block text-xs font-display font-semibold text-text-high mb-1"
+                      >
+                        Point de retrait gratuit
+                      </label>
+                      <select
+                        id="co-address"
+                        name="pickupPoint"
+                        value={form.address}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            address: e.target.value,
+                            city: e.target.value.includes('Calavi')
+                              ? 'Abomey-Calavi'
+                              : 'Cotonou',
+                          })
+                        }
+                        className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
+                      >
+                        {PICKUP_POINTS.map((point) => (
+                          <option key={point} value={point}>
+                            {point}
                           </option>
-                        ),
-                      )}
-                    </select>
-                    {errors.city && (
-                      <p
-                        id="co-city-error"
-                        aria-live="polite"
-                        className="mt-1 text-xs text-[#991B1B]"
-                      >
-                        {errors.city}
-                      </p>
-                    )}
-                  </div>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div>
-                    <label
-                      htmlFor="co-address"
-                      className="block text-xs font-display font-semibold text-[#201F1C] mb-1"
-                    >
-                      Quartier &amp; repère exact
-                    </label>
-                    <input
-                      id="co-address"
-                      name="street-address"
-                      type="text"
-                      autoComplete="street-address"
-                      value={form.address}
-                      onChange={(e) =>
-                        setForm({ ...form, address: e.target.value })
-                      }
-                      aria-invalid={Boolean(errors.address)}
-                      aria-describedby={errors.address ? 'co-address-error' : undefined}
-                      placeholder="Haie Vive, près de la pharmacie"
-                      className="w-full rounded-[10px] border border-[#E7E2D9] bg-white px-3 py-2 text-base sm:text-sm text-[#201F1C]"
-                    />
-                    {errors.address && (
-                      <p
-                        id="co-address-error"
-                        aria-live="polite"
-                        className="mt-1 text-xs text-[#991B1B]"
-                      >
-                        {errors.address}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <p className="block text-xs font-display font-semibold text-[#201F1C] mb-1.5">
+                    <p className="block text-xs font-display font-semibold text-text-high mb-1.5">
                       Moyen de paiement
                     </p>
                     <div className="grid grid-cols-2 gap-2">
@@ -517,8 +865,8 @@ export function MarketCartView({
                           }
                           className={`inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-display font-semibold active:scale-[0.97] transition-[background-color,border-color,transform] cursor-pointer ${
                             form.paymentMethod === method
-                              ? 'border-[#C08A2E] bg-[#F2E9DA] text-[#2B211B]'
-                              : 'border-[#E7E2D9] bg-white text-[#44403C]'
+                              ? 'border-primary bg-primary/18 text-text-high'
+                              : 'border-border bg-bg-surface-2 text-text-medium hover:text-text-high'
                           }`}
                         >
                           <PaymentMethodIcon method={method} className="w-4 h-4 shrink-0" />
@@ -537,12 +885,46 @@ export function MarketCartView({
                     </div>
                   </div>
 
+                  {typeof navigator !== 'undefined' && !navigator.onLine && (
+                    <div
+                      role="status"
+                      className="rounded-xl border border-primary/40 bg-bg-surface-2 p-3 text-xs text-text-high flex items-start gap-2.5"
+                    >
+                      <WifiOff className="w-4 h-4 text-secondary shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="space-y-1">
+                        <p className="font-semibold text-text-high">Mode hors-ligne actif</p>
+                        <p className="text-text-medium leading-relaxed">
+                          Vos articles restent bien conservés dans votre panier. Reconnectez-vous à Internet pour finaliser le paiement ou joignez l'atelier directement au +229 90 00 00 00.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {submitError && (
+                    <div
+                      role="alert"
+                      aria-live="polite"
+                      className="rounded-xl border border-error/35 bg-error/10 px-3.5 py-2.5 flex items-start gap-2 text-xs text-error"
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
                   <button
                     type="submit"
-                    className="w-full rounded-[10px] bg-[#8A5A36] px-5 py-3.5 text-sm font-display font-bold text-[#FDFCFB] hover:bg-[#74492A] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
+                    disabled={submitting}
+                    aria-busy={submitting}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] bg-primary px-5 py-3.5 min-h-[44px] text-sm font-display font-bold text-[#2B211B] hover:bg-accent active:scale-[0.98] disabled:opacity-60 transition-[background-color,transform] duration-150 cursor-pointer"
                   >
-                    Confirmer la commande ·{' '}
-                    {formatPriceFcfa(totals.totalFcfa)}
+                    {submitting && (
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    )}
+                    <span>
+                      {submitting
+                        ? 'Validation SMS & QR…'
+                        : `Confirmer · ${formatPriceFcfa(totals.totalFcfa)} →`}
+                    </span>
                   </button>
                 </form>
               )}
@@ -551,40 +933,39 @@ export function MarketCartView({
         </div>
       )}
 
-      {/* Auth Gate Modal / Bottom Sheet rendered via Portal so #app-shell can be marked inert */}
+      {/* Auth Gate Modal */}
       {authModalOpen &&
         createPortal(
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="auth-gate-title"
-            className="fixed inset-0 z-[300] glass-surface-dark flex items-end sm:items-center justify-center p-0 sm:p-4"
+            className="fixed inset-0 z-[300] glass-surface-toast flex items-end sm:items-center justify-center p-0 sm:p-4"
           >
-            <div className="relative w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#FDFCFB] border border-[#E7E2D9] p-6 pb-[calc(1.75rem+env(safe-area-inset-bottom))] sm:p-8 text-center space-y-5 shadow-layer-lg">
+            <div className="relative w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-bg-surface-1 border border-border p-6 pb-[calc(1.75rem+env(safe-area-inset-bottom))] sm:p-8 text-center space-y-5 shadow-lg">
               <button
                 ref={authCloseBtnRef}
                 type="button"
                 onClick={closeAuthModal}
                 aria-label="Fermer l’invitation à se connecter"
-                className="absolute top-4 right-4 w-10 h-10 rounded-full border border-[#E7E2D9] bg-[#F5F3EF] flex items-center justify-center text-[#201F1C] hover:bg-[#E7E2D9]/60 active:scale-[0.95] transition-transform cursor-pointer"
+                className="absolute top-4 right-4 w-10 h-10 rounded-full border border-border bg-bg-surface-2 flex items-center justify-center text-text-high hover:opacity-85 active:scale-[0.95] transition-transform cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
 
-              <div className="w-12 h-12 rounded-2xl bg-[#C08A2E] text-[#201F1C] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-primary text-[#2B211B] flex items-center justify-center mx-auto">
                 <ShoppingBag className="w-5 h-5" aria-hidden="true" />
               </div>
 
               <div className="space-y-2">
                 <h2
                   id="auth-gate-title"
-                  className="font-display text-xl font-bold text-[#201F1C]"
+                  className="font-display text-xl font-bold text-text-high"
                 >
                   Connectez-vous pour commander
                 </h2>
-                <p className="font-body text-sm text-[#44403C]">
-                  Vos pièces restent dans votre panier. Une fois connecté, vous
-                  finalisez votre commande en quelques secondes.
+                <p className="font-body text-sm text-text-medium">
+                  Vos pièces restent dans votre panier. Une fois connecté via Google Firebase Auth, vous finalisez votre commande et votre stock est réservé instantanément.
                 </p>
               </div>
 
@@ -595,19 +976,9 @@ export function MarketCartView({
                     setAuthModalOpen(false);
                     onRequireAuth();
                   }}
-                  className="w-full rounded-[10px] bg-[#C08A2E] px-5 py-3.5 text-sm font-display font-bold text-[#201F1C] hover:bg-[#D4973B] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
+                  className="w-full rounded-[10px] bg-primary px-5 py-3.5 text-sm font-display font-bold text-[#2B211B] hover:bg-accent active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
-                  Se connecter
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthModalOpen(false);
-                    onRequireAuth();
-                  }}
-                  className="font-display text-xs font-semibold text-[#201F1C] underline underline-offset-4 cursor-pointer"
-                >
-                  Pas encore de compte ? Créer un compte
+                  Se connecter avec Google
                 </button>
               </div>
             </div>
