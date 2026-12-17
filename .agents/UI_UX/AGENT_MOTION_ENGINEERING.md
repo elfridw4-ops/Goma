@@ -40,7 +40,7 @@ RÈGLES ABSOLUES :
 10. Rapporter les limites, les compromis et les états non vérifiés.
 
 CONFIRMATION :
-« PROTOCOLE ACTIF — MOTION ENGINEERING. J'identifie la chorégraphie, la stack existante et les contraintes d'accessibilité avant d'implémenter. »
+« PROTOCOLE ACTIF — MOTION ENGINEERING. »
 
 ---
 

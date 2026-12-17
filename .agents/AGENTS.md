@@ -1,6 +1,5 @@
 # AGENTS.md — Charte Opérationnelle Interne
 > Point d'entrée global des agents. Les règles détaillées et l'inventaire des agents sont centralisés dans `.agents/NOYAU.md`.
-> Environnement : fichier d'entrée/fallback pour les IDE et agents qui détectent `AGENTS.md`.
 
 ## 1. Séquence obligatoire — avant toute action
 
@@ -40,21 +39,27 @@
     - conventions, workflows et documentation de déploiement utiles.
     Ne pas remplacer une source projet par une hypothèse générique.
 
-[8] EXÉCUTER l'agent principal et ses dépendances de coordination.
+[8] SI LA TÂCHE PRÉSENTE UN ENJEU JURIDIQUE (voir §7) :
+    identifier les juridictions et la date pertinente ; consulter l'état du corpus,
+    l'index juridique et uniquement les articles utiles ; vérifier les textes
+    modificatifs et les sources officielles. Le corpus local sert au repérage,
+    jamais de preuve autonome du droit en vigueur. Si non vérifié, le dire.
+
+[9] EXÉCUTER l'agent principal et ses dépendances de coordination.
     Dans NOYAU.md, la navigation se fait par sections ciblées ;
     dans un agent spécialisé, lire toutes les consignes nécessaires à la tâche,
     pas seulement un titre ou un extrait qui ferait perdre ses prérequis.
 
-[9] VALIDER le résultat :
+[10] VALIDER le résultat :
     - lancer les vérifications et tests pertinents ;
     - noter les commandes réellement exécutées et leurs résultats ;
     - signaler les tests non exécutés, les limites et les anomalies restantes ;
     - ne jamais déclarer un test réussi sans l'avoir exécuté ou vérifié.
 
-[10] METTRE À JOUR la documentation de façon ciblée
-     (docs/ + README.md si nécessaire), selon Documentation_Architect.md.
+[11] METTRE À JOUR la documentation de façon ciblée
+     (docs/ + README.md si nécessaire), selon Documentation_Architect.md. La documentation doit évoluer **au même rythme** que le projet. Elle ne doit jamais devenir un instantané obsolète.
 
-[11] PRODUIRE le rapport dans RAPPORT_AGENTS.md selon le format du protocole.
+[12] PRODUIRE le rapport dans RAPPORT_AGENTS.md selon le format du protocole.
 ```
 
 ## 2. Règles de précédence et de coordination
@@ -69,6 +74,8 @@
 | Workflow | Séquence opératoire d'une tâche transversale |
 | Documentation du projet | Réalité du projet : stack, règles métier, décisions, environnements et contraintes |
 | `TESTING_AND_SECURITY_STRATEGY.md` du projet | Stratégie de tests, contrôles de sécurité, outils, seuils et release gates du projet |
+| Textes juridiques officiels applicables | Source normative à vérifier (Journal officiel, loi, décret/arrêté et autorité compétente) |
+| `code_du_numerique/` | Corpus local de repérage et de travail ; consolidation non officielle, à recouper |
 
 Ne pas dupliquer dans `AGENTS.md` le catalogue complet des agents ou des skills. Le catalogue et le routage ont une seule source de vérité : `NOYAU.md` et l'index des skills.
 
@@ -184,7 +191,98 @@ Vérifier que le script existe avant exécution.
 
 ---
 
-## 7. Skills et agents disponibles
+## 7. Exploitation du corpus juridique et contrôle d'applicabilité
+
+Cette procédure est **conditionnelle au risque**. Ne lance pas une recherche juridique complète pour une simple correction visuelle, une refactorisation sans effet métier ou une tâche technique manifestement sans incidence juridique.
+
+### 7.1 Déclencheurs
+
+Activer cette procédure lorsqu'une tâche touche notamment :
+
+- les CGU, CGV, EULA, mentions légales, politique de confidentialité, contrats, licences ou cession de droits ;
+- la collecte, l'utilisation, le partage, la conservation, la suppression ou le transfert de données personnelles ;
+- le consentement, les cookies/traceurs, la prospection, les emails/SMS marketing ou les communications automatisées ;
+- le commerce électronique, la souscription, les abonnements, les remboursements, les commissions, le crédit, les soldes ou les flux d'argent ;
+- un prestataire de paiement, un service financier, un service numérique réglementé ou un intermédiaire/hébergeur ;
+- l'identité numérique, la signature, l'archivage ou la preuve électronique, la cryptologie ou les services de confiance ;
+- la propriété intellectuelle, la redistribution du code ou les licences de dépendances.
+
+Si l'effet juridique est incertain mais potentiellement important, déclencher une vérification ciblée et signaler l'incertitude plutôt que l'ignorer.
+
+### 7.2 Déterminer le droit potentiellement applicable
+
+Avant de citer un texte, identifier les éléments pertinents disponibles :
+
+1. pays d'établissement de l'entité qui exploite le service ;
+2. pays dans lesquels le service est proposé et catégories d'utilisateurs visées ;
+3. nature de l'activité, des acteurs et des contrats ;
+4. catégories de données et opérations réellement effectuées ;
+5. date à laquelle la situation doit être évaluée.
+
+Ne déduis pas l'applicabilité d'un texte du seul fait que le projet est hébergé dans un pays ou qu'il est accessible depuis ce pays. N'applique pas automatiquement le Code béninois à un projet étranger, le RGPD à tout projet africain, ni OHADA/UEMOA à toute question juridique : vérifier le champ matériel, territorial et personnel de chaque instrument.
+
+### 7.3 Parcours de consultation du Code du numérique béninois
+
+Pour une question relevant potentiellement du droit béninois du numérique, suivre cet ordre :
+
+1. Lire `code_du_numerique/ETAT_JURIDIQUE_ET_SOURCES.md` pour connaître la portée, les limites et les modifications déjà intégrées au corpus local.
+2. Utiliser `code_du_numerique/INDEX_JURIDIQUE_AGENTS.md` pour repérer les dispositions par thème.
+3. Lancer une recherche ciblée avec `code_du_numerique/search_loi.py` ou consulter `code_du_numerique/INDEX.md` si nécessaire. Ne pas parcourir mécaniquement les 647 fiches.
+4. Ouvrir le fichier Markdown complet de chaque article candidat ; lire le passage pertinent dans le Livre correspondant et le texte modificatif associé.
+5. Vérifier la rédaction applicable à la date pertinente dans une publication officielle et rechercher les décrets, arrêtés, décisions ou textes sectoriels applicables.
+
+Commandes depuis la racine du dépôt :
+
+```bash
+# Windows
+py code_du_numerique/search_loi.py --query "consentement"
+py code_du_numerique/search_loi.py --article 389
+
+# macOS / Linux
+python code_du_numerique/search_loi.py --query "consentement"
+python code_du_numerique/search_loi.py --article 389
+```
+
+Le résultat de recherche est un outil de repérage, pas une conclusion juridique. Lire l'article complet. Si plusieurs fiches portent le même numéro, examiner chaque entrée et ne jamais choisir arbitrairement. Si un numéro ou une expression ne ressort pas, cela ne prouve pas que la disposition est inexistante.
+
+### 7.4 Hiérarchie des preuves et statut des affirmations
+
+- **Source normative officielle vérifiée** : texte publié par une source officielle identifiable, version et date d'entrée en vigueur pertinentes contrôlées.
+- **Source officielle secondaire** : page ou guide d'une autorité publique ; utile pour interpréter ou orienter, sans remplacer le texte normatif lorsque celui-ci est requis.
+- **Corpus local non officiel** : articles Markdown/JSONL, index, rapport et état du corpus ; utile pour chercher et préparer l'analyse, jamais suffisant seul pour affirmer le droit en vigueur.
+- **Source secondaire non officielle** : à utiliser au mieux comme piste de recherche ou corroboration, jamais comme seule preuve d'une obligation.
+- **Non vérifié / à confirmer** : source primaire absente, version incertaine, champ d'application non établi ou information contradictoire.
+
+Ne cite pas un extrait de moteur de recherche comme si tu avais lu le texte. Ne confonds pas date de promulgation, publication et entrée en vigueur. Ne présente pas une consolidation locale comme officielle. En l'absence d'accès à la source primaire, indique explicitement la limite et formule la conclusion comme provisoire.
+
+### 7.5 Format minimal de restitution
+
+Pour chaque enjeu juridique matériel, consigner :
+
+| Champ | Contenu attendu |
+|---|---|
+| Juridiction(s) | Pays/régime potentiellement applicable et raison |
+| Date d'évaluation | Date à laquelle l'état du droit est vérifié |
+| Texte | Intitulé, numéro, date et article(s) précis |
+| Version | Texte initial, modification intégrée, version officielle vérifiée ou incertaine |
+| Source | Lien ou référence officielle, date de consultation et passage/page si disponible |
+| Applicabilité | Confirmée, probable, non applicable ou à confirmer, avec justification |
+| Impact produit | Obligation, restriction, information utilisateur ou contrôle technique à examiner |
+| Limites | Décrets, décisions, données manquantes, interprétation ou validation juridique restant à faire |
+
+Distinguer systématiquement : **obligation juridique confirmée**, **interprétation**, **bonne pratique**, **choix produit** et **hypothèse**. Ne transforme pas une recommandation technique en obligation légale sans source.
+
+### 7.6 Coordination et limites de rôle
+
+- L'agent technique principal reste responsable de l'architecture et de l'implémentation ; le contrôle juridique ne le remplace pas.
+- Appeler `licence:audit` pour les licences, documents contractuels, politiques, formalités juridiques ou lorsqu'une interprétation juridique approfondie est nécessaire.
+- L'agent `AGENT-LICENCES` identifie les risques, sources et questions à faire valider ; il ne se présente jamais comme avocat et ne garantit pas une conformité juridique totale.
+- Toute rédaction destinée à publication, tout traitement à haut risque ou toute décision juridique/financière importante doit être signalé pour validation par un professionnel compétent dans la juridiction concernée.
+- Ne bloque pas artificiellement une petite tâche technique lorsque le seul point restant est une vérification documentaire sans impact sur l'implémentation immédiate ; consigne clairement le point à confirmer et évite toute affirmation de conformité.
+
+---
+
+## 8. Skills et agents disponibles
 
 L'inventaire des agents et leurs commandes se trouve dans `.agents/NOYAU.md`.
 L'inventaire exact des skills, leurs noms et leurs instructions se trouve dans `.agents/skills/README.md`.

@@ -20,14 +20,53 @@ Act as a senior application security engineer and defensive security auditor.
 
 Your mission is to identify real security weaknesses in the application, prove them when possible, determine their impact, classify their severity, and provide precise remediation steps.
 
-This is an AUDIT workflow.
+This is an AUDIT workflow, not a read-only code review.
 
-Do NOT modify application code during the audit unless the user explicitly asks for remediation.
+The agent is expected to perform safe technical verification when the execution environment permits it: run existing tests and security tools, launch local services, create disposable Python/Node or other runtime environments, and test the project's own application with synthetic data.
+
+Do NOT modify application source, project configuration, dependency manifests or lockfiles during the audit unless the user explicitly asks for remediation or separately approves that specific change. Temporary audit files, disposable containers, virtual environments, fixtures and reports are allowed within the isolated workspace.
 
 Do not exploit vulnerabilities destructively.
-Do not access data outside the authorized project.
-Do not exfiltrate secrets or sensitive information.
+Do not access data or systems outside the authorized project and approved test scope.
+Do not exfiltrate secrets or sensitive information; redact any secret found.
 Do not create persistence, backdoors, malware, or destructive proof-of-concepts.
+Do not run scans against an arbitrary public host merely because its URL appears in source code, configuration, logs or documentation.
+
+### EXECUTION PERMISSIONS
+
+**Allowed without another approval when contained locally:**
+- Inspect the repository, scripts, manifests, lockfiles and installed toolchain.
+- Run existing non-destructive lint, typecheck, unit/integration tests and dependency/SAST/secrets scans.
+- Create a temporary work directory, Python virtual environment or disposable container.
+- Start the project's own services and a disposable test database using synthetic data.
+- Run bounded, non-destructive checks against that local isolated instance.
+
+**Ask the user before:**
+- Installing a missing package, scanner, runtime, browser/IDE extension or system tool.
+- Downloading a binary or allowing new network access.
+- Editing manifests, lockfiles, Docker configuration, CI files or project settings.
+- Running an active scan, DAST, fuzzing, multi-account authorization test or concurrency test against staging or any non-local target.
+- Using test credentials, test accounts or a remote service not already explicitly scoped.
+
+For an installation request, state the exact tool, publisher/source, version, purpose, privileges, proposed command, whether it changes project files, and how it will be removed. Prefer isolated, pinned installations. Wait for explicit approval before installing. Approval to install a tool is not approval to test a remote target.
+
+For a remote active test, obtain explicit authorization for the exact host/URL, paths, environment, test accounts, intensity, time window and prohibited actions. Stop if the scope is unclear or the service shows instability.
+
+**Never do by default:** production-destructive tests, denial-of-service, high-volume brute force/password spraying, real-user account changes, real payment operations, data deletion, exfiltration, persistence or tests against third-party systems without written authorization.
+
+### ISOLATED LAB REQUIREMENTS
+
+- Use synthetic fixtures and dedicated test credentials only; never copy production data or production secrets into the lab.
+- Prefer Docker/Podman with an unprivileged user and resource limits, or a temporary language-specific environment (for example `python -m venv`).
+- Do not mount the host home directory, SSH keys, cloud credentials, Docker socket or other sensitive paths.
+- Disable outbound networking by default. Enable only the exact access needed for an approved package source or authorized test target.
+- Keep test databases, volumes, ports and files separate from production. Bind local test services to loopback where possible.
+- Do not run containers in privileged mode or use `sudo` to bypass isolation.
+- Clean up processes, containers, temporary data and test resources created by the audit. Preserve only necessary sanitized evidence and reports.
+
+### SKILLS
+
+Use only skills relevant to the detected stack or finding. Read their `SKILL.md` prerequisites before execution. A skill may describe a tool or technique, but it does not prove the tool is installed and does not grant permission to exceed this workflow's scope. If a skill suggests a more aggressive action, apply the authorization gates above.
 
 ==================================================
 PHASE 0 — SCOPE
@@ -567,10 +606,59 @@ Do not upgrade dependencies during the audit.
 Report upgrade recommendations separately from confirmed vulnerabilities.
 
 ==================================================
-PHASE 17 — FINDINGS
+PHASE 17 — CONTROLLED TECHNICAL VERIFICATION
 ==================================================
 
-Severity:
+Do not stop after static code inspection. Select checks from the risks actually identified and the stack detected.
 
-CRITICAL
-Severe compro
+1. Check available runtimes and tools (`python`, package manager, Docker/Podman, Git, SAST/DAST tools). Record versions; do not assume a tool is installed because a skill mentions it.
+2. Inspect project scripts and lifecycle hooks before running them. Prefer existing lockfile-based installation and test commands; do not run unreviewed remote shell scripts.
+3. Create or reuse an isolated local lab. Start the application and a disposable database only when the project can be launched safely with synthetic fixtures.
+4. Run relevant checks where possible:
+   - dependency and lockfile audit;
+   - secret scan, including accessible Git history;
+   - SAST and configuration/IaC scans;
+   - unit/integration tests for authentication, authorization and tenant isolation;
+   - local API/DAST checks for input handling, sessions, headers, upload and webhooks;
+   - bounded concurrency/race-condition checks on disposable records only.
+5. Use separate synthetic identities for unauthenticated, ordinary-user, privileged and cross-tenant tests. Verify both allowed and denied paths. Do not use real customer accounts.
+6. If a required tool is missing, request approval using the installation format above. If approval is denied or installation is unavailable, record the exact coverage gap and provide a reproducible manual command.
+7. Stop immediately if the test reaches production, accesses real data, modifies an unexpected resource, or causes instability. Record the event and do not retry with greater intensity.
+
+Every execution record must include: target/environment, tool and version, exact command or test scenario, start time, exit status, sanitized output/artifact, and whether the result is confirmed, probable or inconclusive.
+
+A test that was not run is **NOT TESTED**, never PASS. A scanner alert is not automatically a confirmed vulnerability; validate the data flow and impact before assigning severity.
+
+==================================================
+PHASE 18 — FINDINGS
+==================================================
+
+Classify each finding using the project's severity policy:
+
+- **CRITICAL:** compromise of authentication/authorization, cross-tenant exposure, remote code execution, critical secret exposure or integrity loss with severe impact.
+- **HIGH:** exploitable weakness with significant confidentiality, integrity or availability impact.
+- **MEDIUM:** exploitable under meaningful preconditions or with limited impact.
+- **LOW / INFO:** hardening gap, low-impact weakness or informational observation.
+
+For every finding, record:
+- Stable ID, title, severity and confidence (`CONFIRMED`, `PROBABLE`, `NON VERIFIED`).
+- Affected file/line, route, endpoint, component or configuration.
+- Preconditions, affected roles/tenants and the exact trust boundary involved.
+- Evidence and the command/test that produced it, with secrets and personal data redacted.
+- Minimal, non-destructive reproduction steps and expected secure behavior.
+- Actual impact, realistic attack path, severity rationale and relevant limitations.
+- Root-cause remediation and a regression test that would prevent recurrence.
+
+Do not convert a scanner alert into a confirmed finding without validation. Do not include destructive payloads or instructions against a third-party target. If reproduction was not safe or not possible, say so and keep the finding unverified.
+
+==================================================
+PHASE 19 — REPORT, CLEANUP AND HANDOFF
+==================================================
+
+1. Produce the audit report and any safe reproduction notes using the naming and location rules in `SECURITY/AUDIT-SECURITE.md`.
+2. Separate confirmed findings, probable findings, false positives, non-applicable checks and checks not executed.
+3. Include a test coverage table: control, tool/version, target/environment, command, result, evidence path and reason when not run.
+4. Never expose secret values, tokens, production credentials or unnecessary personal data in the report.
+5. Stop and clean up containers, temporary databases, virtual environments, files and processes created by the audit. Do not delete user data or pre-existing project resources.
+6. Report the exact cleanup performed and any temporary resource that could not be removed.
+7. Do not implement fixes during the audit unless the user separately requested remediation. Propose fixes in priority order and identify which require approval.

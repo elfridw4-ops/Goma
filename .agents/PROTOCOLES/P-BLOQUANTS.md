@@ -171,6 +171,40 @@ Sécurité > Architecture > Fonctionnel > Cohérence de texte
 
 **Dépendances légères (utilitaires UI, helpers non-critiques) :** signaler dans le rapport de fin, pas de blocage.
 
+### Cas particulier — outils temporaires d'audit et de test
+
+Un scanner, runtime ou package utilisé uniquement dans un laboratoire d'audit n'est pas une dépendance applicative du projet. Son installation reste soumise à l'accord de l'utilisateur, mais elle peut être réalisée dans un environnement jetable après cet accord.
+
+Demande d'accord obligatoire avant installation :
+1. Nom exact, éditeur/source officielle, version et licence si connue.
+2. Objectif technique et finding/contrôle qui nécessite l'outil.
+3. Privilèges, accès réseau et permissions demandés.
+4. Commande exacte, emplacement d'installation et fichiers persistants qui seraient modifiés (normalement aucun).
+5. Alternative sans installation et méthode de nettoyage/désinstallation.
+
+Après accord :
+- privilégier un conteneur ou environnement virtuel temporaire, version épinglée ;
+- ne pas installer globalement, ne pas utiliser `sudo`, ne pas modifier le PATH système ou les profils shell ;
+- ne pas modifier `package.json`, lockfiles, requirements du projet ou configuration CI pour un simple audit sans accord distinct ;
+- n'exécuter aucune commande téléchargée depuis une source non vérifiée, aucun `curl | bash` ni script distant opaque ;
+- consigner la commande, la version, le résultat et le nettoyage effectué.
+
+L'accord d'installation d'un outil n'autorise pas automatiquement un scan d'une cible distante. La cible et l'intensité doivent être autorisées séparément.
+
+---
+
+## §LABORATOIRE — Environnements isolés temporaires
+
+Les agents d'audit peuvent créer et utiliser des environnements temporaires pour les tests, sans que cela constitue une modification durable du projet, à condition de respecter les règles suivantes :
+- données synthétiques et comptes de test uniquement ; aucune donnée ni aucun secret de production ;
+- conteneurs non privilégiés, utilisateur non-root et limites de ressources ; pas de montage du home, des clés SSH, des credentials cloud ou du socket Docker de l'hôte ;
+- réseau sortant fermé par défaut, ouvert seulement pour une source d'installation approuvée ou une cible explicitement autorisée ;
+- base, volumes, fichiers, ports et processus séparés de la production ;
+- suppression des ressources temporaires créées par le test après conservation des seules preuves assainies nécessaires ;
+- arrêt immédiat si le test touche une donnée réelle, une cible non autorisée ou provoque une instabilité.
+
+Les tests locaux non destructifs d'une instance jetable du projet sont autorisés dans ce cadre. Les scans actifs distants, tests de charge élevés, fuzzing agressif et tests sur production exigent une autorisation distincte, explicite et bornée. Les tests destructifs en production restent interdits par défaut.
+
 ---
 
 ## §EVIDENCE — Preuve Obligatoire

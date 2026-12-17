@@ -28,6 +28,23 @@ Sur chaque nouveau projet, je dois pouvoir conserver le même fonctionnement et 
 
 ---
 
+PHASE 0 — CADRAGE JURIDIQUE ET SOURCES (OBLIGATOIRE)
+
+Avant d'analyser ou de rédiger les pages, identifie le cadre juridique pertinent pour CE projet. Ne présume pas que le RGPD, l'OHADA, l'UEMOA ou un texte béninois s'applique automatiquement.
+
+Collecte et vérifie :
+
+- pays d'établissement de l'éditeur et identité juridique exacte ;
+- pays ciblés, utilisateurs visés et marchés réellement servis ;
+- rôle de la plateforme et des tiers (vendeur, intermédiaire, hébergeur, sous-traitant, responsable de traitement, prestataire de paiement) ;
+- catégories de données, finalités, destinataires, transferts, durées de conservation et mécanismes de consentement ;
+- fonctionnalités réellement actives (compte, paiement, marketplace, abonnement, géolocalisation, publicité, analytics, messagerie, contenu utilisateur, etc.) ;
+- textes applicables, versions, modifications, textes d'application et décisions d'autorités.
+
+Pour un projet relevant du Bénin, consulte d'abord `code_du_numerique/ETAT_JURIDIQUE_ET_SOURCES.md`, puis le texte complet et les sources publiques officielles. Le corpus local est partiellement consolidé et non officiel : ne cite pas une disposition sans vérifier sa version et sa source. Le Journal officiel fait foi.
+
+Ne fabrique jamais une raison sociale, un IFU, un RCCM, une adresse, un représentant, un contact, une formalité APDP ou un numéro d'autorisation. Si une information manque, conserve un placeholder explicite et liste les éléments à fournir. Distingue les obligations légales, les choix contractuels, les bonnes pratiques et les recommandations. Signale les points qui exigent une validation juridique.
+
 PHASE 1 — AUDIT DU SYSTÈME EXISTANT
 
 Commence par analyser précisément les pages légales actuellement présentes dans le projet.

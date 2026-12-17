@@ -35,7 +35,7 @@
 | 7 | panel admin conception, back-office client non-développeur | `admin:conception` | `PANEL_ADMIN/Agents-conception-panel-admin-client.md` | §AGENTS[panel-admin-conception] |
 | 8 | cohérence textes, labels, messages d'erreur, terminologie | `audit:coherence` | `SECURITY/AUDIT-COHERENCE.md` | §AGENTS[coherence] |
 | 9 | intégrité logique, contrat fonctionnel, intention vs code | `logique:audit` / `logique:contrat` | `SECURITY/AGENT-CONTRAT-LOGIQUE.md` | §AGENTS[contrat-logique] |
-| 10 | licences logicielles, CGU, CGV, EULA, juridique, OHADA, APDP | `licence:audit` | `SECURITY/AGENT-LICENCES.md` | §AGENTS[licences] |
+| 10 | licences logicielles, CGU/CGV/EULA, contrats, propriété intellectuelle, confidentialité/APDP, revue juridique des paiements et fonctionnalités numériques réglementées | `licence:audit` | `SECURITY/AGENT-LICENCES.md` | §AGENTS[licences] |
 | 11 | design system, charte graphique, direction artistique, anti-look IA | `da:setup` | `UI_UX/Agents_Direction_Artistique.md` | §CHAINES[nouveau-projet] |
 | 12 | palettes de couleurs, harmonies chromatiques atelier | `palette:browse` | `UI_UX/Agents_Bibliotheque_Palettes.md` | §AGENTS[ui-ux] |
 | 13 | typographies, google fonts, pairings typographiques | `typo:browse` | `UI_UX/Agents_Bibliotheque_Typographies.md` | §AGENTS[ui-ux] |
@@ -101,6 +101,35 @@ Chaîne : DA (Mode A) → Palettes + Typos → `scroll:story` → `visual:qa` �
 Exclusion mutuelle : ne pas combiner avec `site:vitrine-from-scratch` sur le même livrable.
 ---
 
+## §PROFILS-SECTORIELS — Modules de contexte métier UI/UX
+```
+Les profils sectoriels sont des **documents contextuels**, pas des agents et pas des templates. Ils enrichissent les agents de conception existants sans leur retirer leurs responsabilités.
+
+| Domaine détecté | Profil à consulter | Principaux usages |
+|---|---|---|
+| fintech, paiement, portefeuille, transfert, banque numérique, crédit, investissement, infrastructure financière | `UI_UX/PROFILES/PROFILE_FINTECH.md` | Transparence des frais, devises, transactions, statuts et confiance |
+| deeptech, énergie, robotique, industrie, climat-tech, matériaux, infrastructure scientifique | `UI_UX/PROFILES/PROFILE_DEEPTECH_INDUSTRIE.md` | Explication technique, maturité, preuves, diagrammes et applications |
+| hôtel, lodge, resort, hébergement, tourisme, destination, excursion, réservation de séjour | `UI_UX/PROFILES/PROFILE_HOTEL_TOURISME.md` | Découverte, offres, disponibilité, informations pratiques et réservation |
+| biotechnologie, laboratoire, diagnostic, medtech, recherche biomédicale, sciences de la vie | `UI_UX/PROFILES/PROFILE_BIOTECH_LIFESCIENCES.md` | Rigueur scientifique, niveaux de preuve, publics et claims sensibles |
+| festival, concert, musée, exposition, spectacle, patrimoine, événement culturel, billetterie | `UI_UX/PROFILES/PROFILE_EVENTS_CULTURE.md` | Programmation, calendrier, accès, billetterie et identité culturelle |
+
+### Règles de sélection
+
+1. Lire `UI_UX/PROFILES/INDEX_PROFILS_SECTORIELS.md` pour sélectionner le profil.
+2. Charger un profil principal. Ajouter un profil secondaire uniquement si le produit combine réellement deux activités avec des parcours ou contraintes distincts.
+3. Ne jamais forcer un profil si le secteur ne correspond pas ; poursuivre avec les agents généralistes.
+4. Les profils enrichissent le brief, les parcours, les preuves à demander et les critères d'acceptation. Ils ne choisissent ni palette, ni typographie, ni stack, ni effets visuels.
+5. La demande et les données confirmées par l'utilisateur/client priment toujours sur les recommandations du profil.
+6. Les profils ne sont pas des sources réglementaires, scientifiques ou financières : toute exigence variable doit être vérifiée auprès de sources primaires compétentes.
+7. Les profils peuvent être consultés en création comme en refonte, mais ne doivent pas autoriser une modification de logique métier ou de backend hors périmètre validé.
+
+### Contrat de transmission
+
+L'agent de conception transmet au brief un résumé du profil retenu : modèle d'activité, publics, action principale, preuves disponibles, informations manquantes, risques de parcours et recommandations retenues. Ne pas propager le profil intégral à chaque agent si une synthèse ciblée suffit.
+
+```
+---
+
 ## §CHAINES — Chaînes Types d'Agents
 
 ### §CHAINES[nouveau-projet] — Projet from scratch (hors panel admin)
@@ -110,6 +139,7 @@ Exclusion mutuelle : ne pas combiner avec `site:vitrine-from-scratch` sur le mê
 [2] UI_UX/Agents_Direction_Artistique.md (Mode A)
 [3] UI_UX/Agents_Bibliotheque_Palettes.md + UI_UX/Agents_Bibliotheque_Typographies.md
 [4] UI_UX/Agents_Design_Reference.md (si refs UI fournies)
+[4bis] UI_UX\AGENT_LOGO_DESIGNER.md (concevoir le logo)
 [5a] UI_UX/Agents_Conception_Site_Immersif.md → vitrine / landing / marketing
  OU
 [5b] UI_UX/Agents_General_Immersif.md → SaaS / e-commerce / portfolio / blog / outil
@@ -118,8 +148,8 @@ Exclusion mutuelle : ne pas combiner avec `site:vitrine-from-scratch` sur le mê
 [6bis] UI_UX/Agents_Standards_Interface_Web.md (Mode CRÉATION : définir les exigences comportementales, d'accessibilité et de qualité AVANT l'implémentation)
 [6ter] workflows/w-testing-strategy.md (définir les niveaux de tests, risques, outils et gates AVANT l'implémentation)
 [7] CODE/AGENT-CORE.md + workflows/w-feature-implementation.md (construction structurée des features selon les exigences validées)
-[8bis] UI_UX/AGENTS_ANIMATION_3D.md (si une scène 3D temps réel a été décidée ; possède toute la scène WebGL/WebGPU)
-[8ter] UI_UX/AGENT_MOTION_ENGINEERING.md (si une chorégraphie 2D/DOM/SVG/Canvas 2D validée doit être implémentée ; exclut toute scène 3D)
+[8] UI_UX/AGENTS_ANIMATION_3D.md (si une scène 3D temps réel a été décidée ; possède toute la scène WebGL/WebGPU)
+[8bis] UI_UX/AGENT_MOTION_ENGINEERING.md (si une chorégraphie 2D/DOM/SVG/Canvas 2D validée doit être implémentée ; exclut toute scène 3D)
 [9] CODE/Agents_Revue_Code.md (MONITORING/ est un alias éventuel, pas un second propriétaire)
 [10] Séquence audit → §CHAINES[audit-complet]
 [10bis] UI_UX/AGENT_VISUAL_DESIGN_QA.md (après stabilisation du code et de l'audit ; si le rendu peut être exécuté/capturé)
@@ -187,8 +217,25 @@ Paiement ouest-africain → FINANCIAL_SYSTEME/Agents_Integration_Fedapay.md
 [5] workflows/w-pre-deployment-check.md puis workflows/w-production-readiness.md avant release.
 ```
 
+Ne pas lancer un scan actif distant, un fuzzing ou un test de charge sans cible, autorisation et environnement définis. Un laboratoire local jetable créé pour le projet peut être testé sans autorisation supplémentaire s'il n'utilise que des données synthétiques et ne touche aucun service réel.
+Si un outil manque, consulter le skill pertinent puis demander l'accord pour une installation isolée en précisant source, version, privilèges et effets. Un skill ne confère aucune permission et ne prouve pas qu'un outil est installé.
+La stratégie documente les contrôles ; seul un résultat réellement exécuté et consigné prouve leur exécution.
+
 Ne pas lancer un scan actif ou un test de charge sans cible, autorisation et environnement définis.
 La stratégie documente les contrôles ; elle ne prétend pas qu'ils sont déjà exécutés.
+
+### §CHAINES[revue-juridique] — Vérification juridique ciblée
+
+```
+[1] Déclencher uniquement si la tâche a un enjeu juridique identifiable (voir AGENTS.md §7).
+[2] Déterminer juridictions, activité, acteurs, données concernées et date d'évaluation.
+[3] Pour le droit béninois du numérique : ETAT_JURIDIQUE_ET_SOURCES.md → INDEX_JURIDIQUE_AGENTS.md → recherche ciblée → article complet et textes modificatifs.
+[4] Vérifier la version et l'applicabilité dans une source officielle ; signaler ce qui demeure incertain.
+[5] Appeler SECURITY/AGENT-LICENCES.md (`licence:audit`) pour les documents, contrats, licences ou analyses juridiques approfondies.
+[6] Pour une fonctionnalité technique, l'agent technique reste propriétaire de l'implémentation et traduit les obligations confirmées en exigences ; la revue juridique ne remplace ni la revue technique ni une validation par un juriste.
+```
+
+Ne pas déclencher cette chaîne pour une tâche purement visuelle ou une modification technique sans incidence juridique identifiable. Ne pas affirmer une conformité sur la seule base du corpus Markdown/JSONL local.
 
 ### §CHAINES[validation-visuelle] — Contrôle de fidélité visuelle
 
@@ -213,7 +260,7 @@ La stratégie documente les contrôles ; elle ne prétend pas qu'ils sont déjà
 | `SECURITY/AUDIT-COHERENCE.md` | `audit:coherence` | Cohérence textuelle — toujours en dernier dans la séquence |
 | `SECURITY/AGENT-CONTRAT-LOGIQUE.md` | `logique:audit` / `logique:contrat [nom]` / `logique:verifier [nom]` | Intégrité intention↔implémentation — invocation manuelle uniquement |
 | `SECURITY/Agents-audit-panel-admin.md` | `audit:admin` | Audit panel admin — fonctionnel + contrôle d'accès + UX |
-| `SECURITY/AGENT-LICENCES.md` | `licence:audit` | Licences de code + CGU/CGV/EULA — cadre OHADA, APDP Bénin, OAPI |
+| `SECURITY/AGENT-LICENCES.md` | `licence:audit` | Audit/rédaction de licences et documents contractuels ; repérage des risques juridiques et vérification des textes applicables (Bénin, OHADA, APDP, OAPI uniquement si pertinents) ; ne remplace pas un juriste |
 
 ### CODE/
 | Agent | Commande | Rôle |
@@ -239,6 +286,7 @@ La stratégie documente les contrôles ; elle ne prétend pas qu'ils sont déjà
 | Agent | Commande | Rôle |
 |---|---|---|
 | `UI_UX/Agents_Direction_Artistique.md` | `da:setup` | DA senior — Mode A (neuf) / Mode B (existant) — 31 techniques signature |
+| `UI_UX\AGENT_LOGO_DESIGNER.md` | `da:logo` | Définition et proposition de LOGO pour le projet |
 | `UI_UX/Agents_Bibliotheque_Palettes.md` | `palette:browse` | 7 familles de palettes — anti-répétition inter-projets |
 | `UI_UX/Agents_Bibliotheque_Typographies.md` | `typo:browse` | Pairings typographiques — Source obligatoire pour toute nouvelle entrée |
 | `UI_UX/Agents_Design_Reference.md` | `design:reference` | Analyse UI/UX/Motion d'une référence externe — 18 sections |
@@ -252,6 +300,17 @@ La stratégie documente les contrôles ; elle ne prétend pas qu'ils sont déjà
 | `UI_UX/AGENT_VISUAL_DESIGN_QA.md` | `visual:qa` | Contrôle visuel indépendant par captures, comparaison aux références et rapport d'écarts — n'est pas un audit fonctionnel |
 | `UI_UX/Agents_Generation_Video_IA.md` | `video:prompt` | Prompts vidéo (Veo 3) — asset statique uniquement, jamais appel API runtime |
 | `UI_UX/Directives_Recreation_Templates.md` | `template:recreate` | 3 gabarits de recréation : "en construction", hero produit, hero portfolio |
+
+#### UI_UX/PROFILES/ — Profils sectoriels (modules contextuels, sans commande autonome)
+| Profil | Fichier | Domaine |
+|---|---|---|
+| Fintech | `UI_UX/PROFILES/PROFILE_FINTECH.md` | Services financiers numériques |
+| DeepTech & industrie | `UI_UX/PROFILES/PROFILE_DEEPTECH_INDUSTRIE.md` | Technologies scientifiques et industrielles |
+| Hôtellerie & tourisme | `UI_UX/PROFILES/PROFILE_HOTEL_TOURISME.md` | Hébergement, destinations et expériences touristiques |
+| Biotechnologie & sciences de la vie | `UI_UX/PROFILES/PROFILE_BIOTECH_LIFESCIENCES.md` | Recherche, biotech, diagnostic et medtech |
+| Événementiel & culture | `UI_UX/PROFILES/PROFILE_EVENTS_CULTURE.md` | Événements, programmation, institutions et patrimoine |
+
+Index et règles d'activation : `UI_UX/PROFILES/INDEX_PROFILS_SECTORIELS.md`.
 
 ### TESTING / QUALITY
 | Workflow / fichier | Commande | Rôle |
@@ -353,7 +412,7 @@ La stratégie documente les contrôles ; elle ne prétend pas qu'ils sont déjà
 | `logique:audit` | Intégrité intention↔code complète | `SECURITY/AGENT-CONTRAT-LOGIQUE.md` |
 | `logique:contrat [nom]` | Contrat d'intention préventif | `SECURITY/AGENT-CONTRAT-LOGIQUE.md §CONTRAT` |
 | `logique:verifier [nom]` | Vérification code vs contrat | `SECURITY/AGENT-CONTRAT-LOGIQUE.md §VERIF` |
-| `licence:audit` | Audit licences, CGU, CGV, EULA, cadre OHADA/APDP | `SECURITY/AGENT-LICENCES.md` |
+| `licence:audit` | Audit licences, documents contractuels et revue juridique ciblée selon les juridictions applicables | `SECURITY/AGENT-LICENCES.md` |
 | `skill:[nom]` | Activer un skill de sécurité OWASP/DevSecOps nommé | `.agents/skills/README.md` |
 
 ### Workflows & Cycle de Vie
@@ -396,6 +455,7 @@ La stratégie documente les contrôles ; elle ne prétend pas qu'ils sont déjà
 | Commande | Action | Fichier |
 |---|---|---|
 | `da:setup` | Direction artistique senior (Mode A neuf / Mode B existant) | `UI_UX/Agents_Direction_Artistique.md` |
+| `da:logo` | Création de logo | `.agents\UI_UX\AGENT_LOGO_DESIGNER.md` |
 | `palette:browse` | Bibliothèque de 7 familles de palettes chromatiques | `UI_UX/Agents_Bibliotheque_Palettes.md` |
 | `typo:browse` | Bibliothèque de pairings typographiques Google Fonts | `UI_UX/Agents_Bibliotheque_Typographies.md` |
 | `design:reference` | Analyse UI/UX/Motion d'une référence externe en 18 sections | `UI_UX/Agents_Design_Reference.md` |
@@ -439,7 +499,7 @@ La stratégie documente les contrôles ; elle ne prétend pas qu'ils sont déjà
 | Commande | Action | Fichier |
 |---|---|---|
 | `doc:architect` | Documentation complète d'architecture en 16 documents | `HELPER_AND_DOCS/Documentation_Architect.md` |
-| `brand:naming` | Recherche de nom de marque, dispo domaine et prompts logo | `HELPER_AND_DOCS/AGENT-NOMMAGE.md` |
+| `brand:naming` | Recherche de nom de marque et dispo domaine| `HELPER_AND_DOCS/AGENT-NOMMAGE.md` |
 | `deploy:instructions` | Génération automatique des instructions de déploiement | `HELPER_AND_DOCS/Agents_Deployment_Instructions.md` |
 | `admin:conception` | Conception de panel d'administration pour client non-développeur | `PANEL_ADMIN/Agents-conception-panel-admin-client.md` |
 
@@ -501,6 +561,10 @@ Règles :
 - Pour un changement d'authentification, d'autorisation, de données personnelles, de paiement, de webhook, d'OTP ou d'administration, prévoir des tests négatifs et des preuves d'accès refusés.
 - Les tests unitaires et mocks ne remplacent pas les tests d'intégration de la base, du cache ou des frontières externes lorsque leur comportement est en jeu.
 - Les environnements de test/staging doivent être isolés de la production ; aucune donnée de production ne doit être utilisée dans une suite destructive.
+- Les tests dynamiques locaux dans un laboratoire jetable, avec données synthétiques, sont autorisés dans le cadre du workflow d'audit ; les tests actifs distants, fuzzing et tests de charge exigent une cible, une autorisation et un environnement adaptés.
+- Les outils proposés par la stratégie ou un skill ne sont pas considérés comme installés tant que leur présence n'a pas été vérifiée.
+- Si un outil, runtime ou une extension manque, l'agent demande l'autorisation d'installation avec version, source, utilité, permissions, commande et impact ; il privilégie une installation temporaire sans modification des dépendances du projet.
+- Les tests temporaires ne doivent jamais utiliser de secrets, comptes, données ou bases de production ; ils sont nettoyés après l'audit.
 - Les scans actifs, fuzzing et tests de charge nécessitent une cible autorisée et un environnement adapté.
 - Les outils proposés par la stratégie ne sont pas considérés comme installés tant que le dépôt ne le confirme pas.
 - La couverture de code est un indicateur ; elle ne prouve ni la correction métier ni la sécurité.

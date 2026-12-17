@@ -89,6 +89,7 @@ Agents_Traitement_Visuel.md          -> produit UN asset visuel à la fois.
 AGENT_MOTION_ENGINEERING.md          -> implémente une chorégraphie 2D/DOM/SVG/Canvas 2D déjà validée.
 AGENTS_ANIMATION_3D.md               -> possède une scène volumétrique 3D/WebGL/WebGPU, si le brief la justifie.
 AGENT_VISUAL_DESIGN_QA.md            -> contrôle indépendamment le rendu réel par captures et critères validés.
+PROFILES/                            -> apporte le contexte sectoriel métier, sans imposer de design ni remplacer un agent.
 Agents_Revue_Code / Debug_Correction / Commentaire_Code -> interviennent bloc par bloc.
 
 -> Aucun, seul, ne reconstruit un projet entier. CE fichier séquence les autres, ne les remplace pas.
@@ -221,7 +222,8 @@ qui relève du périmètre de la refonte. Le test de non-reconnaissance (Section
           de le redessiner : que fait-il, avec quoi doit-il rester connecté.
 Étape 4 — Identifier palette/typo actuelles si conservation demandée.
 Étape 5 — Si /references/ existent -> consulter tout le dossier (pas de silo par domaine).
-Étape 6 — Repérer les composants tiers sensibles (FedaPay, auth) — habillage seul refondu.
+Étape 6 — Identifier le secteur du projet ; consulter `PROFILES/INDEX_PROFILS_SECTORIELS.md` et charger un profil pertinent si le secteur correspond. Ne pas forcer de profil.
+Étape 7 — Repérer les composants tiers sensibles (FedaPay, auth) — habillage seul refondu.
 ```
 
 ---
@@ -276,6 +278,7 @@ Si un nouveau composant a besoin d'une donnée absente du projet -> le signaler 
 ```
 Étape 1 — Scan de l'existant (Section 4).
 Étape 2 — Confirmation du périmètre (Section 2) — si ambigu, question posée, pas de suite.
+Étape 2bis — Contexte sectoriel : transmettre au brief le profil retenu, les publics, parcours, preuves disponibles et informations manquantes. Les règles confirmées du projet priment sur le profil.
 Étape 3 — ADN visuel : Direction_Artistique + verrouillage de la technique signature (Section 3bis).
           NE PAS passer à l'Étape 4 tant que ce plan (ADN + technique signature) n'a pas reçu un
           retour explicite de l'utilisateur ("ça te va" ou équivalent) — même exigence que
