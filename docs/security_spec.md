@@ -35,3 +35,24 @@
 | D10: Review Rating Injection | User submits rating `99` or impersonates another `buyerUid` | `rating is int && rating >= 1 && rating <= 5 && buyerUid == request.auth.uid` | DENY |
 | D11: Mass Collection Dump | Anonymous lists `/users` or `/payouts` or `/audit_logs` | Explicit ownership / admin gating on read | DENY |
 | D12: Admin Impersonation | User signs up with unverified email matching admin pattern | Bootstrap checks `request.auth.token.email == 'gil412615@gmail.com' && request.auth.token.email_verified == true` | DENY |
+
+---
+
+## Phase 1: Matrice RBAC V1 (PostgreSQL + Express + Redis)
+
+1. **6 Rôles & Niveaux Admin `0..5`**:
+   - Rôles : `visitor`, `buyer`, `vendor`, `relay_operator`, `admin`, `super_admin`.
+   - Hiérarchie dynamique `admin_action_permissions` (`0` = pouvoir maximal `gil412615@gmail.com` / `super_admin`, `5` = accès admin le plus restreint).
+   - Règle d'héritage `user_level <= required_level` vérifiée côté serveur via `requireAdminAction(actionKey)`. Les actions `UPDATE_PERMISSION_MATRIX` et `CHANGE_USER_ROLE` restent strictement verrouillées au niveau `0`.
+2. **Contrôles Anti-IDOR Serveur Stricts**:
+   - `PATCH /api/orders/:orderId/fulfillment` : transitions filtrées par `canTransitionOrderFulfillment` (acheteur uniquement `cancelled` avant paiement ou `disputed` après expédition ; vendeur bloqué sur `delivered` si `deliveryMode === 'pickup'` ; opérateur relais limité à `pickup` payé/cod_confirmed).
+   - `POST /api/vendor/products` & `PATCH /api/vendor/products/:productId/archive` : vérification de propriété `shop.ownerUid === actor.uid`, `product.ownerUid === actor.uid` et `shop.status === 'active'`.
+   - `POST /api/vendor/payouts` : propriété de boutique + contrôle du solde disponible réel (`availableBalanceFcfa`).
+   - `POST /api/products/:productId/reviews` : exige au moins une commande livrée contenant le produit (`verifiedPurchase`) et 1 avis maximum par couple acheteur/produit.
+3. **Protection Sessions, Force-Brute & Minimisation PII**:
+   - Verrouillage progressif `423 Locked` après `3` échecs (`15 min`) puis `5+` échecs (`60 min`), révocation immédiate des jetons par `jti` sur `POST /api/auth/logout`, plafond de `2` sessions concurrentes pour `vendor` et `relay_operator`.
+   - Masquage du téléphone acheteur (`•••• XXXX`) et de l'adresse de retrait pour vendeurs et opérateurs relais (`minimizeOrderForVendor` / `minimizeOrderForRelay`).
+   - Signature HMAC-SHA256 et usage unique (`qr_used_at`) des QR codes de retrait sur `POST /api/relay/scan`.
+4. **Conformité APDP Bénin & Audit WORM Chaîné**:
+   - Self-service `GET /api/users/me/export` et `POST /api/users/me/anonymize` (révocation de session + préservation comptable légale des lignes `orders`).
+   - Journal `audit_logs` en append-only muni de `prev_hash` et `entry_hash` SHA-256 chaînés exportable via `GET /api/admin/audit-logs/export`.

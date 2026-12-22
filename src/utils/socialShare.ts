@@ -86,7 +86,7 @@ export async function renderInstagramStoryCanvas(
   // En-tête Goma
   ctx.fillStyle = '#1E1A16';
   ctx.font = '700 38px Georgia, serif';
-  ctx.fillText('GOMA — DELANO COLLECTION', 80, 128);
+  ctx.fillText('GOMA · MARKETPLACE BÉNIN', 80, 128);
 
   ctx.fillStyle = '#B4533C';
   ctx.font = '600 26px system-ui, -apple-system, sans-serif';

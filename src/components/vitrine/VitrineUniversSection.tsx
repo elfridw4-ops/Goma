@@ -44,7 +44,8 @@ export function VitrineUniversSection({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-border mb-12">
           <div className="max-w-xl">
             <p className="text-xs font-display font-semibold tracking-[0.06em] text-secondary mb-2">
-              Vitrine éditoriale · <span translate="no">Delano Collection</span>
+              Vitrine éditoriale <span translate="no">Goma</span> · Propulsée par{' '}
+              <span translate="no">Delano Collection</span>
             </p>
             <h2 className="font-display text-[clamp(1.75rem,3vw,2.45rem)] font-bold leading-[1.12] text-text-high [text-wrap:balance]">
               Une vitrine de caractère, une marketplace complète à portée de clic.

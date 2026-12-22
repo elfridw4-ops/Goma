@@ -1,5 +1,7 @@
 import 'dotenv/config';
+import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
 import fs from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
@@ -12,6 +14,20 @@ import { createFedaPayCheckoutSession } from './api/fedapay/checkout';
 import { verifyFedaPayTransaction } from './api/orders/verify';
 import { verifyFedaPayWebhookSignature } from './api/webhooks/fedapay';
 import { sendOrderConfirmationEmail } from './api/notifications/order-confirmation';
+import { serverEnv } from './backend/config/env';
+import { requireAuth, verifyBearerToken, type AuthenticatedRequest } from './backend/middleware/auth';
+import { createRateLimiter } from './backend/middleware/rateLimit';
+import { createMarketplaceRouter } from './backend/routes/marketplace';
+import {
+  FedaPayCheckoutBodySchema,
+  FedaPayVerifyBodySchema,
+  OrderConfirmationEmailBodySchema,
+  OrderSmsBodySchema,
+  ProductImageUploadBodySchema,
+} from './backend/schemas/apiSchemas';
+import { checkDatabaseHealth, getPgPool, hasPostgresConfigured } from './backend/services/db';
+import { previewStore } from './backend/services/previewStore';
+import { redisService } from './backend/services/redis';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -52,15 +68,72 @@ function buildDynamicSitemapXml(baseUrl: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
 }
 
+async function authenticateAnyBearer(
+  authHeader: string | string[] | undefined,
+): Promise<{ uid: string; email?: string } | null> {
+  const actor = await verifyBearerToken(authHeader);
+  if (actor) {
+    return { uid: actor.uid, email: actor.email };
+  }
+  const fb = await verifyFirebaseBearerToken(authHeader);
+  if (fb) {
+    return { uid: fb.uid, email: fb.email };
+  }
+  return null;
+}
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', true);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      frameguard: false,
+      crossOriginEmbedderPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
+
+  const allowedOrigins = new Set<string>([
+    ...serverEnv.allowedCorsOrigins,
+    ...(serverEnv.APP_URL && !serverEnv.APP_URL.startsWith('MY_')
+      ? [serverEnv.APP_URL.replace(/\/$/, '')]
+      : []),
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+  ]);
+
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        const normalized = origin.replace(/\/$/, '');
+        if (
+          allowedOrigins.has(normalized) ||
+          (serverEnv.NODE_ENV !== 'production' &&
+            (normalized.startsWith('http://localhost:') ||
+              normalized.startsWith('http://127.0.0.1:')))
+        ) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error('Origine CORS non autorisée.'));
+      },
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+    }),
+  );
 
   // Raw body webhook parser MUST be mounted BEFORE express.json() for HMAC verification
   app.post(
     '/api/webhooks/fedapay',
     express.raw({ type: 'application/json', limit: '1mb' }),
-    (req, res) => {
+    async (req, res) => {
       const secret = process.env.FEDAPAY_WEBHOOK_SECRET;
       if (!secret || secret.startsWith('MY_')) {
         res.status(503).json({
@@ -85,11 +158,41 @@ async function startServer() {
 
       try {
         const event = JSON.parse(rawBuf.toString('utf-8')) as {
+          id?: string;
           name?: string;
           entity?: { id?: string | number; status?: string };
         };
+        const txId = event.entity?.id ? String(event.entity.id) : '';
+        const lockKey = `fedapay-webhook:${event.id || txId || 'evt'}:${event.name || 'unknown'}`;
+        const firstProcess = await redisService.acquireIdempotencyLock(lockKey, 600);
+
+        if (
+          firstProcess &&
+          txId &&
+          event.entity?.status === 'approved'
+        ) {
+          if (hasPostgresConfigured()) {
+            await getPgPool().query(
+              `UPDATE orders SET payment_status = 'paid', updated_at = NOW()
+               WHERE fedapay_transaction_id = $1`,
+              [txId],
+            );
+          } else {
+            for (const [id, ord] of previewStore.orders.entries()) {
+              if (ord.fedapayTransactionId === txId) {
+                previewStore.orders.set(id, {
+                  ...ord,
+                  paymentStatus: 'paid',
+                  updatedAt: new Date().toISOString(),
+                });
+              }
+            }
+          }
+        }
+
         res.status(200).json({
           received: true,
+          deduplicated: !firstProcess,
           event: event.name ?? 'unknown',
           transactionId: event.entity?.id ?? null,
           status: event.entity?.status ?? null,
@@ -108,12 +211,28 @@ async function startServer() {
       req.headers['x-forwarded-host'] ?? req.get('host'),
     );
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'goma-delano-collection' });
+  const paymentLimiter = createRateLimiter({
+    bucket: 'payments',
+    maxRequests: 25,
+    windowSeconds: 60,
   });
 
-  app.post('/api/uploads/product-image', async (req, res) => {
-    const decoded = await verifyFirebaseBearerToken(req.headers.authorization);
+  app.get('/api/health', async (_req, res) => {
+    const dbHealth = await checkDatabaseHealth();
+    res.json({
+      ok: dbHealth.connected,
+      service: 'goma-marketplace',
+      runtime: `node-${process.version}`,
+      database: dbHealth,
+      redis: redisService.isConfigured() ? 'upstash' : 'memory-fallback',
+      auth: serverEnv.hasSupabase ? 'supabase-jwt-hybrid' : 'autonomous-jwt',
+    });
+  });
+
+  app.use('/api', createMarketplaceRouter());
+
+  app.post('/api/uploads/product-image', paymentLimiter, async (req, res) => {
+    const decoded = await authenticateAnyBearer(req.headers.authorization);
     if (!decoded) {
       res.status(401).json({
         error: 'Authentification requise pour téléverser une image produit.',
@@ -121,15 +240,17 @@ async function startServer() {
       return;
     }
 
-    const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
-    if (!dataUrl) {
-      res.status(400).json({ error: 'Données image manquantes.' });
+    const parsed = ProductImageUploadBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Données image manquantes.',
+      });
       return;
     }
 
     try {
       const result = await processProductImageUpload({
-        dataUrl,
+        dataUrl: parsed.data.dataUrl,
         uid: decoded.uid,
         publicRoot: path.resolve(__dirname, 'public'),
       });
@@ -142,30 +263,33 @@ async function startServer() {
     }
   });
 
-  app.post('/api/fedapay/checkout', async (req, res) => {
-    const decoded = await verifyFirebaseBearerToken(req.headers.authorization);
+  app.post('/api/fedapay/checkout', paymentLimiter, async (req, res) => {
+    const decoded = await authenticateAnyBearer(req.headers.authorization);
     if (!decoded) {
       res.status(401).json({ error: 'Authentification requise.' });
       return;
     }
 
-    const amountFcfa = Number(req.body?.amountFcfa);
-    const orderNumber =
-      typeof req.body?.orderNumber === 'string'
-        ? req.body.orderNumber.trim()
-        : '';
-    const customerName =
-      typeof req.body?.customerName === 'string'
-        ? req.body.customerName.trim()
-        : 'Client Goma';
-    const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
-    const callbackUrl =
-      typeof req.body?.callbackUrl === 'string'
-        ? req.body.callbackUrl.trim()
-        : undefined;
+    const parsed = FedaPayCheckoutBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error:
+          parsed.error.issues[0]?.message || 'Paramètres de paiement invalides.',
+      });
+      return;
+    }
 
-    if (!Number.isFinite(amountFcfa) || amountFcfa < 100 || !orderNumber) {
-      res.status(400).json({ error: 'Paramètres de paiement invalides.' });
+    const { amountFcfa, orderNumber, customerName, callbackUrl } = parsed.data;
+    const phone = parsed.data.phone || parsed.data.customerPhone || '';
+
+    const idemOk = await redisService.acquireIdempotencyLock(
+      `checkout:${decoded.uid}:${orderNumber}`,
+      120,
+    );
+    if (!idemOk) {
+      res.status(409).json({
+        error: 'Session de paiement déjà initiée pour cette commande.',
+      });
       return;
     }
 
@@ -173,7 +297,7 @@ async function startServer() {
       const result = await createFedaPayCheckoutSession({
         amountFcfa,
         orderNumber,
-        customerEmail: decoded.email,
+        customerEmail: parsed.data.customerEmail || decoded.email,
         customerName,
         phone,
         callbackUrl,
@@ -186,24 +310,21 @@ async function startServer() {
     }
   });
 
-  app.post('/api/orders/verify', async (req, res) => {
-    const decoded = await verifyFirebaseBearerToken(req.headers.authorization);
+  app.post('/api/orders/verify', paymentLimiter, async (req, res) => {
+    const decoded = await authenticateAnyBearer(req.headers.authorization);
     if (!decoded) {
       res.status(401).json({ error: 'Authentification requise.' });
       return;
     }
 
-    const transactionId =
-      typeof req.body?.transactionId === 'string'
-        ? req.body.transactionId.trim()
-        : '';
-    if (!transactionId) {
+    const parsed = FedaPayVerifyBodySchema.safeParse(req.body);
+    if (!parsed.success) {
       res.status(400).json({ error: 'Identifiant transactionId requis.' });
       return;
     }
 
     try {
-      const result = await verifyFedaPayTransaction(transactionId);
+      const result = await verifyFedaPayTransaction(parsed.data.transactionId);
       res.status(200).json(result);
     } catch (err) {
       res.status(502).json({
@@ -215,32 +336,53 @@ async function startServer() {
     }
   });
 
+  app.post(
+    '/api/orders/:orderId/mark-paid',
+    requireAuth,
+    async (req: AuthenticatedRequest, res) => {
+      const parsed = FedaPayVerifyBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'transactionId requis.' });
+        return;
+      }
+      const orderId = req.params.orderId;
+      if (hasPostgresConfigured()) {
+        await getPgPool().query(
+          `UPDATE orders SET payment_status = 'paid', fedapay_transaction_id = $2, updated_at = NOW()
+           WHERE id = $1 AND buyer_uid = $3`,
+          [orderId, parsed.data.transactionId, req.actor!.uid],
+        );
+      } else {
+        const order = previewStore.orders.get(orderId);
+        if (order && order.buyerUid === req.actor!.uid) {
+          previewStore.orders.set(orderId, {
+            ...order,
+            paymentStatus: 'paid',
+            fedapayTransactionId: parsed.data.transactionId,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      }
+      res.json({ ok: true });
+    },
+  );
+
   app.post('/api/notifications/order-confirmation', async (req, res) => {
-    const decoded = await verifyFirebaseBearerToken(req.headers.authorization);
+    const decoded = await authenticateAnyBearer(req.headers.authorization);
     if (!decoded) {
       res.status(401).json({ error: 'Authentification requise.' });
       return;
     }
 
-    const toEmail =
-      typeof req.body?.toEmail === 'string' && req.body.toEmail.includes('@')
-        ? req.body.toEmail.trim()
-        : decoded.email || '';
-    const orderNumber =
-      typeof req.body?.orderNumber === 'string'
-        ? req.body.orderNumber.trim()
-        : '';
-    const customerName =
-      typeof req.body?.customerName === 'string'
-        ? req.body.customerName.trim()
-        : 'Client Goma';
-    const totalFcfa = Number(req.body?.totalFcfa) || 0;
-    const city =
-      typeof req.body?.city === 'string' ? req.body.city.trim() : 'Cotonou';
-    const deliveryMode =
-      req.body?.deliveryMode === 'pickup' ? 'pickup' : 'delivery';
+    const parsed = OrderConfirmationEmailBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(200).json({ sent: false, skipped: true });
+      return;
+    }
 
-    if (!toEmail || !orderNumber) {
+    const toEmail =
+      parsed.data.toEmail || parsed.data.customerEmail || decoded.email || '';
+    if (!toEmail) {
       res.status(200).json({ sent: false, skipped: true });
       return;
     }
@@ -248,11 +390,11 @@ async function startServer() {
     try {
       const result = await sendOrderConfirmationEmail({
         toEmail,
-        orderNumber,
-        customerName,
-        totalFcfa,
-        city,
-        deliveryMode,
+        orderNumber: parsed.data.orderNumber,
+        customerName: parsed.data.customerName,
+        totalFcfa: parsed.data.totalFcfa,
+        city: parsed.data.city,
+        deliveryMode: parsed.data.deliveryMode,
       });
       res.status(200).json(result);
     } catch {
@@ -261,32 +403,29 @@ async function startServer() {
   });
 
   app.post('/api/notifications/order-sms', async (req, res) => {
-    const decoded = await verifyFirebaseBearerToken(req.headers.authorization);
+    const decoded = await authenticateAnyBearer(req.headers.authorization);
     if (!decoded) {
       res.status(401).json({ error: 'Authentification requise.' });
       return;
     }
 
-    const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
-    const orderNumber =
-      typeof req.body?.orderNumber === 'string'
-        ? req.body.orderNumber.trim()
-        : '';
-    const totalFcfa = Number(req.body?.totalFcfa) || 0;
-    const qrToken =
-      typeof req.body?.qrToken === 'string' && req.body.qrToken.trim()
-        ? req.body.qrToken.trim()
-        : `GOMA-QR-${orderNumber}`;
-    const deliveryMode =
-      req.body?.deliveryMode === 'pickup' ? 'Retrait point relais' : 'Livraison 48h';
-
-    if (!phone || !orderNumber) {
-      res.status(400).json({ error: 'Numéro de téléphone et numéro de commande requis.' });
+    const parsed = OrderSmsBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: 'Numéro de téléphone et numéro de commande requis.' });
       return;
     }
 
+    const { phone, orderNumber, totalFcfa } = parsed.data;
+    const qrToken = parsed.data.qrToken || `GOMA-QR-${orderNumber}`;
+    const deliveryMode =
+      parsed.data.deliveryMode === 'pickup'
+        ? 'Retrait point relais'
+        : 'Livraison 48h';
+
     const formattedTotal = `${Math.max(0, Math.round(totalFcfa)).toLocaleString('fr-FR')} F`;
-    const smsBody = `Goma Delano: Commande ${orderNumber} confirmee (${formattedTotal}). ${deliveryMode}. Code QR: ${qrToken}.`;
+    const smsBody = `Goma Marketplace: Commande ${orderNumber} confirmee (${formattedTotal}). ${deliveryMode}. Code QR: ${qrToken}.`;
 
     const apiKey = process.env.AFRICASTALKING_API_KEY?.trim();
     const username = process.env.AFRICASTALKING_USERNAME?.trim();
@@ -559,7 +698,7 @@ async function startServer() {
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(
-      `Serveur Goma — Delano Collection démarré sur http://0.0.0.0:${PORT}`,
+      `Serveur Goma (propulsé par Delano Collection) démarré sur http://0.0.0.0:${PORT}`,
     );
   });
 }

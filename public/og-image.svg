@@ -45,7 +45,7 @@
   </g>
 
   <!-- Eyebrow -->
-  <text x="80" y="210" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="600" fill="#C08A2E" letter-spacing="0.14em">DELANO COLLECTION · ATELIER &amp; FRIPERIE</text>
+  <text x="80" y="210" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="600" fill="#C08A2E" letter-spacing="0.14em">PROPULSÉ PAR DELANO COLLECTION · NEUF &amp; FRIPERIE</text>
 
   <!-- Main Headline -->
   <text x="80" y="280" font-family="'Bricolage Grotesque', sans-serif" font-size="56" font-weight="800" fill="#FDFCFB" letter-spacing="-0.03em">
@@ -57,7 +57,7 @@
 
   <!-- Tagline / Subtitle in Source Serif -->
   <text x="80" y="414" font-family="'Source Serif 4', Georgia, serif" font-size="22" font-weight="400" fill="#E7E2D9" fill-opacity="0.88">
-    Pièces neuves d’atelier, friperie 1er choix triée et conseil IA en FCFA — Cotonou &amp; Calavi en 48 h.
+    Pièces neuves d’atelier et friperie 1er choix triée en FCFA — Cotonou &amp; Calavi en 48 h.
   </text>
 
   <!-- Feature Pills / Badges -->
@@ -69,22 +69,15 @@
       <text x="38" y="29" font-family="'Bricolage Grotesque', sans-serif" font-size="14" font-weight="700" fill="#FDFCFB">Neuf &amp; Pièces Uniques</text>
     </g>
 
-    <!-- Badge 2: Conseil IA -->
-    <g transform="translate(226, 0)">
-      <rect width="220" height="46" rx="12" fill="#342821" stroke="#E7E2D9" stroke-width="1.5" stroke-opacity="0.2" />
-      <circle cx="24" cy="23" r="6" fill="#8A5A36" />
-      <text x="38" y="29" font-family="'Bricolage Grotesque', sans-serif" font-size="14" font-weight="700" fill="#FDFCFB">Conseiller IA Personnel</text>
-    </g>
-
-    <!-- Badge 3: Livraison 48h Bénin -->
-    <g transform="translate(462, 0)">
+    <!-- Badge 2: Livraison 48h Bénin -->
+    <g transform="translate(228, 0)">
       <rect width="240" height="46" rx="12" fill="#342821" stroke="#E7E2D9" stroke-width="1.5" stroke-opacity="0.2" />
       <circle cx="24" cy="23" r="6" fill="#C08A2E" />
       <text x="38" y="29" font-family="'Bricolage Grotesque', sans-serif" font-size="14" font-weight="700" fill="#FDFCFB">Livraison 48h Cotonou</text>
     </g>
 
-    <!-- Badge 4: Paiements -->
-    <g transform="translate(718, 0)">
+    <!-- Badge 3: Paiements -->
+    <g transform="translate(486, 0)">
       <rect width="260" height="46" rx="12" fill="#342821" stroke="#E7E2D9" stroke-width="1.5" stroke-opacity="0.2" />
       <circle cx="24" cy="23" r="6" fill="#22C55E" />
       <text x="38" y="29" font-family="'Bricolage Grotesque', sans-serif" font-size="14" font-weight="700" fill="#FDFCFB">MTN · Moov · À la livraison</text>

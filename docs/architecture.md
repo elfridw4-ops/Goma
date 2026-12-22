@@ -1,56 +1,59 @@
 # Architecture Technique — Goma (Delano Collection)
 
 ## Vue d'Ensemble
-Goma est une marketplace full-stack combinant une interface React 19 + TypeScript + Tailwind CSS v4 (PWA installable avec cache hors-ligne) avec un backend Express (`server.ts`) en local et des fonctions serverless Vercel (`/api/*`) en production. La persistance métier, les transactions de stock et le contrôle d'accès (RBAC) reposent sur Firebase Authentication et Cloud Firestore (`persistentLocalCache`) protégés par `firestore.rules`.
+Goma est une marketplace full-stack découplée associant un frontend **React 19 + TypeScript + Vite 8 + Tailwind CSS v4** (PWA installable hors-ligne, hébergée sur **Vercel**) à un backend **Node.js >= 22 LTS / Express + Zod** conteneurisé par **Docker** (hébergé sur **Railway**). La persistance transactionnelle, le RBAC 6 rôles (`visitor`, `buyer`, `vendor`, `relay_operator`, `admin`, `super_admin` + matrice dynamique `0..5`) et les requêtes spatiales Bénin reposent sur **PostgreSQL 16 + PostGIS** (**Supabase**), accélérés par **Upstash Redis** (cache catalogue & matrice RBAC, rate-limiting, révocation JWT `jti`, verrouillage anti-force-brute et idempotence FedaPay), avec authentification hybride **Supabase Auth (Google OAuth) / JWT HS256 autonome** et mode repli mémoire transparent lorsque `DATABASE_URL` est absente en prévisualisation.
 
-```
-Navigateur (React 19 / PWA Workbox / SDK Firebase + persistentLocalCache)
-   ├── Firestore Direct (Règles RBAC) : products, shops, reviews, orders (tx atomique), payouts, wishlists, dressing, users/private
-   ├── /api/uploads/product-image     -> Auth Bearer Firebase + compression WebP <= 110 Ko -> /uploads/products/
-   ├── /api/fedapay/checkout          -> Auth Bearer Firebase + FedaPay REST v1
-   ├── /api/orders/verify             -> Auth Bearer Firebase + FedaPay Transaction lookup
-   ├── /api/webhooks/fedapay          -> Signature HMAC-SHA256 (x-fedapay-signature)
-   ├── /api/notifications/order-conf. -> Auth Bearer Firebase + Resend API
-   └── /sitemap.xml & /api/render     -> SEO dynamique + Open Graph par produit
+```text
+Navigateur (React 19 / PWA Workbox / Supabase Auth + apiClient JWT en mémoire JS)
+   ├── GET  /api/banners, /api/products, /api/products/early-access, /api/shops, /api/relay-points/nearby
+   │        -> Validation Zod -> Cache Redis (Upstash) -> PostgreSQL 16 + PostGIS (ST_DWithin / ST_Distance)
+   ├── POST /api/auth/register, /api/auth/login, /api/auth/logout, GET /api/users/me/export, POST /api/users/me/anonymize
+   │        -> Lockout force-brute 423 -> scryptSync -> JWT HS256 + JTI révocable (ou Supabase JWT)
+   ├── POST /api/orders & POST /api/relay/scan
+   │        -> Transaction SQL PostgreSQL (SELECT ... FOR UPDATE) -> Décrément stock + QR HMAC usage unique + Fidélité + Audit chaîné SHA-256
+   ├── /api/vendor/*, /api/relay/* & /api/admin/*
+   │        -> Moteur RBAC (`backend/services/rbac.ts`), contrôle anti-IDOR, minimisation PII, matrice Admin dynamique 0..5
+   ├── /api/uploads/product-image     -> Auth Bearer + Zod + compression WebP <= 110 Ko -> /uploads/products/
+   ├── /api/fedapay/checkout          -> Idempotence Redis + FedaPay REST v1
+   ├── /api/orders/verify             -> Auth Bearer + FedaPay Transaction lookup
+   ├── /api/webhooks/fedapay          -> Signature HMAC-SHA256 (x-fedapay-signature) + Idempotence Redis
+   ├── /api/notifications/*           -> Auth Bearer + Resend API (email) / Africa's Talking (SMS)
+   └── /sitemap.xml & /api/render     -> SEO dynamique + Open Graph par produit (Vercel)
 ```
 
 ## Structure du Projet
 
 | Chemin | Rôle | Responsabilité | Ce qui casse s'il disparaît |
 |---|---|---|---|
-| `/src/App.tsx` | Routeur SPA & État global | Routage URL (`/`, `/market`, `/market/catalogue`, `/market/shop/:id`, etc.), listeners Firebase Auth/Firestore, checkout, panier, 404 produit | Toute la navigation et la coordination entre vues cessent |
+| `/Dockerfile`, `/.dockerignore`, `/docker-compose.yml` | Conteneurisation Node 22 & PostGIS local | Build multi-stage `node:22-alpine` pour Railway et pile PostgreSQL 16 + PostGIS locale | Déploiement Docker Railway et environnement DB local impossibles |
+| `/db/migrations/0001_init_postgis.sql`, `/db/migrations/0002_rbac_v1_matrix.sql` & `/db/seed.ts` | Schéma SQL PostGIS + RBAC V1 & Seed | Extensions `postgis`/`pgcrypto`, tables métiers, `admin_action_permissions`, `confusion_reports`, `subscriptions`, `loyalty_ledger`, `banners`, index `GIST`, RLS | Schéma relationnel RBAC V1 et données initiales absents |
+| `/backend/config/env.ts` | Configuration serveur validée | Validation Zod des variables d'environnement et configuration CORS/JWT/Supabase/Redis | Démarrage serveur sans validation centralisée |
+| `/backend/schemas/apiSchemas.ts` | Contrats Zod complets | Schémas stricts Auth, filtres catalogue/PostGIS, commandes atomiques, signalements, scan QR, matrice `0..5`, vendeur et admin | Absence de validation serveur sur les endpoints REST |
+| `/backend/services/rbac.ts` | Moteur RBAC V1 & Crypto pur | Matrice `0..5` héritée, anti-IDOR produit/commande, minimisation PII, signature QR HMAC, calcul solde vendeur, SHA-256 chaîné | Contrôles d'habilitation et minimisation PII inactifs |
+| `/backend/services/db.ts` & `/backend/services/previewStore.ts` | Couche PostgreSQL `pg` & repli preview | Pool PostgreSQL SSL, transactions `withPgTransaction`, constructeurs SQL PostGIS paramétrés et store mémoire si `DATABASE_URL` absente | Accès base de données et transactions atomiques rompus |
+| `/backend/services/redis.ts` & `/backend/middleware/rateLimit.ts` | Cache, Rate-Limit, JTI & Idempotence | Client Upstash Redis + repli TTL mémoire pour catalogue, verrouillage `423`, révocation `jti`, plafond sessions et verrous webhook/paiement | Dégradation performances, perte anti-force-brute et anti-rejeu |
+| `/backend/middleware/auth.ts` | Authentification Hybride & RBAC | Hachage `scryptSync`, JWT HS256 `jose` + `jti`, vérification JWT Supabase Auth, `requireAuth` / `requireRole` / `requireAdminAction` | Sécurité des endpoints authentifiés et RBAC rompue |
+| `/backend/routes/marketplace.ts` | Routeur REST Marketplace | Endpoints `/api/auth/*`, `/api/users/me/*`, `/api/banners`, `/api/products*`, `/api/orders*`, `/api/relay/*`, `/api/vendor/*`, `/api/admin/*` | Toute l'API métier devient inopérante |
+| `/server.ts` | Serveur Express unifié | Monte `helmet`, CORS, webhook raw FedaPay HMAC, `/api/health`, `createMarketplaceRouter()`, notifications, sitemap et Vite/dist | Serveur Express local et conteneur Docker Railway inopérants |
+| `/src/lib/supabase.ts` | Client Supabase Auth | Initialisation optionnelle `@supabase/supabase-js` pour Google OAuth côté navigateur | Connexion OAuth Google via Supabase désactivée |
+| `/src/services/apiClient.ts` | Client HTTP REST & Jeton | Conserve le JWT autonome strictement en mémoire JS (zéro `localStorage`), cible `VITE_API_URL` ou `/api` | Plus aucune communication navigateur <-> backend Express |
+| `/src/services/marketplaceService.ts` | Couche métier frontend | Remplace Firestore côté UI : sessions, catalogue, points relais, favoris, Dressing, commandes, vendeur et admin via `/api/*` | Écrans Marketplace privés d'appels API |
+| `/src/App.tsx` | Routeur SPA & État global | Routage URL (`/`, `/market`, `/market/catalogue`, `/market/shop/:id`, etc.), hydration Auth, checkout, panier, 404 produit | Toute la navigation et la coordination entre vues cessent |
 | `/src/types/marketplace.ts` | Modèles TypeScript | Définit `Product`, `ProductColor` (23 teintes), `Shop`, `OrderConfirmation`, `DressingProfile`, `UserSession`, `PayoutRequest` | Erreurs de compilation TypeScript globales |
-| `/src/lib/firebase.ts` | Initialisation Firebase | Initialise `app`, `auth`, `db` avec `persistentLocalCache` + `persistentMultipleTabManager` + `testConnection` | Perte de connexion à Firestore, cache offline et Google Sign-In |
-| `/src/services/firestoreMarketplace.ts` | Couche données Firestore | CRUD complet, transactions atomiques de commande, sync favoris & `dressing`, modération admin | Impossibilité de lire/écrire dans Firestore |
-| `/src/services/marketplaceStorage.ts` | Stockage local résilient | Panier navigateur, favoris invités et préférences locales hors-connexion | Perte du panier au rafraîchissement |
+| `/src/services/marketplaceStorage.ts` | Stockage local résilient | Panier navigateur, favoris invités et cache local hors-connexion | Perte du panier ou du mode offline |
 | `/src/utils/marketplaceLogic.ts` | Règles métier pures | Calcul frais livraison/retrait, filtrage multi-critères (`?color=`, `?size=`, `?near=`, `?dist=`), panier, URL search state | Erreurs de calcul et échec des tests unitaires |
-| `/src/utils/catalogHelpers.ts` | Moteurs commerciaux & couleurs | `PRODUCT_COLORS` (23 teintes), `getColorSwatchStyle`, `deriveProductColor`, `normalizeProduct`, `isProductNewArrival` (< 14j), `computeBestSellers` | Dysfonctionnement Nouveautés, Meilleures ventes & couleurs |
-| `/src/utils/colorDetection.ts` | Détection couleur `<canvas>` | Analyse pixel RGBA en pondérant ×3 la zone centrale, détection `Multicolore` si `>= 3` teintes chromatiques majeures | Fin de la suggestion auto couleur à l'upload vendeur |
-| `/src/utils/geoDistance.ts` | Proximité Bénin (Haversine) | Quartiers Bénin + calcul distance km vers boutiques / points relais | Tri et filtre « Près de chez moi » inopérants |
-| `/src/utils/ogMeta.ts` | Résolveur SEO / Open Graph | Résout titre, description et image absolue pour chaque route et variante `?img=` | Aperçus sociaux génériques/cassés et build `api/_ogMeta.mjs` en échec |
-| `/src/utils/imageUpload.ts` | Compression & upload client | Compresse WebP stricte (`<= 110 Ko`), extrait LQIP 20px, suggère couleur via `colorDetection.ts` et poste vers `/api/uploads/product-image` | Upload photo vendeur impossible |
-| `/src/utils/imageOptimization.ts` & `src/components/ResilientImage.tsx` | Images progressives WebP | Résout `/optimized/images/*-{400,800,1200}.webp` + LQIP + shimmer `.goma-skeleton-shimmer` | Dégradation des images et chargement sans squelette |
-| `/src/data/catalog.ts` | Catalogue de référence | 32 articles initiaux (couleurs explicites) + 3 boutiques vérifiées + chapitres Vitrine & bannières | Catalogue initial vide avant seed Firestore |
-| `/src/components/vitrine/*` & `HeroSection.tsx` & `ScrollytellingSection.tsx` | Vitrine `/` | En-tête vitrine, Hero, `#univers`, parcours `#parcours`, `#boutiques`, pied de page conversion | Page d'accueil vitrine inaccessible |
-| `/src/components/market/MarketHomeView.tsx` | Accueil Marketplace | Carrousel, catégories, Nouveautés (< 14j), Meilleures ventes réelles, 4 liens « Tout voir » | Page d'accueil marketplace indisponible |
-| `/src/components/market/MarketCatalogueView.tsx` | Catalogue filtrable | Filtres Neuf/Frip, Nouveautés, segment, tailles, nuancier 23 couleurs, budget FCFA, proximité GPS/quartier, recherche `#market-search`, tri | Parcours catalogue indisponible |
-| `/src/components/market/MarketBestSellersView.tsx` | Top 50 Meilleures Ventes | 9 périodes + plage personnalisée, bascule Qté / CA FCFA, évolution N-1, état vide propre | Page `/market/meilleures-ventes` absente |
-| `/src/components/market/ProductDetailView.tsx` | Fiche produit (PDP) | Galerie, pastille couleur, `ProductSharePanel`, simulateur Livraison/Retrait 0 F, alertes réappro, avis vérifiés | Fiches articles inaccessibles |
-| `/src/components/market/MarketCartView.tsx` | Panier & Checkout | Mode Livraison vs Retrait 0 F, validation, transaction atomique, QR code retrait & lien FedaPay | Passage de commande impossible |
-| `/src/components/market/MarketLoginView.tsx` | Connexion Google | Authentification Firebase Google Sign-In avec persistance et gestion d'erreurs | Impossible de s'authentifier |
-| `/src/components/market/MarketAccountView.tsx` | Espace Client « Mon Dressing » | Favoris (invité + sync), tailles préférées, alertes stock, récemment vus, Profil privé APDP, Commandes (annuler/litige), Devenir Vendeur | Gestion de compte & Dressing indisponibles |
-| `/src/components/market/MarketVendorView.tsx` | Espace Vendeur | KPIs, CRUD articles + multi-photos WebP + couleur auto-détectée ou manuelle + stock réel, expéditions, retraits Mobile Money | Gestion boutique vendeur impossible |
-| `/src/components/market/MarketAdminView.tsx` | Console Admin / Super Admin | Modération boutiques, produits, avis, commandes, retraits, rôles et journal d'audit | Modération et administration bloquées |
-| `/src/components/pwa/*` | Composants PWA | `OfflineIndicator`, `PWABanner`, `PWAInstallButton` | Perte des contrôles d'installation et statut réseau |
-| `/server.ts` | Serveur Express | Sert les endpoints `/api/*`, raw webhook HMAC, `/sitemap.xml`, uploads `/uploads/products/` et Vite middlewares | Serveur local `npm run dev` et `npm run start` cassés |
-| `/api/*.ts` | Fonctions Serverless Vercel | Endpoints autonomes pour Vercel (`render.ts`, `fedapay/*`, `uploads/*`, `notifications/*`, `assistant.ts` en HTTP `410`) | API en production Vercel inopérante |
-| `/firestore.rules` | Règles de sécurité Firestore | Contrôle RBAC, validation de schémas (dont 23 couleurs produit et collection `dressing`) et intégrité des transactions | Faille critique de sécurité base de données |
+| `/src/utils/catalogHelpers.ts` & `/src/utils/colorDetection.ts` | Moteurs commerciaux & couleurs | 23 teintes (`PRODUCT_COLORS`), Nouveautés (< 14j), Meilleures ventes réelles, détection pixel `<canvas>` | Dysfonctionnement Nouveautés, Meilleures ventes & couleurs |
+| `/src/utils/geoDistance.ts` | Proximité Bénin (Haversine) | Quartiers Bénin + repli distance km client quand hors-ligne | Tri « Près de chez moi » hors-ligne inopérant |
+| `/src/utils/ogMeta.ts` & `/api/render.ts` | Résolveur SEO / Open Graph | Résout titre, description et image absolue pour chaque route et variante `?img=` sur Vercel | Aperçus sociaux cassés |
+| `/src/utils/imageUpload.ts` & `/src/utils/imageOptimization.ts` | Images WebP & compression | Compresse WebP stricte (`<= 110 Ko`), extrait LQIP 20px, poste vers `/api/uploads/product-image` | Upload photo vendeur et rendu progressif impossibles |
+| `/src/components/market/*` & `/src/components/vitrine/*` & `/src/components/pwa/*` | Vues UI Vitrine, Marketplace & PWA | Parcours complet Acheteur, Mon Dressing, Login dual (Email/MDP + Google Supabase), Vendeur, Admin et PWA offline | Interface utilisateur inaccessible |
 
 ## Flux Applicatifs & API
-- **Checkout atomique** : `MarketCartView` -> `App.handleCompleteOrder` -> `firebaseMarketplaceService.placeAtomicOrder` (`runTransaction`: vérifie stock & statut puis décrémente et crée `orders/{id}`) -> optionnel `POST /api/fedapay/checkout` -> non-bloquant `POST /api/notifications/order-confirmation`.
-- **Upload d'image & Détection couleur** : Sélection fichier -> `compressAndUploadProductImageWithMeta` (`<canvas>` WebP `<= 110 Ko` + LQIP 20px + échantillon `64×64` via `detectDominantColorFromRgba`) -> pré-remplissage intelligent de `#v-color` dans `MarketVendorView` -> `POST /api/uploads/product-image` (Bearer `<Firebase ID Token>` -> écriture `public/uploads/products/` ou repli DataURL compressé).
+- **Checkout atomique SQL** : `MarketCartView` -> `App.handleCompleteOrder` -> `marketplaceService.placeAtomicOrder` -> `POST /api/orders` (validation `PlaceOrderSchema` -> transaction SQL `SELECT ... FOR UPDATE` vérifiant stock et statut, décrémentant `stock_count`, insérant `orders` + `order_items` + `audit_logs`, invalidant le cache Redis) -> optionnel `POST /api/fedapay/checkout` (verrou idempotence Redis) -> non-bloquant `POST /api/notifications/order-confirmation`.
+- **Proximité Géographique PostGIS** : `GET /api/relay-points/nearby?lat=...&lng=...&radiusKm=...` et `GET /api/products?lat=...&lng=...&dist=...` exécutent `ST_DWithin` et `ST_Distance` sur colonnes `GEOGRAPHY(Point, 4326)` indexées `GIST` dans Supabase/PostgreSQL (avec repli Haversine en mode preview mémoire).
+- **Upload d'image & Détection couleur** : Sélection fichier -> `compressAndUploadProductImageWithMeta` (`<canvas>` WebP `<= 110 Ko` + LQIP 20px + échantillon `64×64` via `detectDominantColorFromRgba`) -> pré-remplissage intelligent de `#v-color` -> `POST /api/uploads/product-image` (Bearer JWT Supabase ou autonome -> écriture `public/uploads/products/`).
 
 ## Systèmes Spécialisés
-- **Système de paiement** : FedaPay REST v1 (`sandbox` ou `live`) + vérification de signature webhook HMAC-SHA256 via `crypto.timingSafeEqual`.
-- **Système de notifications** : Resend REST API avec échappement HTML strict sur les données utilisateur.
-- **PWA & Cache Offline** : Service Worker `vite-plugin-pwa` (Workbox précache jusqu'à 6 MiB, runtime caching `StaleWhileRevalidate` images `/src/assets/`, `/optimized/`, `/uploads/` jusqu'à 300 entrées / 30 jours) couplé à Firestore `persistentLocalCache`.
+- **Paiement FedaPay & Idempotence** : FedaPay REST v1 (`sandbox` ou `live`), signature webhook HMAC-SHA256 via `crypto.timingSafeEqual` et verrou d'idempotence Redis (`SET NX EX`) anti-double traitement.
+- **Notifications E-mail & SMS** : Resend REST API (échappement HTML strict) et Africa's Talking SMS (`/api/notifications/order-sms`) avec mode preview sans erreur si clés absentes.
+- **PWA & Cache Offline** : Service Worker `vite-plugin-pwa` (Workbox précache `<= 6 MiB`, runtime caching `StaleWhileRevalidate` images jusqu'à 300 entrées / 30 jours) couplé au cache local résilient `marketplaceStorage`.

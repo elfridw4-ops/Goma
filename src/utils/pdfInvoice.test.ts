@@ -10,7 +10,7 @@ test('buildOrderInvoicePdfBytes outputs valid PDF 1.4 structure with FCFA totals
     customerName: 'Amina Tossou',
     phone: '+229 97 45 21 10',
     city: 'Cotonou',
-    address: 'Point Relais Delano Haie Vive (Cotonou)',
+    address: 'Point Relais Goma Haie Vive (Cotonou)',
     deliveryMode: 'pickup',
     paymentMethod: 'mtn_money',
     paymentStatus: 'paid',
@@ -31,7 +31,7 @@ test('buildOrderInvoicePdfBytes outputs valid PDF 1.4 structure with FCFA totals
         selectedSize: 'M',
         quantity: 1,
         isUniquePiece: false,
-        shopName: 'Maison Delano',
+        shopName: 'Atelier Haie Vive',
         maxStock: 5,
       },
       {

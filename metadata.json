@@ -1,6 +1,6 @@
 {
   "name": "Goma — Delano Collection",
-  "description": "DELANO COLLECTION, votre marketplace de vêtements et accessoires neufs et friperie au Bénin.",
+  "description": "Goma, marketplace béninoise de vêtements et accessoires neufs d’atelier et friperie 1er choix, propulsée par Delano Collection.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

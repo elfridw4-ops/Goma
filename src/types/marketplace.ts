@@ -66,9 +66,17 @@ export type PaymentMethod = 'mtn_money' | 'moov_money' | 'cod' | 'card';
 
 export type DeliveryMode = 'delivery' | 'pickup';
 
-export type UserRole = 'visitor' | 'buyer' | 'vendor' | 'admin' | 'super_admin';
+export type UserRole =
+  | 'visitor'
+  | 'buyer'
+  | 'vendor'
+  | 'relay_operator'
+  | 'admin'
+  | 'super_admin';
 
-export type AccountStatus = 'active' | 'suspended';
+export type AdminPermissionLevel = 0 | 1 | 2 | 3 | 4 | 5;
+
+export type AccountStatus = 'active' | 'suspended' | 'anonymized';
 
 export type ShopStatus =
   | 'pending_verification'
@@ -149,6 +157,7 @@ export interface ProductReview {
   rating: number;
   comment: string;
   date: string;
+  verifiedPurchase?: boolean;
   status?: 'visible' | 'hidden';
   createdAt?: string;
 }
@@ -193,6 +202,8 @@ export interface Product {
   isNewArrival: boolean;
   isBestSeller: boolean;
   status?: ProductStatus;
+  isEarlyAccess?: boolean;
+  premiumDiscountPct?: number;
   images: string[];
   imageBlurMap?: Record<string, string>;
   description: string;
@@ -231,6 +242,10 @@ export interface UserSession {
   address?: string;
   provider: 'google' | 'email' | 'phone';
   role: Exclude<UserRole, 'visitor'>;
+  permissionLevel?: AdminPermissionLevel;
+  isPremium?: boolean;
+  loyaltyPoints?: number;
+  relayPointId?: string;
   status: AccountStatus;
   shopId?: string;
   rememberMe: boolean;
@@ -244,6 +259,7 @@ export interface CheckoutFormValues {
   address: string;
   deliveryMode: DeliveryMode;
   paymentMethod: PaymentMethod;
+  pickupPointId?: string;
 }
 
 export interface OrderConfirmation {
@@ -257,16 +273,20 @@ export interface OrderConfirmation {
   city: string;
   address: string;
   deliveryMode?: DeliveryMode;
+  pickupPointId?: string;
   paymentMethod: PaymentMethod;
   paymentStatus?: PaymentStatus;
   fulfillmentStatus?: FulfillmentStatus;
   fedapayTransactionId?: string;
   qrToken?: string;
+  qrUsedAt?: string;
   smsPreview?: string;
   smsSent?: boolean;
   subtotalFcfa: number;
+  premiumDiscountFcfa?: number;
   shippingFcfa: number;
   totalFcfa: number;
+  loyaltyPointsEarned?: number;
   itemCount: number;
   estimatedDelivery: string;
   createdAt: string;
@@ -291,10 +311,80 @@ export interface AuditLogEntry {
   id: string;
   actorUid: string;
   actorRole: string;
+  actorIp?: string;
   action: string;
   targetCollection?: string;
   targetId?: string;
   details?: string;
+  prevHash?: string;
+  entryHash?: string;
+  createdAt: string;
+}
+
+export interface AdminPermissionRule {
+  actionKey: string;
+  label: string;
+  description: string;
+  requiredLevel: AdminPermissionLevel;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+export interface ConfusionReport {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  productId: string;
+  productName: string;
+  buyerUid: string;
+  shopId?: string;
+  message: string;
+  status: 'open' | 'acknowledged' | 'resolved';
+  vendorReply?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface BannerItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  targetUrl: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface VendorStatsSummary {
+  totalProducts: number;
+  publishedProducts: number;
+  lowStockProducts: number;
+  outOfStockProducts: number;
+  totalOrders: number;
+  grossRevenueFcfa: number;
+  deliveredRevenueFcfa: number;
+  pendingPayoutsFcfa: number;
+  availableBalanceFcfa: number;
+  openReportsCount: number;
+}
+
+export interface SubscriptionStatus {
+  uid?: string;
+  active: boolean;
+  status?: 'active' | 'cancelled' | 'expired';
+  planName: string;
+  priceFcfa: number;
+  startedAt?: string;
+  expiresAt?: string;
+  cancelledAt?: string;
+}
+
+export interface LoyaltyEntry {
+  id: string;
+  uid: string;
+  orderId?: string;
+  pointsDelta: number;
+  reason: string;
   createdAt: string;
 }
 

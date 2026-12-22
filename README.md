@@ -6,29 +6,32 @@ Marketplace béninoise dédiée à la mode **Neuf d’atelier** et **Friperie pr
 
 ## Aperçu des fonctionnalités
 
-- **Vitrine & Marketplace (`/`, `/market`, `/market/catalogue`, `/market/shop/:shopId`)** : vitrine éditoriale (`#univers`, `#parcours`, `#boutiques`), bascule **Neuf / Frip**, filtres multi-critères (*Homme, Femme, Chaussure, Sacs, Bijoux, Enfant, Accessoires*), tailles, **nuancier multicolore à 23 teintes**, budget FCFA, proximité quartier Bénin / GPS (distance Haversine) et mode **Nouveautés (14 jours)**.
+- **Vitrine & Marketplace (`/`, `/market`, `/market/catalogue`, `/market/shop/:shopId`)** : vitrine éditoriale (`#univers`, `#parcours`, `#boutiques`), bascule **Neuf / Frip**, filtres multi-critères (*Homme, Femme, Chaussure, Sacs, Bijoux, Enfant, Accessoires*), tailles, **nuancier multicolore à 23 teintes**, budget FCFA, proximité quartier Bénin / GPS (requêtes spatiales PostGIS `ST_DWithin` / `ST_Distance` et calcul Haversine) et mode **Nouveautés (14 jours)**.
 - **Meilleures ventes (`/market/meilleures-ventes`)** : classement Top 50 calculé exclusivement à partir des commandes valides avec filtres temporels, bascule quantité / chiffre d’affaires FCFA et évolution N-1.
-- **Fiches produits & Livraison Bénin (`/market/product/:id`)** : stock temps réel, simulateur **Livraison à domicile** (`1 000 F` à Cotonou/Calavi, offerte dès `25 000 F`) ou **Retrait gratuit en boutique (`0 F`)**, avis acheteurs authentifiés, partage social natif (`ProductSharePanel`) et Open Graph dynamique par image (`?img=`).
-- **Panier & Paiement atomique (`/market/cart`)** : réservation atomique du stock via transaction Firestore, règlement à la livraison ou redirection sécurisée FedaPay, confirmation non bloquante par e-mail.
-- **Authentification, Mon Dressing & Rôles RBAC (`/market/login`, `/market/account`, `/market/vendor`, `/admin`)** : connexion Firebase Auth (Google), Mon Dressing (favoris synchronisés, tailles préférées, alertes réapprovisionnement, récemment vus), suivi/annulation/litige de commandes, demande d’ouverture boutique vendeur, tableau de bord vendeur avec **détection pixel `<canvas>` de couleur dominante à l’import photo**, et console d’administration.
-- **PWA & Accès hors-ligne total** : Service Worker Workbox (`vite-plugin-pwa`, précache shell + WebP sans bloat `og/`, `ignoreVary` & préchauffage automatique dès l’activation sur toutes les routes `/` et `/market/*`), persistance Firestore multi-onglets (`persistentLocalCache` + bascule automatique `disableNetwork`/`enableNetwork`), repli session/catalogue en cache local (`marketplaceRepository`) et indicateur hors-ligne présent sur toute la plateforme.
+- **Fiches produits & Livraison Bénin (`/market/product/:id`)** : stock temps réel, simulateur **Livraison à domicile** (`1 000 F` à Cotonou/Calavi, offerte dès `25 000 F`) ou **Retrait gratuit en boutique (`0 F`)**, points relais triés par proximité, avis acheteurs authentifiés, partage social natif (`ProductSharePanel`) et Open Graph dynamique par image (`?img=`).
+- **Panier & Paiement atomique (`/market/cart`)** : réservation atomique du stock via transaction SQL PostgreSQL (`SELECT ... FOR UPDATE`), règlement à la livraison ou redirection sécurisée FedaPay avec verrous d’idempotence Redis, confirmation non bloquante par e-mail/SMS.
+- **Authentification, Mon Dressing & RBAC V1 6 rôles (`/market/login`, `/market/account`, `/market/vendor`, `/admin`)** : authentification hybride **Supabase Auth (Google OAuth) & JWT HS256 autonome** (`scryptSync` + `jose`, jeton en mémoire client, révocation `jti` à la déconnexion, verrouillage progressif anti-force-brute `423 Locked`), Mon Dressing (favoris, tailles, alertes réapprovisionnement, fidélité, **Goma Privilège**, export JSON/anonymisation APDP, signalement de confusion), tableau de bord vendeur avec **détection pixel `<canvas>` de couleur dominante**, solde disponible réel, onglet Point Relais QR (`relay_operator`) et console d’administration pilotée par une matrice dynamique de niveaux `0` à `5` avec journal d’audit chaîné SHA-256.
+- **PWA & Accès hors-ligne total** : Service Worker Workbox (`vite-plugin-pwa`, précache shell + WebP sans bloat `og/`, `ignoreVary` & préchauffage automatique dès l’activation sur toutes les routes `/` et `/market/*`), repli session/catalogue en cache local (`marketplaceRepository`) et indicateur hors-ligne présent sur toute la plateforme.
 
 ---
 
 ## Stack technique
 
-- **Front-end** : React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide Icons, Motion, `vite-plugin-pwa`.
-- **Back-end & Serverless** : Express (`server.ts`) en développement/Node, fonctions Vercel (`/api/*`) en production.
-- **Base de données & Auth** : Firebase Authentication + Cloud Firestore (`persistentLocalCache`) avec règles de sécurité RBAC (`firestore.rules`).
-- **Paiements & Notifications** : FedaPay REST v1 (checkout, vérification, webhook HMAC-SHA256) et Resend (optionnel).
+- **Front-end (Vercel)** : React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide Icons, Motion, `vite-plugin-pwa`, `@supabase/supabase-js`.
+- **Back-end (Docker / Railway)** : Node.js `>= 22 LTS`, Express 4, TypeScript, Zod (`backend/schemas/apiSchemas.ts`), Helmet, CORS allowlistée.
+- **Base de données (Supabase)** : PostgreSQL 16 + PostGIS (`pg` natif paramétré, migrations `db/migrations/0001_init_postgis.sql` & `0002_rbac_v1_matrix.sql`, index spatiaux `GIST`, RLS). Repli mémoire automatique en prévisualisation sans `DATABASE_URL`.
+- **Cache, Rate-Limiting & Idempotence (Upstash)** : Redis (`@upstash/redis`) avec repli TTL mémoire locale.
+- **Authentification** : Hybride **Supabase Auth** (Google OAuth / JWT vérifié côté serveur) + **JWT HS256 autonome** (`jose`, `scryptSync` + `timingSafeEqual`, révocation `jti` & plafond de sessions concurrentes).
+- **Paiements & Notifications** : FedaPay REST v1 (checkout, vérification, webhook HMAC-SHA256), Resend (e-mails) et Africa’s Talking (SMS, optionnel).
 
 ---
 
 ## Démarrage rapide
 
 ### Prérequis
-- Node.js `>= 20.0.0`
+- Node.js `>= 22.0.0`
 - npm
+- Optionnel en local : Docker (`docker-compose.yml` fournit PostgreSQL 16 + PostGIS prêt à l’emploi)
 
 ### Installation et lancement
 
@@ -40,6 +43,13 @@ npm run dev
 
 L’application démarre sur `http://localhost:3000`.
 
+### Base de données locale (PostgreSQL 16 + PostGIS)
+
+```bash
+docker compose up -d
+npm run db:seed
+```
+
 ### Scripts disponibles
 
 | Script | Rôle |
@@ -47,24 +57,34 @@ L’application démarre sur `http://localhost:3000`.
 | `npm run dev` | Démarre le serveur Express + middleware Vite sur le port 3000 |
 | `npm run lint` | Vérifie le typage TypeScript (`tsc --noEmit`) |
 | `npm run build` | Optimise les images WebP + LQIP, génère `api/_ogMeta.mjs`, `dist/` et la PWA |
+| `npm run build:server` | Compile le serveur Node.js/Express dans `dist-server/server.mjs` (Docker / Railway) |
 | `npm run start` | Démarre l’application Node en production |
+| `npm run db:seed` | Applique les migrations SQL PostGIS + RBAC et amorce boutiques, points relais, matrice 0–5 et produits |
+| `npm test` | Exécute l’ensemble de la suite unitaire (`tsx --test`) |
 
 ### Tests
 
 ```bash
-npx --yes tsx --test src/utils/marketplaceLogic.test.ts src/utils/ogMeta.test.ts firestore.rules.test.ts
+npm test
 ```
 
 ---
 
 ## Endpoints API principaux
 
-- `GET /api/health` : vérification de disponibilité du service.
-- `POST /api/uploads/product-image` : téléversement authentifié d’image produit (WebP/JPEG/PNG compressée `<= 110 Ko` vers `/uploads/products/`).
-- `POST /api/fedapay/checkout` : création de session de paiement FedaPay (authentifiée).
-- `POST /api/orders/verify` : vérification de statut d’une transaction FedaPay (authentifiée).
-- `POST /api/webhooks/fedapay` : réception et vérification HMAC-SHA256 des événements FedaPay.
-- `POST /api/notifications/order-confirmation` : envoi de confirmation de commande par e-mail (authentifiée).
+- `GET /api/health` : état du service, runtime Node, connectivité PostgreSQL/PostGIS, Redis et mode Auth.
+- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PUT /api/auth/profile` : inscription/connexion JWT autonome (verrouillage force-brute `423`, révocation `jti`), profil APDP.
+- `GET /api/users/me/export`, `POST /api/users/me/anonymize`, `GET/POST/DELETE /api/subscriptions*`, `GET /api/loyalty/mine` : portabilité/effacement APDP, abonnement Goma Privilège et points fidélité.
+- `GET /api/banners`, `GET /api/products`, `GET /api/products/early-access`, `GET /api/shops`, `GET /api/relay-points/nearby` : bannières publiques, catalogue filtré SQL + ventes privées Privilège et proximité PostGIS (`ST_DWithin` / `ST_Distance`), cachés sous Redis.
+- `GET /api/products/:productId/reviews`, `POST /api/products/:productId/reviews` : avis réservés aux acheteurs livrés (`verified_purchase`, max 1 avis/produit).
+- `POST /api/wishlist/sync`, `PUT /api/wishlist`, `PUT /api/dressing`, `POST /api/dressing/sync` : synchronisation favoris & profil Mon Dressing.
+- `GET /api/orders/mine`, `POST /api/orders`, `PATCH /api/orders/:orderId/fulfillment`, `POST /api/orders/:orderId/reports`, `POST /api/orders/:orderId/mark-paid` : commandes, annulations/litiges anti-IDOR, signalements confusion et décrémentation atomique SQL `FOR UPDATE`.
+- `GET /api/relay/orders`, `POST /api/relay/scan` : file Point Relais minimisée et validation à usage unique des QR HMAC (`relay_operator`).
+- `POST /api/vendor/apply`, `GET /api/vendor/stats`, `GET /api/vendor/orders`, `GET /api/vendor/reports`, `PATCH /api/reports/:reportId/reply`, `POST /api/vendor/products`, `PATCH /api/vendor/products/:productId/archive`, `GET /api/vendor/payouts`, `POST /api/vendor/payouts` : gestion boutique vendeur avec vérification d’ownership et solde disponible.
+- `GET /api/admin/overview`, `GET/PATCH /api/admin/permissions*`, `POST /api/admin/users/:uid/anonymize`, `GET /api/admin/audit-logs/export`, `POST/DELETE /api/admin/banners*`, `PATCH /api/admin/shops/:shopId/status`, `PATCH /api/admin/payouts/:payoutId`, `PATCH /api/admin/users/:uid/status`, `PATCH /api/admin/users/:uid/role`, `PATCH /api/admin/orders/:orderId`, `PATCH /api/admin/products/:productId/reviews/:reviewId` : console RBAC Admin / Super Admin à matrice dynamique `0..5` et audit WORM chaîné SHA-256.
+- `POST /api/uploads/product-image` : téléversement authentifié d’image produit (WebP/JPEG/PNG `<= 110 Ko`).
+- `POST /api/fedapay/checkout`, `POST /api/orders/verify`, `POST /api/webhooks/fedapay` : paiement FedaPay avec idempotence Redis et signature HMAC-SHA256.
+- `POST /api/notifications/order-confirmation`, `POST /api/notifications/order-sms` : notifications e-mail Resend et SMS Africa’s Talking.
 - `GET /sitemap.xml` : génération dynamique du plan de site SEO.
 - *(Retiré en V1)* `POST /api/assistant` et route `/market/assistant` : endpoint répondeur HTTP `410 Gone`, route SPA redirigée vers `/market`.
 
@@ -72,4 +92,4 @@ npx --yes tsx --test src/utils/marketplaceLogic.test.ts src/utils/ogMeta.test.ts
 
 ## Documentation détaillée
 
-La documentation technique, graphique et opérationnelle complète est maintenue dans le dossier `docs/` (`charte_graphique.md`, `architecture.md`, `cahier_des_charges.md`, `decisions_log.md`, `tasks_tracking.md`, `seo.md`, `known_limitations.md`, `project_handover.md`, `todo_before_production.md`).
+La documentation technique, graphique et opérationnelle complète est maintenue dans le dossier `docs/` (`charte_graphique.md`, `architecture.md`, `cahier_des_charges.md`, `decisions_log.md`, `tasks_tracking.md`, `deployment_guide.md`, `environment_variables.md`, `seo.md`, `known_limitations.md`, `project_handover.md`, `todo_before_production.md`).

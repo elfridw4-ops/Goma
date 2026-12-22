@@ -37,9 +37,9 @@ test('walking duration and distance formatters use non-breaking spaces and clean
 });
 
 test('getProductRelayPoint & computeWalkingRouteSummary resolve Benin pickup relay points', () => {
-  const delanoProd = INITIAL_PRODUCTS.find((p) => p.shopId === 'shop-delano-cotonou')!;
-  const relay = getProductRelayPoint(delanoProd, INITIAL_SHOPS);
-  assert.equal(relay.id, 'relay-delano-haie-vive');
+  const haieViveProd = INITIAL_PRODUCTS.find((p) => p.shopId === 'shop-atelier-haie-vive')!;
+  const relay = getProductRelayPoint(haieViveProd, INITIAL_SHOPS);
+  assert.equal(relay.id, 'relay-goma-haie-vive');
   assert.equal(relay.city, 'Cotonou');
 
   const haieVive = BENIN_DISTRICTS.find((d) => d.id === 'haie-vive')!;

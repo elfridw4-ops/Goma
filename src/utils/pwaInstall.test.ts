@@ -12,7 +12,7 @@ test('site.webmanifest and manifest.json exist and contain required PWA install 
   assert.ok(fs.existsSync(manifestJsonPath), 'public/manifest.json must exist');
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-  assert.equal(manifest.name, 'Goma — Delano Collection');
+  assert.equal(manifest.name, 'Goma · Marketplace Bénin');
   assert.equal(manifest.short_name, 'Goma');
   assert.equal(manifest.start_url, '/');
   assert.equal(manifest.display, 'standalone');

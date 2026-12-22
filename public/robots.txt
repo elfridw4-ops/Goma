@@ -1,4 +1,4 @@
-# Robots.txt for Goma — Delano Collection
+# Robots.txt for Goma · Marketplace Bénin (propulsé par Delano Collection)
 # https://goma-nine.vercel.app
 
 # AI Crawlers & Answer Engines (GEO - Generative Engine Optimization)

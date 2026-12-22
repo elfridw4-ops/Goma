@@ -16,7 +16,7 @@ export function VitrineMaisonsSection({
 }: VitrineMaisonsSectionProps) {
   const visibleShops = shops.slice(0, 3);
   const flagshipShop =
-    visibleShops.find((s) => s.id === 'shop-delano-cotonou') ?? visibleShops[0];
+    visibleShops.find((s) => s.id === 'shop-atelier-haie-vive') ?? visibleShops[0];
   const partnerShops = visibleShops.filter((s) => s.id !== flagshipShop?.id);
 
   const findQuote = (shopId: string) =>

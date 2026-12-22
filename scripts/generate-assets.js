@@ -111,6 +111,16 @@ server.listen(3099, '127.0.0.1', () => {
     fs.copyFileSync(fav32, favIco);
   }
 
+  // Create og-image.jpg (1200x630 progressive JPEG for WhatsApp/Facebook/Twitter OG tags)
+  const ogPng = path.join(publicDir, 'og-image.png');
+  const ogJpg = path.join(publicDir, 'og-image.jpg');
+  try {
+    execFileSync('convert', [ogPng, '-quality', '90', '-interlace', 'Plane', ogJpg]);
+    console.log('Created og-image.jpg successfully');
+  } catch (err) {
+    console.warn('Could not generate og-image.jpg with convert:', err);
+  }
+
   server.close(() => {
     console.log('All PWA and social assets rendered.');
   });

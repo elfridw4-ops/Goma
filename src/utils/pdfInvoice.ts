@@ -59,7 +59,7 @@ export function buildOrderInvoicePdfBytes(order: OrderConfirmation): Uint8Array 
   lines.push('0.96 0.94 0.91 rg 36 735 523 72 re f');
   lines.push('0.71 0.33 0.24 RG 1.2 w 36 735 m 559 735 l S');
 
-  pushText(50, 782, 18, 'F2', 'GOMA — DELANO COLLECTION', 0.07);
+  pushText(50, 782, 18, 'F2', 'GOMA · MARKETPLACE BÉNIN', 0.07);
   pushText(50, 762, 10, 'F1', 'FACTURE CLIENT OFFICIELLE · MARKETPLACE BÉNIN', 0.35);
   pushText(395, 782, 11, 'F2', `N° ${order.orderNumber}`, 0.07);
   const formattedDate = new Date(order.createdAt || Date.now()).toLocaleDateString('fr-FR');
@@ -217,7 +217,7 @@ export function buildOrderInvoicePdfBytes(order: OrderConfirmation): Uint8Array 
     53,
     8.5,
     'F1',
-    'Goma Marketplace · Delano Collection · Cotonou & Abomey-Calavi, Bénin · contact@goma-collection.bj',
+    'Goma Marketplace (propulsé par Delano Collection) · Cotonou & Calavi, Bénin · contact@goma.bj',
     0.45,
   );
 

@@ -173,5 +173,76 @@ L'ensemble du plan de correction validé (`P0` à `P4`) a été exécuté de fa�
     - Visite Mon Dressing visiteur (`/market/account`) : onglet `Favoris` sans mention « Alertes », section « Alertes de réapprovisionnement » absente.
   - **Compilation & Lint** : vérification conjointe réussie avec 0 erreur.
 
+---
 
+## 10. Mise à jour `2026-12-07` — Enregistrement de la Stack Technique Définitive & Plan de Migration (EN ATTENTE DE VALIDATION)
 
+- **Instruction utilisateur** : Définition officielle de la stack définitive (`React >= 18 + TypeScript + Vite` sur **Vercel**, `Node.js >= 22 LTS / Express + TypeScript + Zod` en conteneurs **Docker** sur **Railway ou Render**, `PostgreSQL 16 + PostGIS` sur **Supabase ou Railway**, `Redis` sur **Upstash**).
+- **Application des protocoles (`P-BLOQUANTS.md §PLAN`, `§DEPS`, `§DOCS`)** :
+  - Génération du plan d'action détaillé et des arbitrages dans `plans/PLAN_2026-12-07_migration-stack-definitive.md`.
+  - Enregistrement architectural dans `docs/decisions_log.md` (`ADR-010`) et `docs/tasks_tracking.md`.
+  - **ARRÊT CONFORME AU PROTOCOLE** : Aucune modification de code ni ajout de dépendance critique (`zod`, `pg`, `@upstash/redis`) ou suppression Firestore n'est lancé avant validation explicite et arbitrages de l'utilisateur (PostgreSQL Supabase vs Railway, Backend Railway vs Render, Auth Firebase JWT vs Supabase Auth).
+
+---
+
+## 11. Mise à jour `2026-12-07` — Retrait de la Mention IA sur la Bannière Open Graph (`og-image`)
+
+- **Demande utilisateur** : Retirer la mention IA sur la bannière sociale `og-image`.
+- **Modifications appliquées** :
+  - `public/og-image.svg` : suppression de « et conseil IA » dans le sous-titre et suppression du badge « Conseiller IA Personnel » (réalignement des 3 badges restants : *Neuf & Pièces Uniques*, *Livraison 48h Cotonou*, *MTN · Moov · À la livraison*).
+  - `scripts/generate-assets.js` : ajout de la conversion JPEG progressive vers `public/og-image.jpg`.
+  - Régénération et vérification visuelle des rendus `public/og-image.png` et `public/og-image.jpg` (`1200×630`).
+
+---
+
+## 12. Mise à jour `2026-12-19` — Exécution Complète de la Migration vers la Stack Définitive
+
+- **Arbitrages validés par l'utilisateur** :
+  - **PostgreSQL 16 + PostGIS** : Supabase (`pg` natif paramétré).
+  - **Backend Docker (`Node >= 22 LTS` + Express + Zod)** : Railway (`Dockerfile` multi-stage `node:22-alpine`).
+  - **Cache / Rate-limiting / Idempotence** : Redis sur Upstash (`@upstash/redis`).
+  - **Frontend (`React 19 + TypeScript + Vite 8`)** : Vercel (`VITE_API_URL`).
+  - **Authentification** : Bascule hors Firebase vers une couche hybride **Supabase Auth (Google OAuth) / JWT HS256 autonome**.
+- **Réalisations implémentées (Confirmées sur fichiers)** :
+  1. **Socle Docker, Node 22 & Environnement** : `package.json` (`engines.node >= 22.0.0`, `build:server`, `test`, `db:seed`), `Dockerfile` multi-stage non-root avec `HEALTHCHECK /api/health`, `.dockerignore`, `docker-compose.yml` (`postgis/postgis:16-3.4-alpine`), `.env.example` complet.
+  2. **Schéma PostgreSQL 16 + PostGIS & Seed** : `db/migrations/0001_init_postgis.sql` (extensions `postgis`/`pgcrypto`, 11 tables, index spatiaux `GIST` sur `GEOGRAPHY(Point, 4326)`, contrainte 23 couleurs, politiques RLS Supabase) + `db/seed.ts` (Super Admin `gil412615@gmail.com`, 3 boutiques, points relais Bénin, 32 produits initiaux).
+  3. **Backend Express + Zod + Redis + JWT** :
+     - `backend/config/env.ts`, `backend/schemas/apiSchemas.ts` (contrats Zod complets).
+     - `backend/services/db.ts` (`pg.Pool`, `withPgTransaction`, constructeurs PostGIS `ST_DWithin` / `ST_Distance`), `backend/services/previewStore.ts` (repli mémoire automatique lorsque `DATABASE_URL` est absente).
+     - `backend/services/redis.ts` & `backend/middleware/rateLimit.ts` (Upstash Redis + repli TTL mémoire pour cache catalogue, fenêtre glissante et idempotence FedaPay).
+     - `backend/middleware/auth.ts` (`scryptSync` + `timingSafeEqual`, JWT HS256 `jose`, vérification JWT Supabase Auth, RBAC strict) & `backend/routes/marketplace.ts` (transactions SQL `SELECT ... FOR UPDATE`, audit logs).
+     - `server.ts` (`helmet`, CORS allowlistée, webhook raw FedaPay HMAC + verrou Redis, `/api/health`).
+  4. **Frontend React découplé** : `src/lib/supabase.ts`, `src/services/apiClient.ts` (jeton JWT conservé exclusivement en mémoire JS, zéro `localStorage`), `src/services/marketplaceService.ts` remplaçant `firebaseMarketplaceService` dans `src/App.tsx`, `MarketAdminView.tsx` et `src/utils/imageUpload.ts` ; écran dual Email/Mot de passe + Google OAuth conditionnel dans `MarketLoginView.tsx`.
+  5. **Documentation vivante synchronisée (`P-BLOQUANTS.md §DOCS` & `§README`)** : mise à jour de `plans/PLAN_2026-12-07_migration-stack-definitive.md`, `README.md`, `docs/architecture.md`, `docs/decisions_log.md` (`ADR-010`), `docs/deployment_guide.md`, `docs/environment_variables.md`, `docs/tasks_tracking.md`, `docs/provider_audit.md`, `docs/cahier_des_charges.md`, `docs/local_setup.md`, `docs/project_handover.md` et `docs/todo_before_production.md`.
+- **Preuves de vérification exécutées** :
+  - **Tests unitaires (`npm test`)** : `53 / 53` tests passés (`backend/schemas/apiSchemas.test.ts`, `backend/services/backendArchitecture.test.ts`, `src/utils/*.test.ts`, `firestore.rules.test.ts`).
+  - **Typage & Builds** : `tsc --noEmit` (`lint_applet`) = 0 erreur ; `vite build` (`compile_applet`) et `npm run build:server` (`dist-server/server.mjs`, `173.7kb`) réussis.
+  - **Audit sécurité dépendances (`bun audit`)** : `0` vulnérabilité sur tous les paquets ajoutés ; 15 avis préexistants cantonnés aux paquets legacy/dev (`firebase`, `firebase-admin`, `eslint`, `vite-plugin-pwa`).
+  - **HTTP & Navigateur Chromium (`playwright-cli`)** : `GET /api/health` -> `200` (`node-v22.24.0`, `preview-memory`, `memory-fallback`, `autonomous-jwt`) ; `GET /api/relay-points/nearby` & `GET /api/products` -> `200` ; inscription utilisateur live sur `/market/login` puis redirection `/market/account` (`Mon Dressing · Client`, alertes réappro débloquées) en desktop (`1440x900`) et contrôle `/market/catalogue` mobile (`390x844`, `overflowX: 0`, filtres repliés par défaut) avec `0` erreur et `0` warning console.
+
+---
+
+## 13. Mise à jour `2026-12-20T03:15:00+01:00` (WAT) — Application Intégrale de la Matrice RBAC V1
+
+- **Source de référence** : `matrice_rbac_projet (1).json` (6 rôles, 22 contrats fonctionnels, niveaux admin `0..5`).
+- **Preuves d'implémentation (`fichier:ligne`)** :
+  1. **Schéma SQL & Moteur RBAC pur** :
+     - `db/migrations/0002_rbac_v1_matrix.sql` + `db/seed.ts` : ajout des tables `admin_action_permissions`, `permission_matrix_changes`, `confusion_reports`, `subscriptions`, `loyalty_ledger`, `banners` et colonnes `permission_level`, `is_premium`, `loyalty_points`, `relay_point_id`, `qr_used_at`, `prev_hash`, `entry_hash`.
+     - `backend/services/rbac.ts:123-517` : `resolvePermissionLevel`, `canExecuteAdminAction`, `canTransitionOrderFulfillment`, `canManageProduct`, `minimizeOrderForVendor`, `minimizeOrderForRelay`, `createSignedQrToken`, `verifyQrTokenMatchesOrder`, `computeBruteForceLockSeconds`, `computeVendorStats`, `computeAuditEntryHash` et `applyPremiumProductDiscount`.
+  2. **Sécurité Session, Anti-IDOR & Endpoints Métiers** :
+     - `backend/services/redis.ts:186-257` + `backend/middleware/auth.ts:79-487` : révocation JWT `jti`, plafond `2` sessions concurrentes (`vendor`/`relay_operator`), verrouillage `423 Locked` sur `/api/auth/login` (`backend/routes/marketplace.ts:458`) et révocation sur `/api/auth/logout` (`backend/routes/marketplace.ts:663`).
+     - Fermeture IDOR sur `PATCH /api/orders/:orderId/fulfillment` (`backend/routes/marketplace.ts:1987`), gestion produits vendeur, `POST /api/vendor/payouts` (`backend/routes/marketplace.ts:2968`) avec contrôle du solde disponible réel (`GET /api/vendor/stats` ligne `2525`) et avis vérifiés (`/api/products/:productId/reviews`).
+     - APDP Bénin (`GET /api/users/me/export` ligne `784`, `POST /api/users/me/anonymize` ligne `885`), Privilège/early-access (`GET /api/products/early-access` ligne `1035`), signalements (`POST /api/orders/:orderId/reports` ligne `2142`), scan QR unique (`POST /api/relay/scan` ligne `3158`), bannières (`/api/banners` ligne `913`), matrice `0..5` (`PATCH /api/admin/permissions/:actionKey` ligne `3868`) et export audit chaîné SHA-256 (`GET /api/admin/audit-logs/export` ligne `3967`).
+  3. **Interfaces UI alignées** :
+     - `src/components/market/MarketAccountView.tsx` (fidélité, Goma Privilège, export JSON APDP, anonymisation 2 étapes, signalement confusion, onglet `Point Relais · QR` + contraste net de l'onglet actif corrigé après capture Playwright).
+     - `src/components/market/MarketVendorView.tsx` (solde disponible réel, alerte stock faible, désactivation livraison manuelle sur retrait QR, onglet `Signalements`).
+     - `src/components/market/MarketAdminView.tsx` (badge niveau `0..5`, anonymisation APDP, sélecteur rôle `relay_operator` + niveau, onglet `Matrice RBAC`, export JSON audit WORM).
+     - `src/components/market/ProductDetailView.tsx` (badge `Achat vérifié` et exigence livraison pour avis) & `src/components/market/MarketLoginView.tsx` (message verrouillage `423`).
+- **Preuves de vérification** :
+  - `npm test` : **62/62** tests passés (`backend/services/rbac.test.ts`, `backend/schemas/apiSchemas.test.ts`, `backend/services/backendArchitecture.test.ts`, `src/utils/*.test.ts`, `firestore.rules.test.ts`).
+  - `compile_applet`, `lint_applet` (`tsc --noEmit`) et `npm run build:server` (`262.5kb`) : 0 erreur.
+  - Tests HTTP live `/api/*` : 19/19 assertions RBAC/IDOR/Lockout/JTI passées.
+  - Contrôle visuel `playwright-cli` : vérification desktop/mobile (`/market/catalogue` clair par défaut sans filtre déployé, `/market/login` mobile, `/market/account` Mon profil APDP/Privilège, `/admin` verrouillé), 0 erreur console.
+- **Gouvernance évolutive (`2026-12-20T03:33:00+01:00` WAT)** :
+  - `AGENTS.md` (§2.1, §3 et §6 *Gouvernance évolutive de la matrice RBAC, des rôles, actions et contrats de fonctionnalités*) impose désormais la synchronisation systématique de `matrice_rbac_projet (1).json`, des types/schémas, du moteur `backend/services/rbac.ts`, des migrations SQL, des tests unitaires et de la documentation à chaque évolution métier ou de contrat fonctionnel.
+  - `matrice_rbac_projet (1).json` synchronisée avec la V1 déployée (`Opérateur Point Relais` et `Bannières` promus en `Confirmé` ; arbitrage des 8 questions V1 consigné dans `coverage.resolvedInV1`).

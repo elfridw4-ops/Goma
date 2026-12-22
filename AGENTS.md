@@ -73,6 +73,7 @@
 | Agent spécialisé | Méthode détaillée et limites de son domaine |
 | Workflow | Séquence opératoire d'une tâche transversale |
 | Documentation du projet | Réalité du projet : stack, règles métier, décisions, environnements et contraintes |
+| `matrice_rbac_projet (1).json` | Matrice RBAC vivante du projet : rôles, actions, ressources, conditions et contrats de fonctionnalités |
 | `TESTING_AND_SECURITY_STRATEGY.md` du projet | Stratégie de tests, contrôles de sécurité, outils, seuils et release gates du projet |
 
 Ne pas dupliquer dans `AGENTS.md` le catalogue complet des agents ou des skills. Le catalogue et le routage ont une seule source de vérité : `NOYAU.md` et l'index des skills.
@@ -110,6 +111,7 @@ Ne pas dupliquer dans `AGENTS.md` le catalogue complet des agents ou des skills.
 | Exécuter des tests destructifs sur la production | INTERDIT |
 | Désactiver un test, un contrôle de sécurité ou une règle CI pour faire passer une livraison | INTERDIT sans décision documentée et validation |
 | Déclarer des tests réussis sans preuve d'exécution | INTERDIT |
+| Ajouter ou modifier un rôle, une action, une permission ou un contrat de fonctionnalité sans mettre à jour `matrice_rbac_projet (1).json` | OBLIGATOIRE → synchroniser selon §6 (*Gouvernance évolutive RBAC*) |
 
 Un test actif, une migration destructive, une suppression de données, un changement de fournisseur ou une dépendance structurante doit respecter les protocoles de validation et d'autorisation.
 
@@ -191,6 +193,15 @@ Vérifier que le script existe avant exécution.
 - Les tests dynamiques locaux d'une instance jetable sont permis dans ce cadre. Les scans actifs, fuzzing, tests de charge élevés et tests d'intrusion sur une cible distante nécessitent une autorisation explicite et une cible définie.
 - Une vulnérabilité critique ou un échec d'un test métier critique bloque la release jusqu'à traitement ou acceptation formelle du risque selon la gouvernance du projet.
 - Tout faux positif doit être documenté avec preuve ; ne pas supprimer silencieusement l'alerte.
+
+### Gouvernance évolutive de la matrice RBAC, des rôles, actions et contrats de fonctionnalités
+- `matrice_rbac_projet (1).json` est la **source de vérité vivante** des rôles, permissions, ressources, conditions d'accès et *Feature Contracts* du projet Goma.
+- **Déclencheur obligatoire** : toute évolution ajoutant, modifiant ou retirant un rôle, une route API, une transition d'état, un niveau d'administration (`0..5`), une restriction d'affichage UI, un flux de paiement/retrait/QR ou un contrat de fonctionnalité impose la mise à jour simultanée et alignée de :
+  1. **Matrice vivante (`matrice_rbac_projet (1).json`)** : actualiser `exported_at`, `coverage` (`rolesFound`, `actionsFound`, `resourcesFound`, `unresolvedQuestions` / `resolvedInV1`) et le tableau `permissions` (`Rôle`, `Action`, `Ressource`, `Portée`, `Condition`, `Statut`, `Décision`, `Sources`).
+  2. **Contrats TypeScript & Zod** : `src/types/marketplace.ts` et `backend/schemas/apiSchemas.ts`.
+  3. **Moteur RBAC, SQL & Middleware** : `backend/services/rbac.ts`, migrations `db/migrations/*.sql`, `db/seed.ts`, `backend/middleware/auth.ts` et `backend/routes/marketplace.ts`.
+  4. **Interfaces UI & Tests de non-régression** : vues `src/components/**` concernées, tests unitaires (`backend/services/rbac.test.ts`, `backend/schemas/apiSchemas.test.ts`) + `docs/security_spec.md`, `README.md`, `docs/decisions_log.md` et `RAPPORT_AGENTS.md`.
+- Aucune action sensible ne peut rester à l'état `Candidat` ou `À confirmer` une fois implémentée : son statut dans `matrice_rbac_projet (1).json` doit refléter exactement les contrôles serveur en vigueur (`Confirmé`, `Autorisé` / `Conditionnel` / `Refusé`).
 
 ---
 

@@ -28,7 +28,7 @@ export function ProductCard({
   const colorName = deriveProductColor(product);
   const colorSwatchStyle = getColorSwatchStyle(colorName);
   const statusLabel = isOutOfStock
-    ? 'Rupture de stock'
+    ? 'Rupture'
     : product.isUniquePiece
       ? '1 seul'
       : 'Neuf';
@@ -57,11 +57,11 @@ export function ProductCard({
         </button>
 
         <span
-          className={`pointer-events-none absolute top-2 left-2 rounded-md px-2 py-0.5 font-mono-tabular text-[10px] font-semibold tracking-wide ${
+          className={`pointer-events-none absolute top-2.5 left-2.5 rounded-md px-2 py-0.5 font-mono-tabular text-[10px] font-semibold tracking-wide ${
             isOutOfStock
               ? 'bg-[#1A120D] text-[#FBF7EF]'
               : product.isUniquePiece
-                ? 'bg-[#2B211B]/88 text-[#F2E9DA]'
+                ? 'bg-[#1A120D]/85 text-[#F2E9DA]'
                 : 'bg-[#7A5B45]/92 text-[#FBF7EF]'
           }`}
         >
@@ -88,7 +88,7 @@ export function ProductCard({
                 : `Ajouter ${product.name} aux favoris`
             }
             aria-pressed={isWishlisted}
-            className={`absolute top-1.5 right-1.5 w-11 h-11 sm:w-9 sm:h-9 rounded-lg border flex items-center justify-center active:scale-[0.95] transition-[background-color,border-color,transform] duration-150 cursor-pointer ${
+            className={`absolute top-2 right-2 w-10 h-10 sm:w-9 sm:h-9 rounded-lg border flex items-center justify-center active:scale-[0.95] transition-[background-color,border-color,transform] duration-150 cursor-pointer ${
               isWishlisted
                 ? 'glass-surface-toast border-primary text-[#D4A574]'
                 : 'glass-surface-light border-border text-text-high hover:bg-bg-surface-1'
@@ -105,33 +105,39 @@ export function ProductCard({
       <button
         type="button"
         onClick={() => onSelect(product)}
-        className="p-3 sm:p-3.5 flex flex-col gap-1.5 w-full text-left focus-visible:outline-2 focus-visible:outline-primary cursor-pointer"
+        className="p-3.5 flex-1 flex flex-col justify-between gap-2 w-full text-left focus-visible:outline-2 focus-visible:outline-primary cursor-pointer"
       >
-        <div className="flex items-center justify-between gap-2 w-full">
-          <span className="inline-block rounded-md bg-primary px-2 py-0.5 font-mono-tabular text-xs font-bold text-[#2B211B] whitespace-nowrap shrink-0">
-            {formatPriceFcfa(product.priceFcfa)}
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] text-text-medium truncate">
+        <div className="space-y-1 w-full min-w-0">
+          <h3 className="font-display text-sm font-bold text-text-high truncate w-full group-hover:text-secondary dark:group-hover:text-primary transition-colors">
+            {product.name}
+          </h3>
+
+          <div className="flex items-center gap-1.5 text-[11px] text-text-medium w-full min-w-0">
             <span
               aria-hidden="true"
               className="w-2.5 h-2.5 rounded-full border border-text-high/25 shrink-0"
               style={colorSwatchStyle}
             />
-            <span>{product.sizes[0]}</span>
-          </span>
+            <span className="font-body truncate">
+              {product.segment} · {colorName}
+            </span>
+            <span
+              translate="no"
+              className="font-body truncate hidden sm:inline text-text-muted"
+            >
+              · {product.shopName}
+            </span>
+          </div>
         </div>
 
-        <h3 className="font-display text-sm font-bold text-text-high truncate w-full">
-          {product.name}
-        </h3>
-
-        <div className="flex items-center justify-between gap-2 text-[11px] text-text-medium w-full">
-          <span className="font-body truncate">{product.segment} · {colorName}</span>
-          <span
-            translate="no"
-            className="font-body truncate hidden sm:inline"
-          >
-            {product.shopName}
+        <div className="flex items-baseline justify-between gap-2 pt-1.5 border-t border-border/60 w-full">
+          <span className="font-mono-tabular text-[15px] font-extrabold text-text-high whitespace-nowrap">
+            {formatPriceFcfa(product.priceFcfa)}
+          </span>
+          <span className="font-mono-tabular text-[11px] font-medium text-text-medium truncate">
+            {product.sizes.length > 1
+              ? `${product.sizes[0]}–${product.sizes[product.sizes.length - 1]}`
+              : product.sizes[0]}
           </span>
         </div>
       </button>

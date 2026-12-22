@@ -88,28 +88,32 @@ export function resolveOgMeta(options: {
   const fullUrl = `${cleanBase}${pathname}${parsedUrl.search}`;
 
   // Default Site-level OG metadata (Title <= 60 chars, Description <= 160 chars)
-  let title = 'Goma — Delano Collection | Mode Neuf & Friperie au Bénin';
+  let title = 'Goma | Mode Neuf & Friperie au Bénin';
   let description =
-    'DELANO COLLECTION, votre marketplace de vêtements et accessoires neufs et friperie 1er choix au Bénin avec retrait point relais et Mobile Money.';
+    'Goma (propulsé par Delano Collection), marketplace de vêtements et accessoires neufs et friperie 1er choix au Bénin avec retrait point relais et Mobile Money.';
   let imageUrl = `${cleanBase}/og-image.jpg`;
   const imageType: 'image/jpeg' | 'image/png' = 'image/jpeg';
   let imageWidth = '1200';
   let imageHeight = '630';
-  let imageAlt = 'Aperçu officiel de la marketplace Goma — Delano Collection Bénin';
+  let imageAlt = 'Aperçu officiel de la marketplace Goma au Bénin';
   let ogType: 'website' | 'product' = 'website';
 
   if (pathname === '/' || pathname === '') {
-    title = 'Goma — Delano Collection · Vitrine éditoriale';
+    title = 'Goma | Mode Neuf & Friperie au Bénin';
     description =
-      'Découvrez l’univers de la maison Goma, ses collections Delano Collection et la marketplace au Bénin.';
+      'Achetez et vendez des pièces neuves d’atelier et friperie 1er choix sur Goma au Bénin avec paiement Mobile Money et retrait point relais.';
+  } else if (pathname === '/vitrine' || pathname === '/maison') {
+    title = 'Goma — Vitrine éditoriale · Par Delano Collection';
+    description =
+      'Découvrez la plateforme Goma (propulsée par Delano Collection), ses boutiques partenaires et la marketplace au Bénin.';
   } else if (pathname === '/market' || pathname === '/market/') {
     const etat = search.get('etat');
     title =
       etat === 'neuf'
-        ? 'Marketplace Goma (Neuf) · Delano Collection'
-        : 'Marketplace Goma (Friperie) · Delano Collection';
+        ? 'Marketplace Goma (Neuf) · Bénin'
+        : 'Marketplace Goma (Friperie) · Bénin';
     description =
-      'Achetez et vendez des vêtements neufs et friperie 1er choix au Bénin avec paiement Mobile Money.';
+      'Achetez et vendez des vêtements neufs et friperie 1er choix sur Goma au Bénin avec paiement Mobile Money.';
   } else if (pathname === '/market/meilleures-ventes') {
     title = 'Meilleures ventes — Marketplace Goma';
     description =
@@ -119,7 +123,7 @@ export function resolveOgMeta(options: {
     if (segmentParam && segmentParam in SEGMENT_VISUALS) {
       const segVisual = SEGMENT_VISUALS[segmentParam];
       title = `Catalogue ${segmentParam} — Marketplace Goma`;
-      description = `${segVisual.subtitle} sur Goma — Delano Collection au Bénin. Paiement Mobile Money & livraison locale.`;
+      description = `${segVisual.subtitle} sur la marketplace Goma au Bénin. Paiement Mobile Money & livraison locale.`;
       imageUrl = toAbsoluteShareImageUrl(segVisual.imageUrl, cleanBase);
       imageWidth = '960';
       imageHeight = '720';
@@ -127,7 +131,7 @@ export function resolveOgMeta(options: {
     } else if (search.get('filter') === 'nouveautes') {
       title = 'Nouveautés (14 derniers jours) — Marketplace Goma';
       description =
-        'Découvrez les pièces publiées ces 14 derniers jours sur Goma — Delano Collection au Bénin.';
+        'Découvrez les pièces publiées ces 14 derniers jours sur la marketplace Goma au Bénin.';
     } else {
       title = 'Catalogue complet — Marketplace Goma';
       description =
@@ -146,7 +150,7 @@ export function resolveOgMeta(options: {
     description = 'Suivez vos favoris, tailles préférées, alertes stock, factures PDF et commandes sur Goma Bénin.';
   } else if (pathname === '/market/login') {
     title = 'Connexion — Marketplace Goma';
-    description = 'Connectez-vous à votre espace Goma — Delano Collection.';
+    description = 'Connectez-vous à votre espace sur la marketplace Goma au Bénin.';
   } else if (pathname === '/market/cart') {
     title = 'Panier & livraison — Marketplace Goma';
     description = 'Finalisez votre commande Goma par MTN Money, Moov Money ou à la livraison.';

@@ -100,7 +100,7 @@ test('buildRouteJsonLd generates BreadcrumbList and Product Schema.org payloads'
   assert.equal((pdpGraph[1].offers as Record<string, unknown>).priceCurrency, 'XOF');
 
   const shopGraph = buildRouteJsonLd({
-    requestPath: '/market/shop/shop-delano-cotonou',
+    requestPath: '/market/shop/shop-atelier-haie-vive',
     baseUrl,
   })['@graph'] as Array<Record<string, unknown>>;
   assert.equal(shopGraph.length, 1);

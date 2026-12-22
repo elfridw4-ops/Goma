@@ -18,7 +18,7 @@ export function ConversionFooter({ onEnterMarketplace }: ConversionFooterProps) 
               Entrez sur la marketplace <span translate="no">Goma</span>.
             </h2>
             <p className="font-body text-sm sm:text-base text-[#F2E9DA]/85">
-              Parcourez les pièces neuves <span translate="no">Delano Collection</span>, la friperie
+              Parcourez les pièces neuves de créateurs béninois, la friperie
               sélectionnée au premier choix et les points relais en FCFA.
             </p>
           </div>
@@ -50,7 +50,8 @@ export function ConversionFooter({ onEnterMarketplace }: ConversionFooterProps) 
             >
               Goma
             </strong>
-            © 2026 <span translate="no">Delano Collection</span> — Vitrine &amp; Marketplace vêtements et accessoires.
+            © 2026 <span translate="no">Goma</span> — Marketplace mode propulsée par{' '}
+            <span translate="no">Delano Collection</span>.
           </p>
 
           <div className="flex flex-wrap items-center gap-5">

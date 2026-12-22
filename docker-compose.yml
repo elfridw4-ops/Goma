@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: goma-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: goma_marketplace
+      POSTGRES_USER: goma
+      POSTGRES_PASSWORD: goma_local_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - goma_pgdata:/var/lib/postgresql/data
+      - ./db/migrations/0001_init_postgis.sql:/docker-entrypoint-initdb.d/0001_init_postgis.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U goma -d goma_marketplace"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  goma_pgdata:

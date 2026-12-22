@@ -45,7 +45,7 @@ export function HeroSection({
           src={HERO_IMAGE_URL}
           priority
           sizes="100vw"
-          alt="Showroom Delano Collection sur la marketplace Goma — manteaux argile, surchemises moutarde et maille mérinos"
+          alt="Boutiques partenaires sur la marketplace Goma — manteaux argile, surchemises moutarde et maille mérinos"
           className="w-full h-full object-cover object-center"
         />
         <div
@@ -69,12 +69,12 @@ export function HeroSection({
       >
         <div className="max-w-2xl">
           <p className="text-xs sm:text-sm font-display font-semibold tracking-[0.06em] text-[#D4A574] mb-4">
-            <span translate="no">Goma Marketplace</span> ·{' '}
+            <span translate="no">Goma Marketplace</span> · Propulsé par{' '}
             <span translate="no">Delano Collection</span>
           </p>
 
           <h1 className="font-display text-[clamp(2.25rem,4.5vw,3.75rem)] font-bold leading-[1.05] tracking-[-0.03em] text-[#FBF7EF] [text-wrap:balance] mb-5">
-            <span translate="no">DELANO COLLECTION</span>, votre référence en vêtements et accessoires.
+            <span translate="no">GOMA</span>, votre marketplace mode et accessoires au Bénin.
           </h1>
 
           <p className="font-body text-base sm:text-lg leading-[1.65] text-[#F2E9DA] max-w-[60ch] mb-8">
@@ -115,7 +115,7 @@ export function HeroSection({
             href="#univers"
             className="inline-flex items-center gap-2 font-display text-xs font-semibold text-[#D4A574] hover:text-[#FBF7EF] transition-colors whitespace-nowrap shrink-0"
           >
-            <span>Explorer l’univers Delano</span>
+            <span>Explorer l’univers Goma</span>
             <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
           </a>
         </div>

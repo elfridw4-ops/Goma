@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PackageX, X } from 'lucide-react';
 import { INITIAL_PRODUCTS, INITIAL_SHOPS } from './data/catalog';
-import { firebaseMarketplaceService } from './services/firestoreMarketplace';
+import { apiClient } from './services/apiClient';
+import { marketplaceService } from './services/marketplaceService';
 import { marketplaceRepository } from './services/marketplaceStorage';
 import type {
   AppRoute,
@@ -34,6 +35,7 @@ import {
   updateCartQuantity,
 } from './utils/marketplaceLogic';
 import { buildRouteJsonLd, resolveOgMeta } from './utils/ogMeta';
+import { shouldShowFirstVisitIntro } from './utils/dashboardMetrics';
 import { soundFx } from './utils/soundService';
 import { useTheme } from './utils/useTheme';
 import { registerGomaWebMcpTools } from './utils/webMcp';
@@ -44,6 +46,7 @@ import { ScrollytellingSection } from './components/ScrollytellingSection';
 import { VitrineMaisonsSection } from './components/vitrine/VitrineMaisonsSection';
 import { ConversionFooter } from './components/ConversionFooter';
 import { MarketHeader } from './components/market/MarketHeader';
+import { MarketFooter } from './components/market/MarketFooter';
 import { MarketBottomNav } from './components/market/MarketBottomNav';
 import { MarketHomeView } from './components/market/MarketHomeView';
 import { MarketCatalogueView } from './components/market/MarketCatalogueView';
@@ -60,16 +63,23 @@ import {
 } from './components/market/MarketAccountView';
 import { MarketVendorView } from './components/market/MarketVendorView';
 import { MarketAdminView } from './components/market/MarketAdminView';
+import { MarketIntroOverlay } from './components/market/MarketIntroOverlay';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { PWABanner } from './components/pwa/PWABanner';
 
 function parsePathToRoute(pathname: string, search = ''): AppRoute {
   const qState = parseUrlSearchState(search);
 
-  if (pathname === '/' || pathname === '') {
+  if (pathname === '/vitrine' || pathname === '/maison') {
     return { view: 'vitrine' };
   }
-  if (pathname === '/market' || pathname === '/market/') {
+  if (
+    pathname === '/' ||
+    pathname === '' ||
+    pathname === '/market' ||
+    pathname === '/market/' ||
+    pathname === '/market/assistant'
+  ) {
     return { view: 'market-home' };
   }
   if (pathname === '/market/catalogue') {
@@ -107,18 +117,15 @@ function parsePathToRoute(pathname: string, search = ''): AppRoute {
   if (pathname === '/admin') {
     return { view: 'admin' };
   }
-  if (pathname === '/market/assistant') {
-    return { view: 'market-home' };
-  }
-  return { view: 'vitrine' };
+  return { view: 'market-home' };
 }
 
 function routeToPath(route: AppRoute): string {
   switch (route.view) {
     case 'vitrine':
-      return '/';
+      return '/vitrine';
     case 'market-home':
-      return '/market';
+      return '/';
     case 'market-catalogue':
       return route.shopId
         ? `/market/shop/${encodeURIComponent(route.shopId)}`
@@ -155,6 +162,13 @@ export default function App() {
 
   const [route, setRoute] = useState<AppRoute>(() =>
     parsePathToRoute(window.location.pathname, window.location.search),
+  );
+  const [introOpen, setIntroOpen] = useState<boolean>(() =>
+    shouldShowFirstVisitIntro({
+      seenFlag: marketplaceRepository.hasSeenIntro(),
+      search: window.location.search,
+      pathname: window.location.pathname,
+    }),
   );
 
   const [products, setProducts] = useState<Product[]>(
@@ -273,19 +287,19 @@ export default function App() {
     const syncNetworkState = () => {
       const online =
         typeof navigator === 'undefined' ? true : navigator.onLine;
-      void firebaseMarketplaceService.setNetworkEnabled(online);
+      void marketplaceService.setNetworkEnabled(online);
     };
 
     const handleOnline = () => {
-      void firebaseMarketplaceService.setNetworkEnabled(true);
-      void firebaseMarketplaceService.initConnection();
+      void marketplaceService.setNetworkEnabled(true);
+      void marketplaceService.initConnection();
       showToast({
         message: 'Connexion rétablie · Synchronisation du catalogue en cours',
       });
     };
 
     const handleOffline = () => {
-      void firebaseMarketplaceService.setNetworkEnabled(false);
+      void marketplaceService.setNetworkEnabled(false);
     };
 
     const handleOfflineReady = () => {
@@ -307,18 +321,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Initialize Firestore connection + catalog/shops listeners
+  // Initialize backend connection + catalog/shops listeners
   useEffect(() => {
-    void firebaseMarketplaceService.initConnection();
+    void marketplaceService.initConnection();
 
-    const unsubProducts = firebaseMarketplaceService.subscribePublishedProducts(
+    const unsubProducts = marketplaceService.subscribePublishedProducts(
       (nextProducts) => setProducts(nextProducts),
       () => {
         // Keep initial/cached catalog fallback gracefully if network offline
       },
     );
 
-    const unsubShops = firebaseMarketplaceService.subscribeActiveShops(
+    const unsubShops = marketplaceService.subscribeActiveShops(
       (nextShops) => setShops(nextShops),
       () => {
         // Keep initial/cached shops fallback gracefully
@@ -331,9 +345,9 @@ export default function App() {
     };
   }, []);
 
-  // Subscribe to Firebase Auth state & synchronize wishlist / dressing / orders
+  // Subscribe to Auth state & synchronize wishlist / dressing / orders
   useEffect(() => {
-    const unsubAuth = firebaseMarketplaceService.subscribeAuth(
+    const unsubAuth = marketplaceService.subscribeAuth(
       (nextSession) => {
         setSession(nextSession);
         if (!nextSession) {
@@ -347,7 +361,7 @@ export default function App() {
 
         if (syncedUidRef.current !== nextSession.id) {
           syncedUidRef.current = nextSession.id;
-          void firebaseMarketplaceService
+          void marketplaceService
             .syncWishlistOnLogin(nextSession.id, guestWishlistRef.current)
             .then(({ accountIds, syncedCount }) => {
               setAccountWishlist(accountIds);
@@ -367,7 +381,7 @@ export default function App() {
             })
             .catch(() => {});
 
-          void firebaseMarketplaceService
+          void marketplaceService
             .syncDressingOnLogin(nextSession.id, dressingRef.current)
             .then((mergedDressing) => {
               setDressingProfile(mergedDressing);
@@ -379,7 +393,7 @@ export default function App() {
             nextSession.role === 'admin' ||
             nextSession.role === 'super_admin'
           ) {
-            void firebaseMarketplaceService
+            void marketplaceService
               .seedInitialCatalogIfEmpty(nextSession.id)
               .catch(() => {});
           }
@@ -399,7 +413,7 @@ export default function App() {
 
     const unsubs: (() => void)[] = [];
     unsubs.push(
-      firebaseMarketplaceService.subscribeBuyerOrders(session.id, setBuyerOrders),
+      marketplaceService.subscribeBuyerOrders(session.id, setBuyerOrders),
     );
 
     if (
@@ -408,13 +422,13 @@ export default function App() {
       session.role === 'super_admin'
     ) {
       unsubs.push(
-        firebaseMarketplaceService.subscribeSellerOrders(
+        marketplaceService.subscribeSellerOrders(
           session.id,
           setSellerOrders,
         ),
       );
       unsubs.push(
-        firebaseMarketplaceService.subscribeVendorPayouts(
+        marketplaceService.subscribeVendorPayouts(
           session.id,
           setPayouts,
         ),
@@ -436,9 +450,9 @@ export default function App() {
 
     void (async () => {
       try {
-        const token = await firebaseMarketplaceService.getIdToken();
+        const token = await marketplaceService.getIdToken();
         if (!token) return;
-        const res = await fetch('/api/orders/verify', {
+        const res = await fetch(apiClient.buildUrl('/api/orders/verify'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -452,7 +466,7 @@ export default function App() {
           transactionId?: string;
         };
         if (data.verified) {
-          await firebaseMarketplaceService.markOrderPaid(
+          await marketplaceService.markOrderPaid(
             fedapayOrder,
             data.transactionId || txId,
           );
@@ -527,7 +541,7 @@ export default function App() {
     };
     setDressingProfile(nextDressing);
     if (session) {
-      void firebaseMarketplaceService
+      void marketplaceService
         .saveDressingProfile(session.id, nextDressing)
         .catch(() => {});
     }
@@ -584,7 +598,11 @@ export default function App() {
         window.history.replaceState(window.history.state, '', nextUrl);
       }
     } else if (route.view === 'market-home') {
-      const nextUrl = buildUrlWithSearchState('/market', { etat: condition });
+      const baseHome = window.location.pathname === '/market' ? '/market' : '/';
+      const nextUrl =
+        baseHome === '/' && condition === 'frip' && !window.location.search
+          ? '/'
+          : buildUrlWithSearchState(baseHome, { etat: condition });
       if (window.location.pathname + window.location.search !== nextUrl) {
         window.history.replaceState(window.history.state, '', nextUrl);
       }
@@ -707,7 +725,7 @@ export default function App() {
       return;
     }
     let cancelled = false;
-    void firebaseMarketplaceService
+    void marketplaceService
       .fetchProductReviews(found.id)
       .then((revs) => {
         if (!cancelled) setProductReviews(revs);
@@ -750,7 +768,10 @@ export default function App() {
         dist: maxDistanceKm,
       });
     } else if (nextRoute.view === 'market-home') {
-      targetUrl = buildUrlWithSearchState(basePath, { etat: condition });
+      targetUrl =
+        condition === 'frip'
+          ? '/'
+          : buildUrlWithSearchState('/', { etat: condition });
     }
 
     if (window.location.pathname + window.location.search !== targetUrl) {
@@ -873,7 +894,7 @@ export default function App() {
     if (session) {
       const { nextList, added } = toggleWishlistItem(accountWishlist, productId);
       setAccountWishlist(nextList);
-      void firebaseMarketplaceService
+      void marketplaceService
         .saveWishlist(session.id, nextList)
         .catch(() => {});
       showToast({
@@ -905,7 +926,7 @@ export default function App() {
     };
     setDressingProfile(next);
     if (session) {
-      void firebaseMarketplaceService
+      void marketplaceService
         .saveDressingProfile(session.id, next)
         .catch(() => {});
     }
@@ -967,16 +988,15 @@ export default function App() {
     );
   };
 
-  const handleLoginGoogle = async (rememberMe: boolean) => {
-    const user = await firebaseMarketplaceService.signInWithGoogle(rememberMe);
+  const finalizeAuthenticatedLogin = async (user: UserSession) => {
     soundFx.playSuccess();
     const { accountIds, syncedCount } =
-      await firebaseMarketplaceService.syncWishlistOnLogin(
+      await marketplaceService.syncWishlistOnLogin(
         user.id,
         guestWishlistRef.current,
       );
     const syncedDressing =
-      await firebaseMarketplaceService.syncDressingOnLogin(
+      await marketplaceService.syncDressingOnLogin(
         user.id,
         dressingRef.current,
       );
@@ -1010,6 +1030,65 @@ export default function App() {
     }
   };
 
+  const handleLoginGoogle = async (rememberMe: boolean) => {
+    const user = await marketplaceService.signInWithGoogle(rememberMe);
+    await finalizeAuthenticatedLogin(user);
+  };
+
+  const handleLoginEmailPassword = async (params: {
+    email: string;
+    password: string;
+    rememberMe: boolean;
+  }) => {
+    const user = await marketplaceService.signInWithEmailPassword(params);
+    await finalizeAuthenticatedLogin(user);
+  };
+
+  const handleRegisterEmailPassword = async (params: {
+    email: string;
+    password: string;
+    fullName: string;
+    city: string;
+    rememberMe: boolean;
+  }) => {
+    const user = await marketplaceService.registerWithEmailPassword(params);
+    await finalizeAuthenticatedLogin(user);
+  };
+
+  const handleDevTestLogin = async (accountId: string) => {
+    const user = await marketplaceService.signInWithDevTestAccount(accountId);
+    soundFx.playSuccess();
+    syncedUidRef.current = user.id;
+    setSession(user);
+    const merged = Array.from(
+      new Set([
+        ...marketplaceRepository.getAccountWishlist(user.id),
+        ...guestWishlistRef.current,
+      ]),
+    );
+    setAccountWishlist(merged);
+    marketplaceRepository.saveAccountWishlist(user.id, merged);
+    marketplaceRepository.clearGuestWishlist();
+    setGuestWishlist([]);
+
+    const redirect = route.view === 'market-login' ? route.redirectTo : undefined;
+    if (redirect === 'cart') {
+      navigate({ view: 'market-cart' });
+    } else if (redirect === 'vendor' || (!redirect && user.role === 'vendor')) {
+      navigate({ view: 'market-vendor' });
+    } else if (
+      redirect === 'admin' ||
+      (!redirect && (user.role === 'admin' || user.role === 'super_admin'))
+    ) {
+      navigate({ view: 'admin' });
+    } else {
+      navigate({ view: 'market-account' });
+    }
+    showToast({
+      message: `Session aperçu activée : ${user.fullName} (${user.role})`,
+    });
+  };
+
   const handleCompleteOrder = async (
     values: CheckoutFormValues,
   ): Promise<CompleteOrderResult> => {
@@ -1017,7 +1096,7 @@ export default function App() {
       throw new Error('Connexion requise pour finaliser votre commande.');
     }
     const orderNumber = `#DLN-${String(Date.now()).slice(-6)}`;
-    const confirmedOrder = await firebaseMarketplaceService.placeAtomicOrder({
+    const confirmedOrder = await marketplaceService.placeAtomicOrder({
       session,
       cart,
       values,
@@ -1026,11 +1105,11 @@ export default function App() {
 
     let paymentRedirectUrl: string | undefined;
     let paymentNote: string | undefined;
-    const token = await firebaseMarketplaceService.getIdToken();
+    const token = await marketplaceService.getIdToken();
 
     if (values.paymentMethod !== 'cod' && token) {
       try {
-        const res = await fetch('/api/fedapay/checkout', {
+        const res = await fetch(apiClient.buildUrl('/api/fedapay/checkout'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -1061,7 +1140,7 @@ export default function App() {
 
     // Non-blocking order confirmation email notification
     if (session.email && token) {
-      void fetch('/api/notifications/order-confirmation', {
+      void fetch(apiClient.buildUrl('/api/notifications/order-confirmation'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1084,7 +1163,7 @@ export default function App() {
     let smsSent = false;
     if (token) {
       try {
-        const smsRes = await fetch('/api/notifications/order-sms', {
+        const smsRes = await fetch(apiClient.buildUrl('/api/notifications/order-sms'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -1345,16 +1424,34 @@ export default function App() {
           {route.view === 'market-home' && (
             <MarketHomeView
               products={products}
+              shops={shops}
               orders={combinedUserOrders}
               condition={condition}
               wishlistIds={activeWishlist}
               onToggleWishlist={handleToggleWishlist}
               onChangeCondition={setCondition}
+              onHeroSearch={(query) => {
+                setSearchQuery(query);
+                setCatalogueConditionFilter('all');
+                setCatalogueFilterMode('all');
+                setSelectedSegment('Tous');
+                navigate({
+                  view: 'market-catalogue',
+                  segment: 'Tous',
+                  filter: 'all',
+                });
+              }}
               onSelectSegment={(segment) => {
                 setSelectedSegment(segment);
                 setCatalogueConditionFilter('all');
                 setCatalogueFilterMode('all');
                 navigate({ view: 'market-catalogue', segment, filter: 'all' });
+              }}
+              onSelectShop={(shopId) => {
+                setCatalogueConditionFilter('all');
+                setCatalogueFilterMode('all');
+                setSelectedSegment('Tous');
+                navigate({ view: 'market-catalogue', shopId, filter: 'all' });
               }}
               onSelectProduct={(product) =>
                 navigate({ view: 'market-product', productId: product.id })
@@ -1363,6 +1460,8 @@ export default function App() {
                 setCatalogueConditionFilter('all');
                 setCatalogueFilterMode('all');
                 setSelectedSegment('Tous');
+                setMaxPriceFcfa(undefined);
+                setMinPriceFcfa(undefined);
                 navigate({
                   view: 'market-catalogue',
                   segment: 'Tous',
@@ -1373,6 +1472,18 @@ export default function App() {
                 setCatalogueConditionFilter(condition);
                 setCatalogueFilterMode('all');
                 setSelectedSegment('Tous');
+                navigate({
+                  view: 'market-catalogue',
+                  segment: 'Tous',
+                  filter: 'all',
+                });
+              }}
+              onGoCatalogueBudget={(maxFcfa) => {
+                setCatalogueConditionFilter('all');
+                setCatalogueFilterMode('all');
+                setSelectedSegment('Tous');
+                setMinPriceFcfa(undefined);
+                setMaxPriceFcfa(maxFcfa);
                 navigate({
                   view: 'market-catalogue',
                   segment: 'Tous',
@@ -1530,7 +1641,7 @@ export default function App() {
               onToast={(msg) => showToast({ message: msg })}
               onSubmitReview={async ({ productId, rating, comment }) => {
                 if (!session) throw new Error('Connexion requise.');
-                return firebaseMarketplaceService.submitProductReview({
+                return marketplaceService.submitProductReview({
                   productId,
                   session,
                   rating,
@@ -1635,7 +1746,11 @@ export default function App() {
           {route.view === 'market-login' && (
             <MarketLoginView
               pendingGuestFavoritesCount={guestWishlist.length}
+              hasGoogleOAuth={marketplaceService.hasSupabaseOAuth()}
               onLoginGoogle={handleLoginGoogle}
+              onLoginEmailPassword={handleLoginEmailPassword}
+              onRegisterEmailPassword={handleRegisterEmailPassword}
+              onDevTestLogin={handleDevTestLogin}
               onContinueWithoutAccount={() => navigate({ view: 'market-home' })}
             />
           )}
@@ -1657,7 +1772,7 @@ export default function App() {
               onUpdateDressingProfile={handleUpdateDressingProfile}
               onGoLogin={() => navigate({ view: 'market-login', redirectTo: 'account' })}
               onSignOut={async () => {
-                await firebaseMarketplaceService.signOut();
+                await marketplaceService.signOut();
                 setSession(null);
                 setAccountWishlist([]);
               }}
@@ -1673,7 +1788,7 @@ export default function App() {
               onGoAdmin={() => navigate({ view: 'admin' })}
               onUpdateProfile={async (profile) => {
                 if (!session) return;
-                await firebaseMarketplaceService.updateUserProfile(
+                await marketplaceService.updateUserProfile(
                   session.id,
                   profile,
                 );
@@ -1691,7 +1806,7 @@ export default function App() {
               }}
               onBuyerOrderAction={async (orderId, nextStatus: FulfillmentStatus) => {
                 if (!session) return;
-                await firebaseMarketplaceService.updateOrderFulfillment(
+                await marketplaceService.updateOrderFulfillment(
                   orderId,
                   nextStatus,
                   session.role,
@@ -1699,11 +1814,12 @@ export default function App() {
               }}
               onApplyVendor={async (params) => {
                 if (!session) throw new Error('Connexion requise.');
-                return firebaseMarketplaceService.applyForVendorShop({
+                return marketplaceService.applyForVendorShop({
                   session,
                   ...params,
                 });
               }}
+              onReplayIntro={() => setIntroOpen(true)}
             />
           )}
 
@@ -1719,17 +1835,17 @@ export default function App() {
               }
               onGoAccount={() => navigate({ view: 'market-account' })}
               onSaveProduct={async (product, isUpdate) => {
-                await firebaseMarketplaceService.saveVendorProduct(
+                await marketplaceService.saveVendorProduct(
                   product,
                   isUpdate,
                 );
               }}
               onArchiveProduct={async (productId) => {
-                await firebaseMarketplaceService.archiveProduct(productId);
+                await marketplaceService.archiveProduct(productId);
               }}
               onUpdateOrderFulfillment={async (orderId, nextStatus) => {
                 if (!session) return;
-                await firebaseMarketplaceService.updateOrderFulfillment(
+                await marketplaceService.updateOrderFulfillment(
                   orderId,
                   nextStatus,
                   session.role,
@@ -1737,7 +1853,7 @@ export default function App() {
               }}
               onRequestPayout={async (params) => {
                 if (!session) return;
-                await firebaseMarketplaceService.requestVendorPayout({
+                await marketplaceService.requestVendorPayout({
                   session,
                   ...params,
                 });
@@ -1755,6 +1871,26 @@ export default function App() {
             />
           )}
         </main>
+
+        {route.view !== 'market-product' &&
+          route.view !== 'market-vendor' &&
+          route.view !== 'admin' && (
+            <MarketFooter
+              onGoHome={() => navigate({ view: 'market-home' })}
+              onGoCatalogue={() => {
+                setCatalogueConditionFilter('all');
+                setCatalogueFilterMode('all');
+                setSelectedSegment('Tous');
+                navigate({ view: 'market-catalogue', segment: 'Tous', filter: 'all' });
+              }}
+              onGoBestSellers={() => navigate({ view: 'market-bestsellers' })}
+              onGoAccount={() => {
+                setAccountInitialTab('favorites');
+                navigate({ view: 'market-account' });
+              }}
+              onGoVitrine={() => navigate({ view: 'vitrine' })}
+            />
+          )}
 
         {/* Mobile fixed 4-tab bottom bar (Compte always opens /market/account so guest wishlist works) */}
         {route.view !== 'market-product' && (
@@ -1776,6 +1912,22 @@ export default function App() {
           />
         )}
       </div>
+
+      {/* Première visite : Intro Studio Cotonou */}
+      <MarketIntroOverlay
+        open={introOpen}
+        onComplete={(target) => {
+          marketplaceRepository.markIntroSeen();
+          setIntroOpen(false);
+          if (target === 'catalogue') {
+            setCatalogueConditionFilter('all');
+            setCatalogueFilterMode('all');
+            navigate({ view: 'market-catalogue', filter: 'all' });
+          } else if (target === 'login') {
+            navigate({ view: 'market-login' });
+          }
+        }}
+      />
 
       {/* Non-intrusive offline connectivity status & PWA update/install banner */}
       <OfflineIndicator hasBottomNav={route.view !== 'market-product'} />

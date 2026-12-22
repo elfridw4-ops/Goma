@@ -1,5 +1,6 @@
 import type { ProductColor } from '../types/marketplace';
-import { firebaseMarketplaceService } from '../services/firestoreMarketplace';
+import { apiClient } from '../services/apiClient';
+import { marketplaceService } from '../services/marketplaceService';
 import { detectDominantColorFromRgba } from './colorDetection';
 import { cacheLqipForUrl } from './imageOptimization';
 
@@ -43,9 +44,9 @@ export async function compressAndUploadProductImageWithMeta(
   const compressed = await compressFileToStrictWebp(file);
 
   try {
-    const token = await firebaseMarketplaceService.getIdToken();
+    const token = await marketplaceService.getIdToken();
     if (token) {
-      const res = await fetch('/api/uploads/product-image', {
+      const res = await fetch(apiClient.buildUrl('/api/uploads/product-image'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

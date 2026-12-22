@@ -139,7 +139,7 @@ export function deriveProductColor(
 export function derivePickupPointId(shopId: string): string {
   if (shopId === 'shop-chic-frip') return 'relay-chic-frip-akpakpa';
   if (shopId === 'shop-atelier-calavi') return 'relay-atelier-calavi';
-  return 'relay-delano-haie-vive';
+  return 'relay-goma-haie-vive';
 }
 
 // Horodatage de référence relatif pour les fiches intégrées sans date explicite :

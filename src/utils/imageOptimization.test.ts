@@ -104,8 +104,8 @@ test('createProductFromDraft préserve imageBlurMap pour les uploads vendeurs', 
       geoCity: 'Cotonou',
     },
     1,
-    'Delano Collection',
-    { shopId: 'shop-delano', ownerUid: 'vendor-uid-1' },
+    'Atelier Haie Vive',
+    { shopId: 'shop-atelier-haie-vive', ownerUid: 'vendor-uid-1' },
   );
 
   assert.deepEqual(product.imageBlurMap, {

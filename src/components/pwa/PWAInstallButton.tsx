@@ -36,13 +36,16 @@ export function PWAInstallButton({
   };
 
   const getButtonText = () => {
+    if (variant === 'header') {
+      return 'App Goma';
+    }
     if (variant === 'account') {
-      return 'Ajouter à l’écran d’accueil…';
+      return 'Ajouter à l’écran d’accueil';
     }
     if (variant === 'footer') {
-      return 'Ajouter à l’écran d’accueil…';
+      return 'Ajouter à l’écran d’accueil';
     }
-    return 'Ajouter à l’écran d’accueil…';
+    return 'Installer l’app';
   };
 
   const hasCustomDisplay = /\b(?:[a-z]+:)?(?:hidden|block|inline-block|flex|inline-flex|grid)\b/.test(

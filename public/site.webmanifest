@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Goma — Delano Collection",
+  "name": "Goma · Marketplace Bénin",
   "short_name": "Goma",
-  "description": "Marketplace de vêtements et accessoires au Bénin : pièces neuves d’atelier, friperie 1er choix et points relais en FCFA.",
+  "description": "Marketplace Goma au Bénin (propulsée par Delano Collection) : pièces neuves d’atelier, friperie 1er choix et points relais en FCFA.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -62,7 +62,7 @@
       "sizes": "1200x630",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "Goma — Delano Collection Marketplace Bénin"
+      "label": "Goma · Marketplace Bénin"
     }
   ]
 }

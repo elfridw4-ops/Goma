@@ -2,10 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import {
   AlertTriangle,
+  Bell,
   BellRing,
   Check,
   CheckCircle2,
+  ChevronRight,
   Clock,
+  Compass,
+  Download,
   FileText,
   Heart,
   Loader2,
@@ -18,12 +22,16 @@ import {
   QrCode,
   Ruler,
   Shield,
+  SlidersHorizontal,
   Smartphone,
+  Sparkles,
   Store,
   Sun,
   User,
+  Wallet,
 } from 'lucide-react';
 import { AUTH_LOOKBOOK_IMAGE } from '../../data/catalog';
+import { marketplaceService } from '../../services/marketplaceService';
 import type {
   DressingProfile,
   FulfillmentStatus,
@@ -51,7 +59,8 @@ export type DressingTab =
   | 'sizes'
   | 'orders'
   | 'profile'
-  | 'become_vendor';
+  | 'become_vendor'
+  | 'relay';
 
 interface MarketAccountViewProps {
   session: UserSession | null;
@@ -90,6 +99,7 @@ interface MarketAccountViewProps {
     description: string;
     phone: string;
   }) => Promise<Shop>;
+  onReplayIntro?: () => void;
 }
 
 const FULFILLMENT_LABELS: Record<FulfillmentStatus, string> = {
@@ -128,6 +138,7 @@ export function MarketAccountView({
   onUpdateProfile,
   onBuyerOrderAction,
   onApplyVendor,
+  onReplayIntro,
 }: MarketAccountViewProps) {
   const [activeTab, setActiveTab] = useState<DressingTab>(initialTab);
   const { themePreference, setThemePreference } = useTheme();
@@ -162,16 +173,65 @@ export function MarketAccountView({
   const [orderFeedback, setOrderFeedback] = useState<string | null>(null);
 
   // Become vendor form state
+  const [vendorTier, setVendorTier] = useState<'frip' | 'neuf'>('frip');
   const [shopName, setShopName] = useState('');
   const [shopCity, setShopCity] = useState('Cotonou');
   const [shopSpecialty, setShopSpecialty] = useState(
-    'Friperie sélection & prêt-à-porter',
+    'Friperie 1er choix & pièces uniques',
   );
   const [shopDescription, setShopDescription] = useState('');
   const [shopPhone, setShopPhone] = useState(session?.phone || '');
   const [vendorApplying, setVendorApplying] = useState(false);
   const [vendorFeedback, setVendorFeedback] = useState<string | null>(null);
   const [vendorError, setVendorError] = useState<string | null>(null);
+  const [profileFormExpanded, setProfileFormExpanded] = useState(false);
+  const [vendorAlertLowStock, setVendorAlertLowStock] = useState(true);
+  const [vendorDefaultPayout, setVendorDefaultPayout] = useState<'mtn_money' | 'moov_money'>('mtn_money');
+
+  // Confusion report inline state
+  const [reportOrderId, setReportOrderId] = useState<string | null>(null);
+  const [reportProductId, setReportProductId] = useState<string>('');
+  const [reportMessage, setReportMessage] = useState('');
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportFeedback, setReportFeedback] = useState<string | null>(null);
+
+  // Premium, Loyalty & GDPR state
+  const [loyaltyPoints, setLoyaltyPoints] = useState(session?.loyaltyPoints ?? 0);
+  const [isPremiumMember, setIsPremiumMember] = useState(Boolean(session?.isPremium));
+  const [premiumBusy, setPremiumBusy] = useState(false);
+  const [gdprBusy, setGdprBusy] = useState<'export' | 'anonymize' | null>(null);
+  const [confirmAnonymize, setConfirmAnonymize] = useState(false);
+  const [gdprFeedback, setGdprFeedback] = useState<string | null>(null);
+
+  // Relay Operator scanner state
+  const isRelayOrAdmin =
+    session &&
+    (session.role === 'relay_operator' ||
+      session.role === 'admin' ||
+      session.role === 'super_admin');
+  const [relayOrders, setRelayOrders] = useState<
+    Awaited<ReturnType<typeof marketplaceService.fetchRelayOrders>>
+  >([]);
+  const [qrInput, setQrInput] = useState('');
+  const [relayBusy, setRelayBusy] = useState(false);
+  const [relayFeedback, setRelayFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (session) {
+      setLoyaltyPoints(session.loyaltyPoints ?? 0);
+      setIsPremiumMember(Boolean(session.isPremium));
+      void marketplaceService
+        .fetchMyLoyalty()
+        .then((res) => setLoyaltyPoints(res.points))
+        .catch(() => {});
+      if (isRelayOrAdmin) {
+        void marketplaceService
+          .fetchRelayOrders()
+          .then(setRelayOrders)
+          .catch(() => {});
+      }
+    }
+  }, [session, isRelayOrAdmin]);
 
   const isProfileDirty =
     Boolean(session) &&
@@ -359,6 +419,9 @@ export function MarketAccountView({
           id: 'become_vendor',
           label: isVendorOrAdmin ? 'Ma boutique' : 'Devenir vendeur',
         },
+        ...(isRelayOrAdmin
+          ? [{ id: 'relay' as const, label: 'Point Relais · QR' }]
+          : []),
       ]
     : [
         {
@@ -377,16 +440,16 @@ export function MarketAccountView({
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-10 space-y-8 pb-24 md:pb-14">
-      {/* Mon Dressing Header Banner (carte éditoriale sombre sur lookbook) */}
+      {/* Mon Dressing Header Banner (carte éditoriale obsidienne & résumé 3 colonnes) */}
       {session ? (
-        <div className="overflow-hidden rounded-2xl border border-border bg-[#2B211B] text-[#FBF7EF] grid grid-cols-1 md:grid-cols-12 items-stretch">
+        <div className="overflow-hidden rounded-2xl border border-[#D4A574]/25 bg-[#1A120D] text-[#FBF7EF] grid grid-cols-1 md:grid-cols-12 items-stretch shadow-layer-md">
           <div className="md:col-span-8 p-6 sm:p-8 flex flex-col justify-between gap-5">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-primary text-[#2B211B] flex items-center justify-center font-display text-xl font-bold shrink-0">
+              <div className="w-14 h-14 rounded-2xl bg-primary text-[#1A120D] flex items-center justify-center font-display text-xl font-bold shrink-0">
                 {session.fullName.slice(0, 2).toUpperCase()}
               </div>
-              <div>
-                <p className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#D4A574] mb-0.5 whitespace-nowrap">
+              <div className="min-w-0">
+                <p className="inline-flex flex-wrap items-center gap-1.5 font-mono-tabular text-[11px] text-[#D4A574] mb-0.5">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     Mon Dressing ·{' '}
@@ -396,15 +459,49 @@ export function MarketAccountView({
                         ? 'Admin'
                         : session.role === 'vendor'
                           ? 'Vendeur'
-                          : 'Client'}
+                          : session.role === 'relay_operator'
+                            ? 'Opérateur Relais'
+                            : 'Client'}
                   </span>
+                  {isPremiumMember && (
+                    <span className="rounded bg-primary/25 border border-primary/40 px-1.5 py-0.5 text-[10px] font-bold text-[#FBF7EF]">
+                      Goma Privilège
+                    </span>
+                  )}
                 </p>
-                <h1 className="font-display text-xl sm:2xl font-bold">
+                <h1 className="font-display text-xl sm:text-2xl font-bold truncate">
                   {session.fullName}
                 </h1>
-                <p className="font-mono-tabular text-xs text-[#F2E9DA]/85 mt-0.5">
+                <p className="font-mono-tabular text-xs text-[#F2E9DA]/80 mt-0.5 truncate">
                   {session.email || 'Google Auth'}
                   {session.phone ? ` · ${session.phone}` : ''}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 border-y border-[#F2E9DA]/12 py-3.5">
+              <div>
+                <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#F2E9DA]/65">
+                  Favoris
+                </p>
+                <p className="font-mono-tabular text-lg sm:text-xl font-bold text-[#FBF7EF]">
+                  {wishlistedProducts.length}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#F2E9DA]/65">
+                  Commandes
+                </p>
+                <p className="font-mono-tabular text-lg sm:text-xl font-bold text-[#FBF7EF]">
+                  {orders.length}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#F2E9DA]/65">
+                  Points fidélité
+                </p>
+                <p className="font-mono-tabular text-lg sm:text-xl font-bold text-[#D4A574]">
+                  {loyaltyPoints}
                 </p>
               </div>
             </div>
@@ -414,7 +511,7 @@ export function MarketAccountView({
                 <button
                   type="button"
                   onClick={onGoVendor}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-primary px-4 py-2.5 text-xs font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-primary px-4 py-2.5 text-xs font-display font-bold text-[#1A120D] hover:bg-accent cursor-pointer"
                 >
                   <Store className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Espace Vendeur</span>
@@ -424,7 +521,7 @@ export function MarketAccountView({
                 <button
                   type="button"
                   onClick={onGoAdmin}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#F2E9DA]/35 bg-[#FBF7EF]/15 px-4 py-2.5 text-xs font-display font-bold text-[#FBF7EF] hover:bg-[#FBF7EF]/25 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#F2E9DA]/30 bg-[#FBF7EF]/12 px-4 py-2.5 text-xs font-display font-bold text-[#FBF7EF] hover:bg-[#FBF7EF]/22 cursor-pointer"
                 >
                   <Shield className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Administration</span>
@@ -433,7 +530,7 @@ export function MarketAccountView({
               <button
                 type="button"
                 onClick={() => void onSignOut()}
-                className="inline-flex items-center gap-2 rounded-[10px] border border-[#F2E9DA]/30 bg-[#FBF7EF]/12 px-4 py-2.5 text-xs font-display font-semibold text-[#FBF7EF] hover:bg-[#B5432E] hover:border-[#B5432E] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-[10px] border border-[#F2E9DA]/25 bg-[#FBF7EF]/10 px-4 py-2.5 text-xs font-display font-semibold text-[#FBF7EF] hover:bg-[#B5432E] hover:border-[#B5432E] transition-colors cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Se déconnecter</span>
@@ -456,7 +553,7 @@ export function MarketAccountView({
           <div className="relative h-60 sm:h-72 md:h-auto md:min-h-[270px] lg:min-h-[300px] md:col-span-5 bg-[#1A120D] overflow-hidden">
             <ResilientImage
               src={AUTH_LOOKBOOK_IMAGE}
-              alt="Sélection mode et lookbook Goma Delano Collection"
+              alt="Sélection mode et lookbook de la marketplace Goma"
               priority
               sizes="(max-width: 767px) 100vw, 42vw"
               className="absolute inset-0 w-full h-full object-cover object-[50%_20%]"
@@ -504,9 +601,9 @@ export function MarketAccountView({
             role="tab"
             aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-t-xl text-xs sm:text-sm font-display font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+            className={`px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-t-xl text-xs sm:text-sm font-display font-semibold whitespace-nowrap cursor-pointer transition-[background-color,color] duration-75 ${
               activeTab === tab.id
-                ? 'bg-text-high text-bg-surface-1'
+                ? 'bg-[#2B211B] text-[#FBF7EF] dark:bg-primary dark:text-[#2B211B]'
                 : 'text-text-medium hover:text-text-high'
             }`}
           >
@@ -532,7 +629,7 @@ export function MarketAccountView({
 
               <span className="font-mono-tabular text-xs text-text-medium">
                 {session
-                  ? 'Synchronisés dans le cloud Firebase'
+                  ? 'Synchronisés sur votre compte Goma'
                   : 'Sauvegarde locale · Connexion requise pour synchroniser'}
               </span>
             </div>
@@ -557,22 +654,53 @@ export function MarketAccountView({
                 Ajoutez vos pièces coup de cœur en cliquant sur le cœur depuis le catalogue ou une fiche produit.
               </p>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 contain-grid">
-                {wishlistedProducts.map((item) => (
-                  <div key={item.id} className="space-y-1.5">
-                    <ProductCard
-                      product={item}
-                      isWishlisted={wishlistIds.includes(item.id)}
-                      onToggleWishlist={onToggleWishlist}
-                      onSelect={onSelectProduct}
-                    />
-                    {session && restockedProductIds.includes(item.id) && (
-                      <p className="rounded-md bg-primary/18 border border-primary/35 px-2 py-1 text-[11px] font-display font-bold text-secondary dark:text-primary text-center">
-                        De retour en stock !
-                      </p>
-                    )}
+              <div className="space-y-4">
+                {/* Moodboard Summary Banner (Money.jpg aesthetic) */}
+                <div className="rounded-2xl border border-[#D4A574]/25 bg-gradient-to-r from-[#1A120D] via-[#2B211B] to-[#1A120D] text-[#FBF7EF] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+                  <div className="space-y-1">
+                    <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#D4A574]">
+                      Moodboard · Mon Dressing
+                    </p>
+                    <p className="font-display text-base sm:text-lg font-bold">
+                      {wishlistedProducts.length} pièce{wishlistedProducts.length > 1 ? 's' : ''} sélectionnée{wishlistedProducts.length > 1 ? 's' : ''} ·{' '}
+                      <span className="font-mono-tabular text-[#D4A574]">
+                        {formatPriceFcfa(
+                          wishlistedProducts.reduce((sum, p) => sum + p.priceFcfa, 0),
+                        )}
+                      </span>
+                    </p>
+                    <p className="font-body text-xs text-[#F2E9DA]/75">
+                      {wishlistedProducts.filter((p) => p.isUniquePiece).length} pièce(s) unique(s) ·{' '}
+                      {wishlistedProducts.filter((p) => !p.isUniquePiece).length} pièce(s) d’atelier neuf
+                    </p>
                   </div>
-                ))}
+                  <button
+                    type="button"
+                    onClick={onGoCatalogue}
+                    className="self-start sm:self-center inline-flex items-center gap-1.5 min-h-[40px] rounded-xl bg-primary px-4 py-2 text-xs font-display font-bold text-[#1A120D] hover:bg-accent cursor-pointer shrink-0"
+                  >
+                    <span>Compléter ma sélection</span>
+                    <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 contain-grid">
+                  {wishlistedProducts.map((item) => (
+                    <div key={item.id} className="space-y-1.5">
+                      <ProductCard
+                        product={item}
+                        isWishlisted={wishlistIds.includes(item.id)}
+                        onToggleWishlist={onToggleWishlist}
+                        onSelect={onSelectProduct}
+                      />
+                      {session && restockedProductIds.includes(item.id) && (
+                        <p className="rounded-md bg-primary/18 border border-primary/35 px-2 py-1 text-[11px] font-display font-bold text-secondary dark:text-primary text-center">
+                          De retour en stock !
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </section>
@@ -957,7 +1085,113 @@ export function MarketAccountView({
                               <span>Signaler un litige</span>
                             </button>
                           )}
+
+                          {status === 'delivered' &&
+                            order.id &&
+                            (order.items?.length ?? 0) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextOpen =
+                                    reportOrderId === order.id ? null : order.id!;
+                                  setReportOrderId(nextOpen);
+                                  setReportProductId(
+                                    order.items?.[0]?.productId ?? '',
+                                  );
+                                  setReportMessage('');
+                                  setReportFeedback(null);
+                                }}
+                                className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-0 rounded-lg border border-border px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
+                              >
+                                <span>Signaler une confusion…</span>
+                              </button>
+                            )}
                         </div>
+
+                        {reportOrderId === order.id && (
+                          <form
+                            onSubmit={async (e) => {
+                              e.preventDefault();
+                              if (!order.id || !reportProductId || reportBusy)
+                                return;
+                              setReportBusy(true);
+                              setReportFeedback(null);
+                              try {
+                                await marketplaceService.submitConfusionReport({
+                                  orderId: order.id,
+                                  productId: reportProductId,
+                                  message: reportMessage.trim(),
+                                });
+                                setReportFeedback(
+                                  'Signalement transmis au vendeur et à la modération.',
+                                );
+                                setReportMessage('');
+                              } catch (err) {
+                                setReportFeedback(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Impossible d’envoyer le signalement.',
+                                );
+                              } finally {
+                                setReportBusy(false);
+                              }
+                            }}
+                            className="rounded-xl border border-border bg-bg-surface-2 p-3.5 space-y-2.5"
+                          >
+                            <p className="font-display text-xs font-bold text-text-high">
+                              Signaler une erreur de taille, modèle ou état
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <select
+                                aria-label="Article concerné"
+                                value={reportProductId}
+                                onChange={(e) => setReportProductId(e.target.value)}
+                                className="rounded-lg border border-border bg-bg-surface-1 px-2.5 py-2 text-base sm:text-xs text-text-high"
+                              >
+                                {(order.items ?? []).map((item) => (
+                                  <option
+                                    key={`${item.productId}-${item.selectedSize}`}
+                                    value={item.productId}
+                                  >
+                                    {item.name} ({item.selectedSize})
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="text"
+                                value={reportMessage}
+                                onChange={(e) => setReportMessage(e.target.value)}
+                                placeholder="Ex. Taille reçue M au lieu de L…"
+                                className="rounded-lg border border-border bg-bg-surface-1 px-2.5 py-2 text-base sm:text-xs text-text-high placeholder:text-text-muted"
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="submit"
+                                disabled={reportBusy}
+                                className="min-h-[40px] sm:min-h-0 rounded-lg bg-text-high px-3 py-1.5 text-xs font-display font-bold text-bg-surface-1 hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                              >
+                                {reportBusy ? 'Envoi…' : 'Envoyer le signalement'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setReportOrderId(null)}
+                                className="min-h-[40px] sm:min-h-0 rounded-lg border border-border px-3 py-1.5 text-xs font-display font-semibold text-text-medium cursor-pointer"
+                              >
+                                Fermer
+                              </button>
+                              {reportFeedback && (
+                                <p
+                                  role="status"
+                                  aria-live="polite"
+                                  className="text-xs text-secondary"
+                                >
+                                  {reportFeedback}
+                                </p>
+                              )}
+                            </div>
+                          </form>
+                        )}
 
                         {isQrOpen && (
                           <div className="rounded-xl border border-border bg-bg-surface-2 p-3 flex items-center gap-4">
@@ -1026,117 +1260,575 @@ export function MarketAccountView({
         </div>
       )}
 
-      {/* Profile Tab */}
+      {/* Profile Tab — Grouped Settings (Mobile_compte.jpg + Paramètres Rôles) */}
       {session && activeTab === 'profile' && (
-        <section className="rounded-2xl border border-border bg-bg-surface-1 p-5 sm:p-6 space-y-4">
-          <div>
-            <h2 className="font-display text-lg font-bold text-text-high">
-              Informations personnelles &amp; adresse
+        <div className="space-y-5">
+          {/* Groupe 1 : Compte & Identité */}
+          <section aria-labelledby="grouped-account-heading" className="space-y-2">
+            <h2
+              id="grouped-account-heading"
+              className="px-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.14em] text-text-medium"
+            >
+              Compte
             </h2>
-            <p className="font-body text-xs text-text-medium">
-              Ces coordonnées restent strictement privées (APDP) et pré-remplissent vos commandes.
-            </p>
-          </div>
-
-          <form onSubmit={handleProfileSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label
-                htmlFor="prof-name"
-                className="block text-xs font-display font-semibold text-text-high mb-1"
-              >
-                Nom complet
-              </label>
-              <input
-                id="prof-name"
-                name="name"
-                type="text"
-                autoComplete="name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="prof-phone"
-                className="block text-xs font-display font-semibold text-text-high mb-1"
-              >
-                Téléphone (Bénin)
-              </label>
-              <input
-                id="prof-phone"
-                name="tel"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                spellCheck={false}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+229 97 00 00 00"
-                className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high placeholder:text-text-muted"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="prof-city"
-                className="block text-xs font-display font-semibold text-text-high mb-1"
-              >
-                Ville par défaut
-              </label>
-              <select
-                id="prof-city"
-                name="city"
-                autoComplete="address-level2"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
-              >
-                {BENIN_CITIES.filter((c) => c !== 'Autre ville').map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label
-                htmlFor="prof-address"
-                className="block text-xs font-display font-semibold text-text-high mb-1"
-              >
-                Quartier &amp; repère habituel
-              </label>
-              <input
-                id="prof-address"
-                name="street-address"
-                type="text"
-                autoComplete="street-address"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Haie Vive, Akpakpa, Calavi…"
-                className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
-              />
-            </div>
-            <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+            <div className="rounded-2xl border border-border bg-bg-surface-1 divide-y divide-border overflow-hidden">
               <button
-                type="submit"
-                disabled={profileSaving}
-                aria-busy={profileSaving}
-                className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-[10px] bg-text-high px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-bg-surface-1 hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                type="button"
+                aria-expanded={profileFormExpanded}
+                onClick={() => setProfileFormExpanded((prev) => !prev)}
+                className="w-full min-h-[56px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-bg-surface-2/70 transition-colors cursor-pointer"
               >
-                {profileSaving && (
-                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                )}
-                <span>
-                  {profileSaving ? 'Enregistrement…' : 'Enregistrer mon profil'}
+                <span className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-center text-secondary dark:text-primary shrink-0">
+                    <User className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-display text-sm font-bold text-text-high">
+                      Informations personnelles &amp; livraison
+                    </span>
+                    <span className="block font-body text-xs text-text-medium truncate">
+                      {fullName || session.fullName} · {city}
+                      {address ? `, ${address}` : ''}
+                    </span>
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-semibold text-secondary dark:text-primary shrink-0">
+                  <span>{profileFormExpanded ? 'Masquer' : 'Modifier'}</span>
+                  <ChevronRight
+                    className={`w-4 h-4 transition-transform ${profileFormExpanded ? 'rotate-90' : ''}`}
+                    aria-hidden="true"
+                  />
                 </span>
               </button>
-              {profileFeedback && (
-                <p role="status" aria-live="polite" className="text-xs font-body text-secondary">
-                  {profileFeedback}
+
+              {profileFormExpanded && (
+                <div className="p-4 sm:p-6 bg-bg-surface-2/40 space-y-4">
+                  <p className="font-body text-xs text-text-medium">
+                    Ces coordonnées restent strictement privées (APDP) et pré-remplissent vos commandes.
+                  </p>
+                  <form onSubmit={handleProfileSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label
+                        htmlFor="prof-name"
+                        className="block text-xs font-display font-semibold text-text-high mb-1"
+                      >
+                        Nom complet
+                      </label>
+                      <input
+                        id="prof-name"
+                        name="name"
+                        type="text"
+                        autoComplete="name"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        className="w-full rounded-[10px] border border-border bg-bg-surface-1 px-3 py-2 text-base sm:text-sm text-text-high"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="prof-phone"
+                        className="block text-xs font-display font-semibold text-text-high mb-1"
+                      >
+                        Téléphone (Bénin)
+                      </label>
+                      <input
+                        id="prof-phone"
+                        name="tel"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        spellCheck={false}
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="+229 97 00 00 00"
+                        className="w-full rounded-[10px] border border-border bg-bg-surface-1 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high placeholder:text-text-muted"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="prof-city"
+                        className="block text-xs font-display font-semibold text-text-high mb-1"
+                      >
+                        Ville par défaut
+                      </label>
+                      <select
+                        id="prof-city"
+                        name="city"
+                        autoComplete="address-level2"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        className="w-full rounded-[10px] border border-border bg-bg-surface-1 px-3 py-2 text-base sm:text-sm text-text-high"
+                      >
+                        {BENIN_CITIES.filter((c) => c !== 'Autre ville').map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="prof-address"
+                        className="block text-xs font-display font-semibold text-text-high mb-1"
+                      >
+                        Quartier &amp; repère habituel
+                      </label>
+                      <input
+                        id="prof-address"
+                        name="street-address"
+                        type="text"
+                        autoComplete="street-address"
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        placeholder="Haie Vive, Akpakpa, Calavi…"
+                        className="w-full rounded-[10px] border border-border bg-bg-surface-1 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+                      <button
+                        type="submit"
+                        disabled={profileSaving}
+                        aria-busy={profileSaving}
+                        className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-[10px] bg-text-high px-5 py-2.5 text-xs sm:text-sm font-display font-bold text-bg-surface-1 hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                      >
+                        {profileSaving && (
+                          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        )}
+                        <span>
+                          {profileSaving ? 'Enregistrement…' : 'Enregistrer mon profil'}
+                        </span>
+                      </button>
+                      {profileFeedback && (
+                        <p role="status" aria-live="polite" className="text-xs font-body text-secondary">
+                          {profileFeedback}
+                        </p>
+                      )}
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('sizes')}
+                className="w-full min-h-[56px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-bg-surface-2/70 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-center text-secondary dark:text-primary shrink-0">
+                    <Ruler className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <span className="font-display text-sm font-bold text-text-high">
+                    Mes tailles &amp; quartier favori
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-mono-tabular text-xs text-text-medium shrink-0">
+                  <span>{dressingProfile.preferredSizes.length} taille(s)</span>
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </span>
+              </button>
+
+              <div className="px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-center text-primary shrink-0 mt-0.5">
+                    <Sparkles className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="font-display text-sm font-bold text-text-high">
+                      Goma Privilège · <span className="font-mono-tabular">{loyaltyPoints} pts</span>
+                    </p>
+                    <p className="font-body text-xs text-text-medium">
+                      {isPremiumMember
+                        ? 'Abonnement actif : accès anticipé aux ventes privées.'
+                        : 'Ventes privées & accès prioritaire (3 500 F / mois).'}
+                    </p>
+                  </div>
+                </div>
+                <div className="shrink-0">
+                  {!isPremiumMember ? (
+                    <button
+                      type="button"
+                      disabled={premiumBusy}
+                      onClick={async () => {
+                        setPremiumBusy(true);
+                        try {
+                          await marketplaceService.subscribePremium('mtn_money');
+                          setIsPremiumMember(true);
+                          setGdprFeedback('Abonnement Goma Privilège activé.');
+                        } finally {
+                          setPremiumBusy(false);
+                        }
+                      }}
+                      className="min-h-[40px] rounded-[10px] bg-primary px-4 py-2 text-xs font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
+                    >
+                      {premiumBusy ? 'Activation…' : 'Activer'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={premiumBusy}
+                      onClick={async () => {
+                        setPremiumBusy(true);
+                        try {
+                          await marketplaceService.cancelPremium();
+                          setIsPremiumMember(false);
+                          setGdprFeedback('Abonnement Goma Privilège résilié.');
+                        } finally {
+                          setPremiumBusy(false);
+                        }
+                      }}
+                      className="min-h-[40px] rounded-[10px] border border-border px-4 py-2 text-xs font-display font-semibold text-text-high hover:border-error cursor-pointer"
+                    >
+                      {premiumBusy ? 'Mise à jour…' : 'Résilier'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Groupe 2 (Rôle Vendeur) : Paramètres Boutique */}
+          {isVendorOrAdmin && (
+            <section aria-labelledby="grouped-vendor-heading" className="space-y-2">
+              <h2
+                id="grouped-vendor-heading"
+                className="px-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.14em] text-secondary dark:text-primary"
+              >
+                Paramètres Vendeur
+              </h2>
+              <div className="rounded-2xl border border-border bg-bg-surface-1 divide-y divide-border overflow-hidden">
+                <button
+                  type="button"
+                  onClick={onGoVendor}
+                  className="w-full min-h-[54px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-bg-surface-2/70 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-[#1A120D] text-[#D4A574] flex items-center justify-center shrink-0">
+                      <Store className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <span className="font-display text-sm font-bold text-text-high truncate">
+                      Console Boutique &amp; Catalogue
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-semibold text-secondary dark:text-primary shrink-0">
+                    <span translate="no">{userShop?.name || 'Ma boutique'}</span>
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={vendorAlertLowStock}
+                  onClick={() => setVendorAlertLowStock((prev) => !prev)}
+                  className="w-full min-h-[54px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-bg-surface-2/70 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-center text-secondary dark:text-primary shrink-0">
+                      <Bell className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-display text-sm font-bold text-text-high">
+                        Alertes stock faible (&lt;= 2 unités)
+                      </span>
+                      <span className="block font-body text-xs text-text-medium">
+                        Notification automatique dès seuil critique
+                      </span>
+                    </span>
+                  </span>
+                  <span
+                    className={`font-mono-tabular text-xs font-bold px-2.5 py-1 rounded-md shrink-0 ${
+                      vendorAlertLowStock
+                        ? 'bg-[#1A120D] text-[#D4A574]'
+                        : 'bg-bg-surface-2 text-text-medium'
+                    }`}
+                  >
+                    {vendorAlertLowStock ? 'Activées' : 'Inactives'}
+                  </span>
+                </button>
+
+                <div className="min-h-[54px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-center text-secondary dark:text-primary shrink-0">
+                      <Wallet className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <span className="font-display text-sm font-bold text-text-high">
+                      Canal de versement préféré
+                    </span>
+                  </span>
+                  <select
+                    aria-label="Canal de versement vendeur préféré"
+                    value={vendorDefaultPayout}
+                    onChange={(e) =>
+                      setVendorDefaultPayout(
+                        e.target.value as 'mtn_money' | 'moov_money',
+                      )
+                    }
+                    className="rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1.5 text-xs font-mono-tabular font-semibold text-text-high"
+                  >
+                    <option value="mtn_money">MTN Money</option>
+                    <option value="moov_money">Moov Money</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Groupe 3 (Rôle Admin / Super Admin) : Paramètres Gouvernance & Sécurité */}
+          {isAdmin && (
+            <section aria-labelledby="grouped-admin-heading" className="space-y-2">
+              <h2
+                id="grouped-admin-heading"
+                className="px-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.14em] text-secondary dark:text-primary"
+              >
+                Paramètres Administration
+              </h2>
+              <div className="rounded-2xl border border-border bg-bg-surface-1 divide-y divide-border overflow-hidden">
+                <button
+                  type="button"
+                  onClick={onGoAdmin}
+                  className="w-full min-h-[54px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-bg-surface-2/70 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-[#1A120D] text-[#D4A574] flex items-center justify-center shrink-0">
+                      <Shield className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-display text-sm font-bold text-text-high">
+                        Console Supervision Marketplace
+                      </span>
+                      <span className="block font-body text-xs text-text-medium">
+                        Boutiques, matrice RBAC, retraits &amp; audit
+                      </span>
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-bold text-secondary dark:text-primary shrink-0">
+                    <span>
+                      {session.role === 'super_admin'
+                        ? 'Niveau 0'
+                        : `Niveau ${session.permissionLevel ?? 2}`}
+                    </span>
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                </button>
+
+                <div className="min-h-[54px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-center text-secondary dark:text-primary shrink-0">
+                      <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <span className="font-display text-sm font-bold text-text-high">
+                      Validation des boutiques &amp; matrice RBAC
+                    </span>
+                  </span>
+                  <span className="font-mono-tabular text-xs text-text-medium shrink-0">
+                    {session.role === 'super_admin' ? 'Écriture Niv. 0' : 'Lecture'}
+                  </span>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Groupe 4 : Support & Données APDP */}
+          <section aria-labelledby="grouped-apdp-heading" className="space-y-2">
+            <h2
+              id="grouped-apdp-heading"
+              className="px-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.14em] text-text-medium"
+            >
+              Support &amp; Loi APDP Bénin
+            </h2>
+            <div className="rounded-2xl border border-border bg-bg-surface-1 divide-y divide-border overflow-hidden">
+              <div className="px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="font-display text-sm font-bold text-text-high">
+                    Mes données personnelles (APDP / RGPD)
+                  </p>
+                  <p className="font-body text-xs text-text-medium">
+                    Archive JSON complète de votre compte ou anonymisation irréversible.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={gdprBusy !== null}
+                    onClick={async () => {
+                      setGdprBusy('export');
+                      setGdprFeedback(null);
+                      try {
+                        const data = await marketplaceService.exportMyGdprData();
+                        const blob = new Blob([JSON.stringify(data, null, 2)], {
+                          type: 'application/json',
+                        });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `goma-export-apdp-${new Date().toISOString().slice(0, 10)}.json`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        setGdprFeedback('Export JSON APDP téléchargé.');
+                      } catch (err) {
+                        setGdprFeedback(
+                          err instanceof Error
+                            ? err.message
+                            : 'Échec de l’export APDP.',
+                        );
+                      } finally {
+                        setGdprBusy(null);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-3.5 py-2 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {gdprBusy === 'export'
+                        ? 'Export…'
+                        : 'Exporter mes données (JSON)'}
+                    </span>
+                  </button>
+
+                  {!confirmAnonymize ? (
+                    <button
+                      type="button"
+                      disabled={gdprBusy !== null}
+                      onClick={() => setConfirmAnonymize(true)}
+                      className="min-h-[44px] sm:min-h-0 rounded-lg border border-error/35 px-3.5 py-2 text-xs font-display font-semibold text-error hover:bg-error/10 cursor-pointer"
+                    >
+                      Anonymiser mon compte…
+                    </button>
+                  ) : (
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={gdprBusy !== null}
+                        onClick={async () => {
+                          setGdprBusy('anonymize');
+                          setGdprFeedback(null);
+                          try {
+                            await marketplaceService.anonymizeMyAccount();
+                            await onSignOut();
+                          } catch (err) {
+                            setGdprFeedback(
+                              err instanceof Error
+                                ? err.message
+                                : 'Impossible d’anonymiser ce compte.',
+                            );
+                            setConfirmAnonymize(false);
+                          } finally {
+                            setGdprBusy(null);
+                          }
+                        }}
+                        className="min-h-[44px] sm:min-h-0 rounded-lg bg-error px-3 py-2 text-xs font-display font-bold text-[#FBF7EF] hover:opacity-90 cursor-pointer"
+                      >
+                        Confirmer l’effacement APDP
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAnonymize(false)}
+                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-border px-3 py-2 text-xs font-display font-semibold text-text-medium cursor-pointer"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {gdprFeedback && (
+                <p role="status" aria-live="polite" className="px-4 sm:px-5 py-3 text-xs text-secondary bg-bg-surface-2/50">
+                  {gdprFeedback}
                 </p>
               )}
             </div>
+          </section>
+        </div>
+      )}
+
+      {/* Relay Operator Tab */}
+      {session && isRelayOrAdmin && activeTab === 'relay' && (
+        <section className="rounded-2xl border border-border bg-bg-surface-1 p-5 sm:p-6 space-y-5">
+          <div>
+            <h2 className="font-display text-lg font-bold text-text-high">
+              Point Relais · Validation de retrait par QR code
+            </h2>
+            <p className="font-body text-xs text-text-medium">
+              Saisissez ou scannez le code QR présenté par le client (usage unique, données minimisées).
+            </p>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!qrInput.trim() || relayBusy) return;
+              setRelayBusy(true);
+              setRelayFeedback(null);
+              try {
+                await marketplaceService.scanRelayOrderQr({
+                  qrToken: qrInput.trim(),
+                });
+                setRelayFeedback('Retrait validé avec succès : colis remis et points fidélité crédités.');
+                setQrInput('');
+                const refreshed = await marketplaceService.fetchRelayOrders();
+                setRelayOrders(refreshed);
+              } catch (err) {
+                setRelayFeedback(
+                  err instanceof Error
+                    ? err.message
+                    : 'Impossible de valider ce code QR.',
+                );
+              } finally {
+                setRelayBusy(false);
+              }
+            }}
+            className="flex flex-col sm:flex-row gap-2"
+          >
+            <input
+              type="text"
+              value={qrInput}
+              onChange={(e) => setQrInput(e.target.value)}
+              placeholder="GOMA-QR-CMD-…"
+              className="flex-1 rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high"
+            />
+            <button
+              type="submit"
+              disabled={relayBusy}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-0 rounded-[10px] bg-primary px-4 py-2 text-xs font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
+            >
+              <QrCode className="w-4 h-4" aria-hidden="true" />
+              <span>{relayBusy ? 'Validation…' : 'Valider la remise'}</span>
+            </button>
           </form>
+
+          {relayFeedback && (
+            <p role="status" aria-live="polite" className="text-xs font-body text-secondary">
+              {relayFeedback}
+            </p>
+          )}
+
+          <div className="space-y-2">
+            {relayOrders.length === 0 ? (
+              <p className="text-xs text-text-medium">
+                Aucun colis en attente de retrait dans ce point relais.
+              </p>
+            ) : (
+              relayOrders.map((ro) => (
+                <div
+                  key={ro.orderNumber}
+                  className="rounded-xl border border-border bg-bg-surface-2 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <p className="font-mono-tabular font-bold text-text-high">
+                      {ro.orderNumber} · {ro.customerFirstName} ({ro.phoneLast4})
+                    </p>
+                    <p className="text-text-medium">
+                      {ro.itemCount} article(s) · Paiement : {ro.paymentStatus} · Statut : {ro.fulfillmentStatus}
+                    </p>
+                  </div>
+                  <span className="font-mono-tabular text-secondary">
+                    {ro.qrUsedAt ? `Retiré le ${ro.qrUsedAt.slice(0, 10)}` : 'En attente de scan'}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
         </section>
       )}
 
@@ -1177,13 +1869,104 @@ export function MarketAccountView({
             </div>
           ) : (
             <>
-              <div>
-                <h2 className="font-display text-lg font-bold text-text-high">
-                  Ouvrir une boutique vendeur sur <span translate="no">Goma</span>
-                </h2>
-                <p className="font-body text-xs text-text-medium">
-                  Votre demande est examinée par la modération <span translate="no">Goma</span> avant activation du droit de publication.
-                </p>
+              {/* Carte d'onboarding lumineuse On-boarding_revendeur.jpg avec sélecteur 2 niveaux */}
+              <div className="relative overflow-hidden rounded-2xl border border-[#D4A574]/35 bg-[#120D09] text-[#FBF7EF] p-5 sm:p-7 space-y-5 shadow-xl">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-[380px] h-[220px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(212,165,116,0.32),rgba(192,138,46,0.12)_50%,transparent_75%)] blur-2xl"
+                />
+                <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                  <div className="space-y-1.5 max-w-xl">
+                    <p className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D4A574]">
+                      Onboarding Boutique Partenaire · Bénin
+                    </p>
+                    <h2 className="font-display text-xl sm:text-2xl font-bold leading-tight">
+                      Ouvrez votre boutique vendeur sur <span translate="no">Goma</span>
+                    </h2>
+                    <p className="font-body text-xs sm:text-sm text-[#F2E9DA]/80">
+                      Choisissez votre positionnement ci-dessous : notre équipe vérifie votre fiche avant d’activer vos droits de publication.
+                    </p>
+                  </div>
+
+                  {/* Sélecteur 2 niveaux (Friperie 1er choix / Atelier Neuf) */}
+                  <div
+                    role="tablist"
+                    aria-label="Choisir le type de boutique"
+                    className="inline-flex rounded-xl border border-[#F2E9DA]/15 bg-[#1E1611] p-1 shrink-0 self-start sm:self-end"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={vendorTier === 'frip'}
+                      onClick={() => {
+                        setVendorTier('frip');
+                        setShopSpecialty('Friperie 1er choix & pièces uniques');
+                      }}
+                      className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-display font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        vendorTier === 'frip'
+                          ? 'bg-primary text-[#1A120D] shadow-sm'
+                          : 'text-[#F2E9DA]/75 hover:text-[#FBF7EF]'
+                      }`}
+                    >
+                      Friperie 1er choix
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={vendorTier === 'neuf'}
+                      onClick={() => {
+                        setVendorTier('neuf');
+                        setShopSpecialty('Prêt-à-porter neuf & création locale');
+                      }}
+                      className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-display font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        vendorTier === 'neuf'
+                          ? 'bg-primary text-[#1A120D] shadow-sm'
+                          : 'text-[#F2E9DA]/75 hover:text-[#FBF7EF]'
+                      }`}
+                    >
+                      Atelier Neuf
+                    </button>
+                  </div>
+                </div>
+
+                {/* Checklist des avantages inclus selon le niveau choisi */}
+                <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="rounded-xl border border-[#F2E9DA]/15 bg-[#1E1611]/85 p-3.5 space-y-1.5">
+                    <div className="flex items-center gap-2 text-[#D4A574] font-display font-bold">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>
+                        {vendorTier === 'frip' ? 'Pièces uniques express' : 'Gestion multi-tailles'}
+                      </span>
+                    </div>
+                    <p className="font-body text-[#F2E9DA]/75 leading-relaxed">
+                      {vendorTier === 'frip'
+                        ? 'Mise en ligne rapide en 1 clic avec compression WebP & détection couleur.'
+                        : 'Suivi automatique des stocks S/M/L/XL ou pointures avec alertes seuil.'}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[#F2E9DA]/15 bg-[#1E1611]/85 p-3.5 space-y-1.5">
+                    <div className="flex items-center gap-2 text-[#D4A574] font-display font-bold">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Retraits Mobile Money</span>
+                    </div>
+                    <p className="font-body text-[#F2E9DA]/75 leading-relaxed">
+                      Versements tracés vers MTN Mobile Money &amp; Moov Money dès 1 000 F.
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[#F2E9DA]/15 bg-[#1E1611]/85 p-3.5 space-y-1.5">
+                    <div className="flex items-center gap-2 text-[#D4A574] font-display font-bold">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Remise QR &amp; Proximité</span>
+                    </div>
+                    <p className="font-body text-[#F2E9DA]/75 leading-relaxed">
+                      {vendorTier === 'frip'
+                        ? 'Mise en avant locale Cotonou/Calavi et validation point relais QR.'
+                        : 'Badge Atelier Vérifié, suivi commandes temps réel et factures PDF.'}
+                    </p>
+                  </div>
+                </div>
               </div>
 
               <form onSubmit={handleApplyVendorSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1354,78 +2137,101 @@ export function MarketAccountView({
         </button>
       </div>
 
-      {/* Apparence : Système / Clair / Sombre */}
-      <section
-        aria-labelledby="account-theme-heading"
-        className="rounded-2xl border border-border bg-bg-surface-1 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-      >
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
-            <Palette className="w-4 h-4 text-primary" aria-hidden="true" />
-            <span>Apparence de l’interface</span>
-          </div>
-          <h2 id="account-theme-heading" className="font-display text-base font-bold text-text-high">
-            Mode d’affichage (Clair / Sombre)
-          </h2>
-          <p className="font-body text-xs text-text-medium">
-            Palette Argile &amp; Moutarde adaptée au plein soleil ou à la lecture nocturne.
-          </p>
-        </div>
-
-        <div
-          role="group"
-          aria-label="Choisir le thème d’affichage"
-          className="inline-flex items-center rounded-[12px] border border-border bg-bg-surface-2 p-1 self-start sm:self-center shrink-0"
+      {/* Bloc groupé Apparence & Application (style préférences épurées) */}
+      <div className="rounded-2xl border border-border bg-bg-surface-1 divide-y divide-border overflow-hidden">
+        <section
+          aria-labelledby="account-theme-heading"
+          className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
-          {(
-            [
-              { id: 'system', label: 'Système', Icon: Monitor },
-              { id: 'light', label: 'Clair', Icon: Sun },
-              { id: 'dark', label: 'Sombre', Icon: Moon },
-            ] as const
-          ).map(({ id, label, Icon }) => {
-            const active = themePreference === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                data-testid={`account-theme-${id}`}
-                aria-pressed={active}
-                onClick={() => setThemePreference(id)}
-                className={`inline-flex items-center gap-1.5 rounded-[9px] px-3 py-2 min-h-[40px] sm:min-h-0 text-xs font-display font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-primary text-[#2B211B] shadow-sm'
-                    : 'text-text-medium hover:text-text-high'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* PWA Mobile Installation Section — masqué automatiquement une fois installé */}
-      {!isInstalled && (
-        <div className="rounded-2xl border border-border bg-bg-surface-1 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
-              <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
-              <span>Accès direct &amp; Écran d’accueil</span>
+              <Palette className="w-4 h-4 text-primary" aria-hidden="true" />
+              <span>Apparence de l’interface</span>
             </div>
-            <p className="font-display text-base font-bold text-text-high">
-              Ajouter à votre écran d’accueil
-            </p>
+            <h2 id="account-theme-heading" className="font-display text-base font-bold text-text-high">
+              Mode d’affichage (Clair / Sombre)
+            </h2>
             <p className="font-body text-xs text-text-medium">
-              Accès rapide d’un simple geste, catalogue consultable hors ligne et navigation fluide.
+              Palette Argile &amp; Moutarde adaptée au plein soleil ou à la lecture nocturne.
             </p>
           </div>
-          <div className="w-full sm:w-auto shrink-0">
-            <PWAInstallButton variant="account" />
+
+          <div
+            role="group"
+            aria-label="Choisir le thème d’affichage"
+            className="inline-flex items-center rounded-[12px] border border-border bg-bg-surface-2 p-1 self-start sm:self-center shrink-0"
+          >
+            {(
+              [
+                { id: 'system', label: 'Système', Icon: Monitor },
+                { id: 'light', label: 'Clair', Icon: Sun },
+                { id: 'dark', label: 'Sombre', Icon: Moon },
+              ] as const
+            ).map(({ id, label, Icon }) => {
+              const active = themePreference === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={`account-theme-${id}`}
+                  aria-pressed={active}
+                  onClick={() => setThemePreference(id)}
+                  className={`inline-flex items-center gap-1.5 rounded-[9px] px-3 py-2 min-h-[40px] sm:min-h-0 text-xs font-display font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-primary text-[#2B211B] shadow-sm'
+                      : 'text-text-medium hover:text-text-high'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
-        </div>
-      )}
+        </section>
+
+        {onReplayIntro && (
+          <button
+            type="button"
+            onClick={onReplayIntro}
+            className="w-full p-5 flex items-center justify-between gap-4 text-left hover:bg-bg-surface-2/70 transition-colors cursor-pointer"
+          >
+            <div className="space-y-0.5">
+              <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
+                <Compass className="w-4 h-4 text-primary" aria-hidden="true" />
+                <span>Découverte éditoriale</span>
+              </div>
+              <p className="font-display text-base font-bold text-text-high">
+                Revoir l’introduction Studio Cotonou
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1 font-mono-tabular text-xs font-semibold text-secondary dark:text-primary shrink-0">
+              <span>Lancer</span>
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+            </span>
+          </button>
+        )}
+
+        {!isInstalled && (
+          <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
+                <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
+                <span>Accès direct &amp; Écran d’accueil</span>
+              </div>
+              <p className="font-display text-base font-bold text-text-high">
+                Ajouter à votre écran d’accueil
+              </p>
+              <p className="font-body text-xs text-text-medium">
+                Accès rapide d’un simple geste, catalogue consultable hors ligne et navigation fluide.
+              </p>
+            </div>
+            <div className="w-full sm:w-auto shrink-0">
+              <PWAInstallButton variant="account" />
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

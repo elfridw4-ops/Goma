@@ -20,6 +20,7 @@ const KEYS = {
   cachedProducts: 'goma_market_products_cache_v1',
   cachedShops: 'goma_market_shops_cache_v1',
   cachedSession: 'goma_market_session_cache_v1',
+  introSeen: 'goma_market_intro_seen_v1',
 } as const;
 
 const DEFAULT_DRESSING: DressingProfile = {
@@ -180,5 +181,13 @@ export const marketplaceRepository = {
       return;
     }
     safeWriteJson(KEYS.cachedSession, session);
+  },
+
+  hasSeenIntro(): boolean {
+    return safeReadJson<boolean>(KEYS.introSeen, false) === true;
+  },
+
+  markIntroSeen(): void {
+    safeWriteJson(KEYS.introSeen, true);
   },
 };

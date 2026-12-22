@@ -1,18 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Archive,
   CheckCircle2,
   Database,
   EyeOff,
+  FileText,
+  LayoutDashboard,
   Loader2,
+  MapPin,
+  Package,
+  Receipt,
   RefreshCw,
   Shield,
   ShieldAlert,
+  ShieldCheck,
   Store,
+  TrendingUp,
   Users,
+  Wallet,
 } from 'lucide-react';
-import { firebaseMarketplaceService } from '../../services/firestoreMarketplace';
+import { marketplaceService } from '../../services/marketplaceService';
 import type {
+  AdminPermissionLevel,
+  AdminPermissionRule,
   AuditLogEntry,
   OrderConfirmation,
   PayoutRequest,
@@ -22,7 +33,9 @@ import type {
   UserRole,
   UserSession,
 } from '../../types/marketplace';
+import { computeAdminDashboardMetrics } from '../../utils/dashboardMetrics';
 import { formatPriceFcfa } from '../../utils/marketplaceLogic';
+import { ResilientImage } from '../ResilientImage';
 
 interface MarketAdminViewProps {
   session: UserSession | null;
@@ -46,6 +59,7 @@ export function MarketAdminView({
     | 'orders'
     | 'payouts'
     | 'users'
+    | 'permissions'
     | 'audit'
   >('overview');
   const [loading, setLoading] = useState(false);
@@ -59,6 +73,7 @@ export function MarketAdminView({
   const [orders, setOrders] = useState<OrderConfirmation[]>([]);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [permissions, setPermissions] = useState<AdminPermissionRule[]>([]);
 
   const [selectedReviewProductId, setSelectedReviewProductId] = useState('');
   const [productReviews, setProductReviews] = useState<ProductReview[]>([]);
@@ -68,13 +83,16 @@ export function MarketAdminView({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const data = await firebaseMarketplaceService.fetchAdminOverviewData();
+      const data = await marketplaceService.fetchAdminOverviewData();
       setUsers(data.users);
       setShops(data.shops);
       setProducts(data.products);
       setOrders(data.orders);
       setPayouts(data.payouts);
       setAuditLogs(data.auditLogs);
+      if (data.permissions) {
+        setPermissions(data.permissions);
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -142,9 +160,48 @@ export function MarketAdminView({
     );
   }
 
-  const gmvTotal = orders
-    .filter((o) => o.fulfillmentStatus !== 'cancelled')
-    .reduce((sum, o) => sum + o.totalFcfa, 0);
+  const metrics = computeAdminDashboardMetrics({
+    orders,
+    products,
+    shops,
+    users,
+    payouts,
+    auditLogs,
+  });
+  const maxSegmentCount = Math.max(
+    1,
+    ...metrics.segmentCounts.map((s) => s.count),
+  );
+  const maxMonthlyRevenue = Math.max(
+    1,
+    ...metrics.monthlyRevenueSeries.map((m) => m.revenueFcfa),
+  );
+
+  const adminSidebarGroups = [
+    {
+      title: 'Pilotage',
+      items: [
+        { id: 'overview', label: 'Vue d’ensemble', count: undefined, icon: LayoutDashboard },
+        { id: 'shops', label: 'Boutiques', count: shops.length, icon: Store },
+        { id: 'catalog', label: 'Catalogue & Avis', count: products.length, icon: Package },
+      ],
+    },
+    {
+      title: 'Opérations',
+      items: [
+        { id: 'orders', label: 'Commandes', count: orders.length, icon: Receipt },
+        { id: 'payouts', label: 'Retraits', count: payouts.length, icon: Wallet },
+      ],
+    },
+    {
+      title: 'Gouvernance',
+      items: [
+        { id: 'users', label: 'Utilisateurs', count: users.length, icon: Users },
+        { id: 'permissions', label: 'Matrice RBAC', count: permissions.length, icon: ShieldCheck },
+        { id: 'audit', label: 'Audit', count: auditLogs.length, icon: FileText },
+      ],
+    },
+  ] as const;
 
   const handleLoadReviews = async (productId: string) => {
     setSelectedReviewProductId(productId);
@@ -152,164 +209,548 @@ export function MarketAdminView({
       setProductReviews([]);
       return;
     }
-    const revs = await firebaseMarketplaceService.adminFetchProductReviews(productId);
+    const revs = await marketplaceService.adminFetchProductReviews(productId);
     setProductReviews(revs);
   };
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-6 sm:py-10 space-y-6 pb-24 md:pb-14">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-5">
-        <div>
-          <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary mb-1">
-            Console {isSuperAdmin ? 'Super Admin' : 'Admin'} · {session.email}
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high">
-            Supervision Marketplace <span translate="no">Goma</span>
-          </h1>
-        </div>
-
-        <button
-          type="button"
-          disabled={loading}
-          aria-busy={loading}
-          onClick={() => void loadOverview()}
-          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-button border border-border bg-bg-surface-1 px-4 py-2 text-xs font-display font-semibold text-text-high hover:border-secondary self-start sm:self-auto cursor-pointer"
+    <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-10 pb-24 md:pb-14">
+      <div className="lg:flex lg:items-start lg:gap-7">
+        {/* Deep Forest / Obsidian Categorized Executive Sidebar (Admin_2.jpg) */}
+        <aside
+          aria-label="Navigation administration"
+          className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 rounded-2xl border border-[#2C362E] bg-[#121614] text-[#FBF7EF] p-4 space-y-5 shadow-lg lg:sticky lg:top-24"
         >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
-            aria-hidden="true"
-          />
-          <span>{loading ? 'Actualisation…' : 'Actualiser'}</span>
-        </button>
-      </div>
-
-      {/* Tabs */}
-      <div
-        role="tablist"
-        aria-label="Sections administration"
-        className="flex items-center gap-2 overflow-x-auto pb-1"
-      >
-        {(
-          [
-            { id: 'overview', label: 'Vue d’ensemble' },
-            { id: 'shops', label: `Boutiques (${shops.length})` },
-            { id: 'catalog', label: `Catalogue & Avis (${products.length})` },
-            { id: 'orders', label: `Commandes (${orders.length})` },
-            { id: 'payouts', label: `Retraits (${payouts.length})` },
-            { id: 'users', label: `Utilisateurs (${users.length})` },
-            { id: 'audit', label: `Audit (${auditLogs.length})` },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => {
-              setConfirmActionKey(null);
-              setTab(t.id);
-            }}
-            className={`min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-lg text-xs font-display font-semibold whitespace-nowrap cursor-pointer ${
-              tab === t.id
-                ? 'bg-text-high text-bg-surface-1'
-                : 'bg-bg-surface-2 text-text-medium hover:text-text-high'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {errorMsg && (
-        <div
-          role="alert"
-          aria-live="polite"
-          className="rounded-xl border border-error/35 bg-error/10 px-4 py-3 text-xs text-error"
-        >
-          {errorMsg}
-        </div>
-      )}
-
-      {/* Overview */}
-      {tab === 'overview' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm">
-              <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
-                GMV Commandes
-              </p>
-              <p className="font-mono-tabular text-2xl font-extrabold text-secondary dark:text-primary mt-1">
-                {formatPriceFcfa(gmvTotal)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm">
-              <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
-                Boutiques actives / en attente
-              </p>
-              <p className="font-mono-tabular text-2xl font-extrabold text-text-high mt-1">
-                {shops.filter((s) => s.status === 'active').length} /{' '}
-                {shops.filter((s) => s.status === 'pending_verification').length}
-              </p>
-            </div>
-            <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm">
-              <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
-                Litiges / Retraits ouverts
-              </p>
-              <p className="font-mono-tabular text-2xl font-extrabold text-secondary mt-1">
-                {orders.filter((o) => o.fulfillmentStatus === 'disputed').length} /{' '}
-                {payouts.filter((p) => p.status === 'requested').length}
-              </p>
-            </div>
-            <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm">
-              <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
-                Utilisateurs inscrits
-              </p>
-              <p className="font-mono-tabular text-2xl font-extrabold text-text-high mt-1">
-                {users.length}
-              </p>
-            </div>
+          <div className="border-b border-[#F2E9DA]/12 pb-4 space-y-1">
+            <p className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D4A574]">
+              {isSuperAdmin
+                ? 'Super Admin · Niv. 0'
+                : `Admin · Niv. ${session.permissionLevel ?? 2}`}
+            </p>
+            <p className="font-display text-sm font-bold text-[#FBF7EF] truncate">
+              {session.fullName}
+            </p>
+            <p className="font-mono-tabular text-[11px] text-[#F2E9DA]/65 truncate">
+              {session.email}
+            </p>
           </div>
 
-          <div className="rounded-card border border-border bg-bg-surface-2 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <p className="font-display text-sm font-bold text-text-high">
-                Initialisation Firestore (Catalogue de référence)
+          <nav role="tablist" aria-label="Sections administration bureau" className="space-y-4">
+            {adminSidebarGroups.map((group) => (
+              <div key={group.title} className="space-y-1">
+                <p className="px-3 font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.16em] text-[#F2E9DA]/50">
+                  {group.title}
+                </p>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => {
+                        setConfirmActionKey(null);
+                        setTab(item.id);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-display font-semibold transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#C08A2E] text-[#1A120D]'
+                          : 'text-[#F2E9DA]/80 hover:bg-[#1C221E] hover:text-[#FBF7EF]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            isActive ? 'text-[#1A120D]' : 'text-[#D4A574]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {typeof item.count === 'number' && (
+                        <span
+                          className={`font-mono-tabular text-[11px] px-1.5 py-0.5 rounded shrink-0 ${
+                            isActive
+                              ? 'bg-[#1A120D]/20 text-[#1A120D] font-bold'
+                              : 'bg-[#1C221E] text-[#D4A574]'
+                          }`}
+                        >
+                          {item.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+        </aside>
+
+        <div className="flex-1 min-w-0 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-5">
+            <div>
+              <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary dark:text-primary mb-1">
+                Console {isSuperAdmin ? 'Super Admin (Niveau 0)' : `Admin (Niveau ${session.permissionLevel ?? 2})`} · {session.email}
               </p>
-              <p className="font-body text-xs text-text-medium">
-                Si la collection Firestore products est vide, synchronisez les 32 articles initiaux et 3 boutiques vérifiées en un clic.
-              </p>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high">
+                Supervision Marketplace <span translate="no">Goma</span>
+              </h1>
             </div>
+
             <button
               type="button"
-              disabled={busyKey === 'seed'}
-              aria-busy={busyKey === 'seed'}
-              onClick={async () => {
-                setBusyKey('seed');
-                try {
-                  await firebaseMarketplaceService.seedInitialCatalogIfEmpty(
-                    session.id,
-                  );
-                  await loadOverview();
-                } finally {
-                  setBusyKey(null);
-                }
-              }}
-              className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-button bg-text-high px-4 py-2.5 text-xs font-display font-bold text-bg-surface-1 hover:opacity-90 shrink-0 cursor-pointer"
+              disabled={loading}
+              aria-busy={loading}
+              onClick={() => void loadOverview()}
+              className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-button border border-border bg-bg-surface-1 px-4 py-2 text-xs font-display font-semibold text-text-high hover:border-secondary self-start sm:self-auto cursor-pointer"
             >
-              {busyKey === 'seed' ? (
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Database className="w-4 h-4 text-primary" aria-hidden="true" />
-              )}
-              <span>
-                {busyKey === 'seed'
-                  ? 'Synchronisation…'
-                  : 'Synchroniser le catalogue initial'}
-              </span>
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>{loading ? 'Actualisation…' : 'Actualiser'}</span>
             </button>
           </div>
-        </div>
-      )}
+
+          {/* Mobile / Tablet Tabs */}
+          <div
+            role="tablist"
+            aria-label="Sections administration"
+            className="flex lg:hidden items-center gap-2 overflow-x-auto pb-1"
+          >
+            {(
+              [
+                { id: 'overview', label: 'Vue d’ensemble' },
+                { id: 'shops', label: `Boutiques (${shops.length})` },
+                { id: 'catalog', label: `Catalogue & Avis (${products.length})` },
+                { id: 'orders', label: `Commandes (${orders.length})` },
+                { id: 'payouts', label: `Retraits (${payouts.length})` },
+                { id: 'users', label: `Utilisateurs (${users.length})` },
+                { id: 'permissions', label: `Matrice RBAC (${permissions.length})` },
+                { id: 'audit', label: `Audit (${auditLogs.length})` },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => {
+                  setConfirmActionKey(null);
+                  setTab(t.id);
+                }}
+                className={`min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-lg text-xs font-display font-semibold whitespace-nowrap cursor-pointer ${
+                  tab === t.id
+                    ? 'bg-text-high text-bg-surface-1'
+                    : 'bg-bg-surface-2 text-text-medium hover:text-text-high'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {errorMsg && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="rounded-xl border border-error/35 bg-error/10 px-4 py-3 text-xs text-error"
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          {/* Overview — Admin_2.jpg Reference Layout (Strict Real Data) */}
+          {tab === 'overview' && (
+            <div className="space-y-6">
+              {/* 8 Compact KPI Tiles in 4x2 Grid */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="col-span-2 sm:col-span-1 rounded-xl bg-[#121614] text-[#FBF7EF] border border-[#2C362E] p-4 shadow-sm flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#D4A574]">
+                      GMV Commandes
+                    </p>
+                    <TrendingUp className="w-4 h-4 text-[#D4A574]" aria-hidden="true" />
+                  </div>
+                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-[#FBF7EF] whitespace-nowrap">
+                    {formatPriceFcfa(metrics.gmvTotalFcfa)}
+                  </p>
+                  <p className="font-mono-tabular text-[11px] text-[#F2E9DA]/70">
+                    {metrics.validOrdersCount} commande{metrics.validOrdersCount > 1 ? 's' : ''} validée{metrics.validOrdersCount > 1 ? 's' : ''}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
+                      Payées / Livrées
+                    </p>
+                    <Receipt className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
+                  </div>
+                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-text-high">
+                    {metrics.paidOrdersCount} / {metrics.deliveredOrdersCount}
+                  </p>
+                  <p className="font-mono-tabular text-[11px] text-text-medium">
+                    {orders.length} total commandes
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
+                      Boutiques Actives
+                    </p>
+                    <Store className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
+                  </div>
+                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-text-high">
+                    {metrics.activeShopsCount}
+                    <span className="ml-1.5 text-xs font-normal text-text-medium">
+                      ({metrics.pendingShopsCount} att.)
+                    </span>
+                  </p>
+                  <p className="font-mono-tabular text-[11px] text-text-medium">
+                    {metrics.suspendedShopsCount} suspendue(s)
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
+                      Catalogue Actif
+                    </p>
+                    <Package className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
+                  </div>
+                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-text-high">
+                    {metrics.activeProductsCount}
+                  </p>
+                  <p className="font-mono-tabular text-[11px] text-text-medium">
+                    {metrics.totalStockUnits} unités en stock
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
+                      Utilisateurs
+                    </p>
+                    <Users className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
+                  </div>
+                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-text-high">
+                    {metrics.usersCount}
+                  </p>
+                  <p className="font-mono-tabular text-[11px] text-text-medium">
+                    {metrics.vendorsCount} vendeur(s) · {metrics.adminsCount} admin(s)
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
+                      Retraits ouverts
+                    </p>
+                    <Wallet className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
+                  </div>
+                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-secondary dark:text-primary">
+                    {metrics.openPayoutsCount}
+                  </p>
+                  <p className="font-mono-tabular text-[11px] text-text-medium whitespace-nowrap">
+                    {formatPriceFcfa(metrics.openPayoutsFcfa)} à valider
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
+                      Alertes Stock
+                    </p>
+                    <AlertTriangle className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
+                  </div>
+                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-text-high">
+                    {metrics.lowStockProductsCount} / {metrics.outOfStockProductsCount}
+                  </p>
+                  <p className="font-mono-tabular text-[11px] text-text-medium">
+                    Faible / Rupture
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
+                      Audit &amp; Litiges
+                    </p>
+                    <ShieldCheck className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
+                  </div>
+                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-text-high">
+                    {metrics.auditLogsCount}
+                  </p>
+                  <p className="font-mono-tabular text-[11px] text-text-medium">
+                    {metrics.disputedOrdersCount} litige(s) ouverts
+                  </p>
+                </div>
+              </div>
+
+              {/* Real-data Analytics Charts Row */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                {/* Monthly Real Revenue Bar Chart (6 months from actual orders) */}
+                <div className="lg:col-span-7 rounded-card border border-border bg-bg-surface-1 p-5 space-y-4 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-sm font-bold text-text-high">
+                        Volume mensuel des commandes (6 mois)
+                      </h2>
+                      <p className="font-body text-xs text-text-medium">
+                        Données réelles agrégées sur les commandes non annulées.
+                      </p>
+                    </div>
+                    <span className="font-mono-tabular text-xs font-bold text-secondary dark:text-primary whitespace-nowrap">
+                      {formatPriceFcfa(metrics.gmvTotalFcfa)}
+                    </span>
+                  </div>
+
+                  <div className="pt-2">
+                    <div className="grid grid-cols-6 gap-2.5 items-end h-40 border-b border-border pb-2">
+                      {metrics.monthlyRevenueSeries.map((pt) => {
+                        const heightPct =
+                          pt.revenueFcfa > 0
+                            ? Math.max(10, Math.round((pt.revenueFcfa / maxMonthlyRevenue) * 100))
+                            : 4;
+                        return (
+                          <div
+                            key={pt.key}
+                            className="h-full flex flex-col justify-end items-center gap-1.5 group"
+                            title={`${pt.label} : ${formatPriceFcfa(pt.revenueFcfa)} (${pt.orderCount} cmd)`}
+                          >
+                            <span className="font-mono-tabular text-[10px] text-text-medium opacity-80">
+                              {pt.orderCount > 0 ? `${pt.orderCount} cmd` : '—'}
+                            </span>
+                            <div
+                              className={`w-full max-w-[38px] rounded-t-lg transition-all ${
+                                pt.revenueFcfa > 0
+                                  ? 'bg-[#C08A2E] hover:bg-[#D4A574]'
+                                  : 'bg-bg-surface-2 border border-border/60'
+                              }`}
+                              style={{ height: `${heightPct}%` }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="grid grid-cols-6 gap-2.5 pt-2 text-center">
+                      {metrics.monthlyRevenueSeries.map((pt) => (
+                        <span
+                          key={`${pt.key}-lbl`}
+                          className="font-mono-tabular text-[11px] font-semibold text-text-medium"
+                        >
+                          {pt.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Real Benin Locations + Univers Breakdown */}
+                <div className="lg:col-span-5 rounded-card border border-border bg-bg-surface-1 p-5 space-y-5 shadow-sm">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="font-display text-sm font-bold text-text-high">
+                        Villes actives au Bénin
+                      </h2>
+                      <MapPin className="w-4 h-4 text-secondary dark:text-primary" aria-hidden="true" />
+                    </div>
+                    {metrics.locationBreakdown.length === 0 ? (
+                      <p className="text-xs text-text-medium">
+                        Aucune localisation active enregistrée.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-border text-xs">
+                        {metrics.locationBreakdown.slice(0, 4).map((loc) => (
+                          <div
+                            key={loc.city}
+                            className="py-2 flex items-center justify-between gap-2"
+                          >
+                            <div>
+                              <p className="font-display font-bold text-text-high">
+                                {loc.city}
+                              </p>
+                              <p className="font-mono-tabular text-[11px] text-text-medium">
+                                {loc.shopCount} boutique(s) · {loc.orderCount} cmd
+                              </p>
+                            </div>
+                            <span className="font-mono-tabular font-bold text-secondary dark:text-primary whitespace-nowrap">
+                              {formatPriceFcfa(loc.revenueFcfa)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-3 border-t border-border space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-xs font-bold uppercase tracking-wider text-text-medium">
+                        Catalogue par univers
+                      </h3>
+                      <span className="font-mono-tabular text-[11px] text-text-medium">
+                        {metrics.activeProductsCount} pièces
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {metrics.segmentCounts.slice(0, 5).map(({ segment, count }) => {
+                        const pct = Math.round((count / maxSegmentCount) * 100);
+                        return (
+                          <div key={segment} className="space-y-1">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-body text-text-high">{segment}</span>
+                              <span className="font-mono-tabular font-semibold text-text-medium">
+                                {count}
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full rounded-full bg-bg-surface-2 overflow-hidden">
+                              <div
+                                className="h-full bg-[#C08A2E]"
+                                style={{ width: `${count > 0 ? Math.max(6, pct) : 0}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Latest Listings & Latest Users (Real Data Only) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="rounded-card border border-border bg-bg-surface-1 p-5 space-y-3 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-sm font-bold text-text-high">
+                      Dernières pièces publiées
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setTab('catalog')}
+                      className="font-display text-xs font-semibold text-secondary dark:text-primary hover:underline cursor-pointer"
+                    >
+                      Tout voir →
+                    </button>
+                  </div>
+                  {metrics.latestListings.length === 0 ? (
+                    <p className="text-xs text-text-medium">Aucune pièce publiée.</p>
+                  ) : (
+                    <div className="divide-y divide-border">
+                      {metrics.latestListings.map((p) => (
+                        <div key={p.id} className="py-2.5 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-10 h-10 rounded-lg overflow-hidden bg-bg-surface-2 border border-border shrink-0">
+                              <ResilientImage
+                                src={p.images[0]}
+                                sizes="40px"
+                                alt={p.name}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-display text-xs font-bold text-text-high truncate">
+                                {p.name}
+                              </p>
+                              <p className="font-mono-tabular text-[11px] text-text-medium truncate">
+                                <span translate="no">{p.shopName}</span> · Stock {p.stockCount}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="font-mono-tabular text-xs font-bold text-secondary dark:text-primary whitespace-nowrap shrink-0">
+                            {formatPriceFcfa(p.priceFcfa)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-card border border-border bg-bg-surface-1 p-5 space-y-3 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-sm font-bold text-text-high">
+                      Derniers comptes inscrits
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setTab('users')}
+                      className="font-display text-xs font-semibold text-secondary dark:text-primary hover:underline cursor-pointer"
+                    >
+                      Gérer →
+                    </button>
+                  </div>
+                  {metrics.latestUsers.length === 0 ? (
+                    <p className="text-xs text-text-medium">Aucun compte enregistré.</p>
+                  ) : (
+                    <div className="divide-y divide-border">
+                      {metrics.latestUsers.map((u) => (
+                        <div key={u.id} className="py-2.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-display text-xs font-bold text-text-high truncate">
+                              {u.fullName}
+                            </p>
+                            <p className="font-mono-tabular text-[11px] text-text-medium truncate">
+                              {u.email}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="font-mono-tabular text-[11px] font-bold text-text-high">
+                              {u.role}
+                            </p>
+                            <p className="font-mono-tabular text-[10px] text-text-medium">
+                              Niv. {u.permissionLevel ?? 5} · {u.status}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-card border border-border bg-bg-surface-2 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <p className="font-display text-sm font-bold text-text-high">
+                    Initialisation Firestore (Catalogue de référence)
+                  </p>
+                  <p className="font-body text-xs text-text-medium">
+                    Si la collection Firestore products est vide, synchronisez les 32 articles initiaux et 3 boutiques vérifiées en un clic.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={busyKey === 'seed'}
+                  aria-busy={busyKey === 'seed'}
+                  onClick={async () => {
+                    setBusyKey('seed');
+                    try {
+                      await marketplaceService.seedInitialCatalogIfEmpty(
+                        session.id,
+                      );
+                      await loadOverview();
+                    } finally {
+                      setBusyKey(null);
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-button bg-text-high px-4 py-2.5 text-xs font-display font-bold text-bg-surface-1 hover:opacity-90 shrink-0 cursor-pointer"
+                >
+                  {busyKey === 'seed' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Database className="w-4 h-4 text-primary" aria-hidden="true" />
+                  )}
+                  <span>
+                    {busyKey === 'seed'
+                      ? 'Synchronisation…'
+                      : 'Synchroniser le catalogue initial'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
 
       {/* Shops */}
       {tab === 'shops' && (
@@ -360,7 +801,7 @@ export function MarketAdminView({
                               setConfirmActionKey(null);
                               setBusyKey(shop.id);
                               try {
-                                await firebaseMarketplaceService.adminUpdateShopStatus(
+                                await marketplaceService.adminUpdateShopStatus(
                                   shop,
                                   act.status,
                                   session.role,
@@ -396,7 +837,7 @@ export function MarketAdminView({
                           }
                           setBusyKey(shop.id);
                           try {
-                            await firebaseMarketplaceService.adminUpdateShopStatus(
+                            await marketplaceService.adminUpdateShopStatus(
                               shop,
                               act.status,
                               session.role,
@@ -468,7 +909,7 @@ export function MarketAdminView({
                   onClick={async () => {
                     const nextStatus =
                       rev.status === 'hidden' ? 'visible' : 'hidden';
-                    await firebaseMarketplaceService.adminModerateReview(
+                    await marketplaceService.adminModerateReview(
                       selectedReviewProductId,
                       rev.id,
                       nextStatus,
@@ -522,7 +963,7 @@ export function MarketAdminView({
                         type="button"
                         onClick={async () => {
                           setConfirmActionKey(null);
-                          await firebaseMarketplaceService.archiveProduct(p.id);
+                          await marketplaceService.archiveProduct(p.id);
                           await loadOverview();
                         }}
                         className="min-h-[44px] sm:min-h-0 rounded-lg bg-error px-3 py-1.5 text-xs font-display font-bold text-[#FBF7EF] hover:opacity-90 cursor-pointer"
@@ -575,7 +1016,7 @@ export function MarketAdminView({
                       <button
                         type="button"
                         onClick={async () => {
-                          await firebaseMarketplaceService.adminUpdateOrder(
+                          await marketplaceService.adminUpdateOrder(
                             o.id!,
                             { paymentStatus: 'paid' },
                             session.role,
@@ -589,7 +1030,7 @@ export function MarketAdminView({
                       <button
                         type="button"
                         onClick={async () => {
-                          await firebaseMarketplaceService.adminUpdateOrder(
+                          await marketplaceService.adminUpdateOrder(
                             o.id!,
                             { fulfillmentStatus: 'delivered' },
                             session.role,
@@ -614,7 +1055,7 @@ export function MarketAdminView({
                             type="button"
                             onClick={async () => {
                               setConfirmActionKey(null);
-                              await firebaseMarketplaceService.adminUpdateOrder(
+                              await marketplaceService.adminUpdateOrder(
                                 o.id!,
                                 {
                                   paymentStatus: 'refunded',
@@ -680,7 +1121,7 @@ export function MarketAdminView({
                             type="button"
                             onClick={async () => {
                               setConfirmActionKey(null);
-                              await firebaseMarketplaceService.adminModeratePayout(
+                              await marketplaceService.adminModeratePayout(
                                 p.id,
                                 st,
                                 session.role,
@@ -711,7 +1152,7 @@ export function MarketAdminView({
                             setConfirmActionKey(payoutKey);
                             return;
                           }
-                          await firebaseMarketplaceService.adminModeratePayout(
+                          await marketplaceService.adminModeratePayout(
                             p.id,
                             st,
                             session.role,
@@ -754,7 +1195,7 @@ export function MarketAdminView({
                       {u.fullName}
                     </p>
                     <p className="font-mono-tabular text-xs text-text-medium">
-                      Rôle : {u.role} · Statut : {u.status}
+                      Rôle : {u.role} (Niv. {u.permissionLevel ?? 5}) · Statut : {u.status}
                     </p>
                   </div>
                 </div>
@@ -766,7 +1207,7 @@ export function MarketAdminView({
                         type="button"
                         onClick={async () => {
                           setConfirmActionKey(null);
-                          await firebaseMarketplaceService.adminSetUserStatus(
+                          await marketplaceService.adminSetUserStatus(
                             u.id,
                             'suspended',
                             session.role,
@@ -788,48 +1229,191 @@ export function MarketAdminView({
                   ) : (
                     <button
                       type="button"
+                      disabled={u.status === 'anonymized'}
                       onClick={async () => {
                         if (isSuspending) {
                           setConfirmActionKey(userKey);
                           return;
                         }
-                        await firebaseMarketplaceService.adminSetUserStatus(
+                        await marketplaceService.adminSetUserStatus(
                           u.id,
                           'active',
                           session.role,
                         );
                         await loadOverview();
                       }}
-                      className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
+                      className="min-h-[44px] sm:min-h-0 rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary disabled:opacity-45 cursor-pointer"
                     >
                       {u.status === 'suspended' ? 'Réactiver' : 'Suspendre…'}
                     </button>
                   )}
 
+                  {u.status !== 'anonymized' &&
+                    (confirmActionKey === `anon:${u.id}` ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setConfirmActionKey(null);
+                            try {
+                              await marketplaceService.adminAnonymizeUser(u.id);
+                              await loadOverview();
+                            } catch (err) {
+                              setErrorMsg(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Anonymisation impossible.',
+                              );
+                            }
+                          }}
+                          className="min-h-[44px] sm:min-h-0 rounded-lg bg-error px-3 py-1.5 text-xs font-display font-bold text-[#FBF7EF] cursor-pointer"
+                        >
+                          Confirmer APDP
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmActionKey(null)}
+                          className="min-h-[44px] sm:min-h-0 rounded-lg border border-border px-2.5 py-1.5 text-xs text-text-medium cursor-pointer"
+                        >
+                          Annuler
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmActionKey(`anon:${u.id}`)}
+                        className="min-h-[44px] sm:min-h-0 rounded-lg border border-error/35 px-3 py-1.5 text-xs font-display font-semibold text-error hover:bg-error/10 cursor-pointer"
+                      >
+                        Anonymiser…
+                      </button>
+                    ))}
+
                   {isSuperAdmin && (
+                    <>
+                      <select
+                        aria-label={`Changer le rôle de ${u.fullName}`}
+                        name={`role-${u.id}`}
+                        value={u.role}
+                        onChange={async (e) => {
+                          const nextRole = e.target.value as Exclude<
+                            UserRole,
+                            'visitor'
+                          >;
+                          await marketplaceService.superAdminSetUserRole(
+                            u.id,
+                            nextRole,
+                            session.role,
+                            u.permissionLevel,
+                          );
+                          await loadOverview();
+                        }}
+                        className="rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1.5 text-base sm:text-xs font-display font-semibold text-text-high"
+                      >
+                        <option value="buyer">buyer</option>
+                        <option value="vendor">vendor</option>
+                        <option value="relay_operator">relay_operator</option>
+                        <option value="admin">admin</option>
+                        <option value="super_admin">super_admin</option>
+                      </select>
+
+                      {u.role === 'admin' && (
+                        <select
+                          aria-label={`Niveau admin de ${u.fullName}`}
+                          value={u.permissionLevel ?? 2}
+                          onChange={async (e) => {
+                            const nextLevel = Number(
+                              e.target.value,
+                            ) as AdminPermissionLevel;
+                            await marketplaceService.superAdminSetUserRole(
+                              u.id,
+                              u.role,
+                              session.role,
+                              nextLevel,
+                            );
+                            await loadOverview();
+                          }}
+                          className="rounded-lg border border-border bg-bg-surface-2 px-2 py-1.5 text-base sm:text-xs font-mono-tabular text-text-high"
+                        >
+                          {[1, 2, 3, 4, 5].map((lvl) => (
+                            <option key={lvl} value={lvl}>
+                              Niv. {lvl}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Dynamic RBAC Matrix (0-5) */}
+      {tab === 'permissions' && (
+        <div className="space-y-3">
+          <p className="font-body text-xs text-text-medium">
+            Règle d’héritage : un administrateur exécute l’action si son niveau (0 = pouvoir maximal, 5 = lecture) est inférieur ou égal au seuil requis. Seul le Niveau 0 peut modifier cette matrice.
+          </p>
+          {permissions.map((rule) => {
+            const lockedLevel0 =
+              rule.actionKey === 'UPDATE_PERMISSION_MATRIX' ||
+              rule.actionKey === 'CHANGE_USER_ROLE';
+            return (
+              <div
+                key={rule.actionKey}
+                className="rounded-xl border border-border bg-bg-surface-1 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm"
+              >
+                <div className="space-y-0.5">
+                  <p className="font-display text-sm font-bold text-text-high">
+                    {rule.label}{' '}
+                    <span className="font-mono-tabular text-[11px] font-normal text-secondary">
+                      ({rule.actionKey})
+                    </span>
+                  </p>
+                  <p className="font-body text-xs text-text-medium">
+                    {rule.description}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {isSuperAdmin && !lockedLevel0 ? (
                     <select
-                      aria-label={`Changer le rôle de ${u.fullName}`}
-                      name={`role-${u.id}`}
-                      value={u.role}
+                      aria-label={`Niveau requis pour ${rule.label}`}
+                      value={rule.requiredLevel}
                       onChange={async (e) => {
-                        const nextRole = e.target.value as Exclude<
-                          UserRole,
-                          'visitor'
-                        >;
-                        await firebaseMarketplaceService.superAdminSetUserRole(
-                          u.id,
-                          nextRole,
-                          session.role,
-                        );
-                        await loadOverview();
+                        const nextLvl = Number(
+                          e.target.value,
+                        ) as AdminPermissionLevel;
+                        try {
+                          const nextRules =
+                            await marketplaceService.adminUpdatePermissionLevel(
+                              rule.actionKey,
+                              nextLvl,
+                            );
+                          setPermissions(nextRules);
+                          await loadOverview();
+                        } catch (err) {
+                          setErrorMsg(
+                            err instanceof Error
+                              ? err.message
+                              : 'Modification refusée.',
+                          );
+                        }
                       }}
-                      className="rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1.5 text-base sm:text-xs font-display font-semibold text-text-high"
+                      className="rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 text-base sm:text-xs font-mono-tabular font-bold text-text-high"
                     >
-                      <option value="buyer">buyer</option>
-                      <option value="vendor">vendor</option>
-                      <option value="admin">admin</option>
-                      <option value="super_admin">super_admin</option>
+                      {[0, 1, 2, 3, 4, 5].map((lvl) => (
+                        <option key={lvl} value={lvl}>
+                          Niveau {lvl} max
+                        </option>
+                      ))}
                     </select>
+                  ) : (
+                    <span className="rounded-lg border border-primary/35 bg-primary/15 px-3 py-1.5 font-mono-tabular text-xs font-bold text-secondary dark:text-primary">
+                      Niveau {rule.requiredLevel} max
+                    </span>
                   )}
                 </div>
               </div>
@@ -840,7 +1424,36 @@ export function MarketAdminView({
 
       {/* Audit Logs */}
       {tab === 'audit' && (
-        <div className="space-y-2">
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const data = await marketplaceService.adminExportAuditLogs();
+                  const blob = new Blob([JSON.stringify(data, null, 2)], {
+                    type: 'application/json',
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `goma-audit-worm-${new Date().toISOString().slice(0, 10)}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  await loadOverview();
+                } catch (err) {
+                  setErrorMsg(
+                    err instanceof Error
+                      ? err.message
+                      : 'Export du journal refusé.',
+                  );
+                }
+              }}
+              className="rounded-lg border border-border bg-bg-surface-1 px-3.5 py-2 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
+            >
+              Exporter le journal (JSON)
+            </button>
+          </div>
           {auditLogs.length === 0 ? (
             <p className="text-sm text-text-medium">Aucune trace enregistrée.</p>
           ) : (
@@ -867,6 +1480,8 @@ export function MarketAdminView({
           )}
         </div>
       )}
+        </div>
+      </div>
     </div>
   );
 }

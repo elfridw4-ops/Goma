@@ -27,7 +27,7 @@ export const STANDARD_SHIPPING_NOKOUE_FCFA = 1000;
 export const STANDARD_SHIPPING_NATIONAL_FCFA = 2000;
 
 export const PICKUP_POINTS = [
-  'Point Relais Delano Haie Vive (Cotonou)',
+  'Point Relais Goma Haie Vive (Cotonou)',
   'Point Relais Chic Frip Akpakpa (Cotonou)',
   'Point Relais Atelier Calavi (Abomey-Calavi)',
 ] as const;
@@ -563,7 +563,7 @@ export function createProductFromDraft(
     id: cleanId,
     reference: `GM-${100 + sequenceNumber}`,
     name: draft.name.trim(),
-    brand: draft.condition === 'neuf' ? 'Delano Collection' : shopName,
+    brand: shopName,
     shopId,
     shopName,
     ownerUid: options?.ownerUid ?? 'vendor-local',

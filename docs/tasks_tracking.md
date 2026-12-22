@@ -17,12 +17,16 @@
 - [x] PWA & Accès hors-ligne total multi-routes Vitrine + Marketplace, Dev & Prod (`persistentLocalCache` + `disableNetwork`/`enableNetwork` Firestore, cache local `marketplaceRepository`, Workbox `ignoreVary` + préchauffage polices/assets, précache WebP allégé sans `og/`) — 02/12/2026
 - [x] Filtrage par proximité géographique Bénin (Haversine `geoDistance.ts` + quartiers) — 02/12/2026
 - [x] Nuancier produits multicolore (23 teintes distinctes de la charte UI Argile & Moutarde) + détection couleur pixel `<canvas>` à l'import photo (`colorDetection.ts`) — 02/12/2026
+- [x] Restriction du suivi de disponibilité aux comptes authentifiés et fermeture par défaut des filtres catalogue (`/market/catalogue`) — 07/12/2026
+- [x] **Migration Stack Définitive** (`Node >= 22 LTS` + Express + Zod, `Dockerfile` multi-stage Railway & `docker-compose.yml`, schéma PostgreSQL 16 + PostGIS Supabase `0001_init_postgis.sql` + `db/seed.ts`, Upstash Redis cache/rate-limit/idempotence, authentification hybride Supabase Auth + JWT HS256 autonome, couche frontend `marketplaceService` + `apiClient` en mémoire JS) — 19/12/2026
+- [x] **Matrice RBAC V1 Complète** (6 rôles dont `relay_operator`, matrice dynamique `0..5` dans `0002_rbac_v1_matrix.sql`, anti-IDOR commandes/produits/retraits/avis vérifiés, lockout `423` + révocation `jti` + plafond sessions, QR HMAC relais usage unique, minimisation PII, signalements confusion, Goma Privilège & fidélité, export/anonymisation APDP et audit SHA-256 chaîné) — 19/12/2026
 
 ## Fonctionnalités Supprimées / Retirées en V1
 - Fausse authentification locale par téléphone (`Amina Tossou` en `localStorage`) — 23/11/2026 — Raison : risque d'usurpation et absence de sécurité serveur (voir ADR-002).
 - Repli silencieux du PDP sur `products[0]` pour un ID inconnu — 23/11/2026 — Raison : remplacé par un véritable écran 404.
 - Slugs obsolètes dans `public/sitemap.xml` — 23/11/2026 — Raison : SEO exact.
 - Assistant IA public (`/market/assistant` & `/api/assistant` en HTTP `410`) — 02/12/2026 — Raison : recentrage V1 sur la recherche/filtres déterministes et l'expérience PWA (voir ADR-007).
+- Dépendance active du frontend envers Cloud Firestore / Firebase Auth — 19/12/2026 — Raison : bascule vers PostgreSQL 16 + PostGIS (Supabase), Redis (Upstash) et Auth hybride Supabase/JWT autonome (voir ADR-010).
 
 ## Bugs Corrigés
 - [x] `ERR_MODULE_NOT_FOUND` sur `api/render.ts` (`src/utils/ogMeta`) en production Vercel — 23/11/2026 — Sévérité : P0
@@ -35,10 +39,12 @@
 - [x] Échec `ERR_INTERNET_DISCONNECTED` / `Vary: Origin` au rechargement hors-ligne sur `/market/*` en preview dev + absence `<OfflineIndicator />` sur Vitrine `/` — 02/12/2026 — Sévérité : P1
 
 ## Dette Technique
-- [ ] Agrégation publique anonymisée (Cloud Function) des compteurs de ventes 30j pour afficher les Meilleures ventes aux visiteurs anonymes sans exposer les commandes privées — Impact : moyen — Effort : 2h
-- [ ] Pagination serveur Firestore pour catalogues > 500 articles — Impact : faible tant que < 200 articles — Effort : 3h
+- [ ] Nettoyage final des paquets legacy `firebase` / `firebase-admin` / `firestore.rules.test.ts` une fois l'export/archivage complet des éventuelles anciennes données confirmé — Impact : faible — Effort : 1h
+- [ ] Endpoint public agrégé pour exposer le Top 50 Meilleures ventes aux visiteurs anonymes sans aucune PII — Impact : moyen — Effort : 2h
+- [ ] Stockage objet persistant (Supabase Storage / S3) pour remplacer le dossier disque `/public/uploads/products/` sur conteneur éphémère — Impact : moyen — Effort : 2h
 
 ## Tâches Futures
-- [ ] Activer les clés de production FedaPay (`FEDAPAY_ENV=live`, `FEDAPAY_SECRET_KEY`, `FEDAPAY_WEBHOOK_SECRET`) — Priorité : haute
-- [ ] Configurer la clé `RESEND_API_KEY` et le domaine d'envoi vérifié — Priorité : haute
+- [ ] Provisionner l'instance **Supabase PostgreSQL 16 + PostGIS**, exécuter `0001_init_postgis.sql` et `npm run db:seed` — Priorité : haute
+- [ ] Déployer le conteneur Docker sur **Railway** et connecter `VITE_API_URL` sur **Vercel** — Priorité : haute
+- [ ] Activer les clés de production FedaPay (`FEDAPAY_ENV=live`, `FEDAPAY_SECRET_KEY`, `FEDAPAY_WEBHOOK_SECRET`), Upstash Redis et Resend — Priorité : haute
 - [ ] Remplacer l'adresse IP/domaine provisoire par le domaine final et soumettre `sitemap.xml` dans Google Search Console — Priorité : moyenne

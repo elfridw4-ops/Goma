@@ -112,7 +112,7 @@ export default async function handler(
         contents: `Demande client au Bénin : "${query.trim()}"\n\nCatalogue marketplace Goma (Neuf & Frip en FCFA) :\n${catalogSummary}`,
         config: {
           systemInstruction:
-            'Tu es le conseiller styliste personnel de la marketplace Goma (Delano Collection & boutiques partenaires au Bénin). Réponds en français sobre, précis et utile. Recommande 1 à 3 articles en stock (Stock > 0) du catalogue fourni en utilisant leurs identifiants exacts et les prix en FCFA.',
+            'Tu es le conseiller styliste personnel de la marketplace Goma (boutiques partenaires au Bénin, plateforme propulsée par Delano Collection). Réponds en français sobre, précis et utile. Recommande 1 à 3 articles en stock (Stock > 0) du catalogue fourni en utilisant leurs identifiants exacts et les prix en FCFA.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,

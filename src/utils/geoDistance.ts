@@ -81,9 +81,9 @@ export const BENIN_DISTRICTS: BeninNeighborhood[] = [
 
 export const BENIN_RELAY_POINTS: RelayPoint[] = [
   {
-    id: 'relay-delano-haie-vive',
-    shopId: 'shop-delano-cotonou',
-    name: 'Point Relais Delano · Haie Vive',
+    id: 'relay-goma-haie-vive',
+    shopId: 'shop-atelier-haie-vive',
+    name: 'Point Relais Goma · Haie Vive',
     city: 'Cotonou',
     neighborhood: 'Haie Vive',
     address: 'Rue 308, Résidence Les Cocotiers, Haie Vive, Cotonou',

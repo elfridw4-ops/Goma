@@ -131,3 +131,40 @@
 - **Documents impactés** : `src/index.css`, `src/utils/theme.ts`, `src/utils/useTheme.ts`, `index.html`, `src/components/**`, `docs/charte_graphique.md`, `RAPPORT_AGENTS.md`.
 ---
 
+---
+### ADR-010 — Migration vers la Stack Définitive (Vercel + Railway Docker Node 22/Express/Zod + Supabase PostgreSQL 16/PostGIS + Upstash Redis + Auth Hybride)
+- **Date** : 19/12/2026
+- **Statut** : Acceptée et implémentée (`plans/PLAN_2026-12-07_migration-stack-definitive.md`)
+- **Contexte** : L'utilisateur a arrêté les arbitrages définitifs d'infrastructure et d'authentification :
+  - **Frontend** : React >= 18 + TypeScript + Vite déployé sur **Vercel**.
+  - **Backend** : Node.js >= 22 LTS / Express + TypeScript + **Zod**, déployé en conteneur **Docker** (`node:22-alpine`) sur **Railway**.
+  - **Base de données** : **PostgreSQL 16** + **PostGIS** (`GEOGRAPHY(Point, 4326)`, index `GIST`) sur **Supabase**, accès SQL natif paramétré (`pg`).
+  - **Cache / Rate-limiting / Idempotence** : **Redis** sur **Upstash** (`@upstash/redis`).
+  - **Authentification** : Bascule hors Firebase vers une couche hybride **Supabase Auth (Google OAuth) + JWT HS256 autonome Express** (`jose` + `scryptSync` + jeton stocké exclusivement en mémoire JS côté client).
+- **Décision** :
+  1. Conteneuriser le backend Express dans `Dockerfile` (`node:22-alpine`, build `dist-server/server.mjs`) et fournir `docker-compose.yml` PostGIS local.
+  2. Définir le schéma relationnel et spatial complet dans `db/migrations/0001_init_postgis.sql` + script de seed idempotent `db/seed.ts`.
+  3. Valider chaque requête HTTP via `backend/schemas/apiSchemas.ts` (Zod), sécuriser les stocks par transactions SQL `SELECT ... FOR UPDATE` (`backend/routes/marketplace.ts`), et appliquer `helmet`, CORS allowlistée et rate-limiting glissant (`backend/services/redis.ts`).
+  4. Migrer le frontend React vers `src/services/marketplaceService.ts` + `src/services/apiClient.ts` + `src/lib/supabase.ts`, tout en conservant un repli mémoire serveur transparent lorsque `DATABASE_URL` est absente en prévisualisation.
+- **Conséquences** :
+  - Positives : Intégrité transactionnelle SQL anti-survente, géolocalisation PostGIS réelle au Bénin, découplage propre Frontend/Backend, zéro stockage persistant de jeton sensible dans `localStorage`.
+  - Négatives : Les paquets legacy `firebase` et `firebase-admin` restent provisoirement dans `package.json` pour préserver les tests historiques `firestore.rules.test.ts` tant que la décommission définitive de l'environnement Firebase n'est pas déclenchée.
+- **Documents impactés** : `plans/PLAN_2026-12-07_migration-stack-definitive.md`, `README.md`, `docs/architecture.md`, `docs/deployment_guide.md`, `docs/environment_variables.md`, `docs/tasks_tracking.md`, `docs/provider_audit.md`, `RAPPORT_AGENTS.md`.
+---
+
+---
+### ADR-011 — Déploiement complet de la matrice RBAC V1 (6 rôles, niveaux 0–5, anti-IDOR, QR Relais & APDP)
+- **Date** : 19/12/2026
+- **Statut** : Acceptée et implémentée (`matrice_rbac_projet (1).json`)
+- **Contexte** : Le fichier `matrice_rbac_projet (1).json` formalise les 22 contrats fonctionnels et sécuritaires de la V1 : fermeture des brèches IDOR sur les commandes/produits/retraits/avis, ajout du rôle `relay_operator` avec QR code signé HMAC à usage unique, niveaux dynamiques `0..5` configurables par le Super Admin (`0`), minimisation PII pour vendeurs et relais, verrouillage anti-force-brute `423`, révocation JWT `jti`, journal d'audit WORM chaîné SHA-256 et portabilité/anonymisation APDP.
+- **Décision** :
+  1. Étendre PostgreSQL via `db/migrations/0002_rbac_v1_matrix.sql` (`admin_action_permissions`, `permission_matrix_changes`, `confusion_reports`, `subscriptions`, `loyalty_ledger`, `banners` et colonnes `permission_level`, `qr_used_at`, `prev_hash`, `entry_hash`).
+  2. Isoler toute la logique pure/crypto RBAC dans `backend/services/rbac.ts` et la couvrir par tests unitaires (`backend/services/rbac.test.ts`).
+  3. Appliquer les contrôles serveur dans `backend/middleware/auth.ts`, `backend/services/redis.ts` et `backend/routes/marketplace.ts`, sans aucune dépendance IA en V1 (`/api/assistant` maintenu en `410 Gone`).
+  4. Aligner les vues UI (`MarketLoginView`, `MarketAccountView`, `ProductDetailView`, `MarketVendorView`, `MarketAdminView`).
+- **Conséquences** :
+  - Positives : Zéro faille IDOR connue sur les mutations sensibles, séparation claire des habilitations jusqu'à 6 niveaux administratifs, traçabilité cryptographique et conformité APDP Bénin.
+- **Documents impactés** : `README.md`, `docs/architecture.md`, `docs/security_spec.md`, `docs/tasks_tracking.md`, `RAPPORT_AGENTS.md`.
+---
+
+

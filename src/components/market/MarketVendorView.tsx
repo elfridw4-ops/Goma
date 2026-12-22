@@ -1,5 +1,6 @@
-import { useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import {
+  AlertTriangle,
   Archive,
   CheckCircle2,
   Edit3,
@@ -7,12 +8,17 @@ import {
   Loader2,
   Package,
   Plus,
+  Search,
   ShieldAlert,
+  Star,
   Store,
   Trash2,
   Wallet,
 } from 'lucide-react';
+import { computeVendorProductPerformance } from '../../utils/dashboardMetrics';
+import { marketplaceService } from '../../services/marketplaceService';
 import type {
+  ConfusionReport,
   FulfillmentStatus,
   MarketSegment,
   OrderConfirmation,
@@ -23,6 +29,7 @@ import type {
   SellerDraft,
   Shop,
   UserSession,
+  VendorStatsSummary,
 } from '../../types/marketplace';
 import {
   deriveProductColor,
@@ -108,7 +115,11 @@ export function MarketVendorView({
       session.role === 'admin' ||
       session.role === 'super_admin');
 
-  const [tab, setTab] = useState<'catalog' | 'orders' | 'payouts'>('catalog');
+  const [tab, setTab] = useState<'catalog' | 'orders' | 'payouts' | 'reports'>('catalog');
+  const [vendorStats, setVendorStats] = useState<VendorStatsSummary | null>(null);
+  const [vendorReports, setVendorReports] = useState<ConfusionReport[]>([]);
+  const [replyDraftMap, setReplyDraftMap] = useState<Record<string, string>>({});
+  const [replyBusyId, setReplyBusyId] = useState<string | null>(null);
   const [draft, setDraft] = useState<SellerDraft>(EMPTY_DRAFT);
   const [colorManuallyEdited, setColorManuallyEdited] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
@@ -128,6 +139,20 @@ export function MarketVendorView({
   const [payoutBusy, setPayoutBusy] = useState(false);
   const [payoutMsg, setPayoutMsg] = useState<string | null>(null);
   const [confirmArchiveId, setConfirmArchiveId] = useState<string | null>(null);
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all');
+
+  useEffect(() => {
+    if (!canAccess) return;
+    void marketplaceService
+      .fetchVendorStats()
+      .then(setVendorStats)
+      .catch(() => {});
+    void marketplaceService
+      .fetchVendorReports()
+      .then(setVendorReports)
+      .catch(() => {});
+  }, [canAccess, sellerOrders.length, payouts.length]);
 
   const isCatalogDraftDirty =
     Boolean(canAccess) &&
@@ -167,24 +192,35 @@ export function MarketVendorView({
 
   if (!canAccess) {
     return (
-      <div className="mx-auto max-w-[780px] px-4 sm:px-6 py-12">
+      <div className="mx-auto max-w-[820px] px-4 sm:px-6 py-12">
         <div
           data-testid="vendor-rbac-guard"
-          className="rounded-card border border-border bg-bg-surface-1 p-8 text-center space-y-4 shadow-sm"
+          className="relative overflow-hidden rounded-2xl border border-[#D4A574]/35 bg-[#120D09] text-[#FBF7EF] p-8 sm:p-10 text-center space-y-5 shadow-xl"
         >
-          <Store className="w-10 h-10 text-secondary mx-auto" aria-hidden="true" />
-          <h1 className="font-display text-2xl font-bold text-text-high">
-            Activez votre boutique vendeur
-          </h1>
-          <p className="font-body text-sm text-text-medium">
-            Votre compte actuel a le rôle <strong>Acheteur</strong>. Déposez votre demande d’ouverture de boutique depuis l’onglet « Devenir vendeur » de votre espace client.
-          </p>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[360px] h-[200px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(212,165,116,0.32),rgba(192,138,46,0.12)_50%,transparent_75%)] blur-2xl"
+          />
+          <div className="relative z-10 w-12 h-12 rounded-2xl bg-[#1E1611] border border-[#D4A574]/35 text-[#D4A574] flex items-center justify-center mx-auto">
+            <Store className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <div className="relative z-10 space-y-2 max-w-md mx-auto">
+            <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#D4A574]">
+              Onboarding Boutique Partenaire
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">
+              Activez votre boutique vendeur
+            </h1>
+            <p className="font-body text-sm text-[#F2E9DA]/80">
+              Votre compte actuel a le rôle <strong>Acheteur</strong>. Choisissez votre formule (Friperie 1er choix ou Atelier Neuf) depuis l’onglet « Devenir vendeur » de votre espace client.
+            </p>
+          </div>
           <button
             type="button"
             onClick={onGoAccount}
-            className="rounded-button bg-text-high px-5 py-3 text-sm font-display font-bold text-bg-surface-1 hover:opacity-90 cursor-pointer"
+            className="relative z-10 rounded-button bg-primary px-6 py-3 min-h-[44px] text-sm font-display font-bold text-[#1A120D] hover:bg-accent cursor-pointer"
           >
-            Aller dans Mon espace client
+            Ouvrir l’onboarding vendeur
           </button>
         </div>
       </div>
@@ -206,9 +242,41 @@ export function MarketVendorView({
     (sum, p) => sum + (p.stockCount ?? 0),
     0,
   );
-  const vendorRevenue = sellerOrders
-    .filter((o) => o.fulfillmentStatus !== 'cancelled')
-    .reduce((sum, o) => sum + o.totalFcfa, 0);
+  const nonCancelledOrders = sellerOrders.filter(
+    (o) => o.fulfillmentStatus !== 'cancelled',
+  );
+  const vendorRevenue = nonCancelledOrders.reduce(
+    (sum, o) => sum + o.totalFcfa,
+    0,
+  );
+  const inStockProductsCount = vendorProducts.filter(
+    (p) => (p.stockCount ?? 0) > 0,
+  ).length;
+  const lowOrOutProductsCount = vendorProducts.filter(
+    (p) => (p.stockCount ?? 0) <= 2,
+  ).length;
+  const stockAvailabilityPct =
+    vendorProducts.length > 0
+      ? Math.round((inStockProductsCount / vendorProducts.length) * 100)
+      : 0;
+  const recentOrdersSlice = nonCancelledOrders.slice(0, 6).reverse();
+  const maxRecentOrderTotal = Math.max(
+    1,
+    ...recentOrdersSlice.map((o) => o.totalFcfa),
+  );
+  const filteredVendorProducts = vendorProducts.filter((item) => {
+    const q = catalogSearch.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      item.name.toLowerCase().includes(q) ||
+      item.segment.toLowerCase().includes(q) ||
+      item.material.toLowerCase().includes(q);
+    if (!matchesSearch) return false;
+    const stock = item.stockCount ?? 0;
+    if (stockFilter === 'low') return stock > 0 && stock <= 2;
+    if (stockFilter === 'out') return stock <= 0;
+    return true;
+  });
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -379,92 +447,291 @@ export function MarketVendorView({
     }
   };
 
+  const vendorTabs = [
+    { id: 'catalog', label: 'Catalogue', count: vendorProducts.length, icon: Package },
+    { id: 'orders', label: 'Commandes', count: sellerOrders.length, icon: Store },
+    { id: 'payouts', label: 'Versements', count: payouts.length, icon: Wallet },
+    { id: 'reports', label: 'Signalements', count: vendorReports.length, icon: AlertTriangle },
+  ] as const;
+
   return (
-    <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-6 sm:py-10 space-y-8 pb-24 md:pb-14">
-      {/* Header & KPIs */}
-      <div className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary mb-1">
-              Boutique · <span translate="no">{vendorShop?.name || session.fullName}</span>
+    <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-10 pb-24 md:pb-14">
+      <div className="lg:flex lg:items-start lg:gap-7">
+        {/* Dark Obsidian Executive Sidebar (Revendeur.jpg / Revendeur_all.jpg) */}
+        <aside
+          aria-label="Navigation espace vendeur"
+          className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 rounded-2xl border border-[#3B2B22] bg-[#120D09] text-[#FBF7EF] p-4 space-y-5 shadow-lg lg:sticky lg:top-24"
+        >
+          <div className="border-b border-[#F2E9DA]/12 pb-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D4A574]">
+                Boutique vendeur
+              </p>
+              <span className="font-mono-tabular text-[10px] text-[#F2E9DA]/75">
+                {vendorShop?.verified ? 'Vérifiée' : 'En attente'}
+              </span>
+            </div>
+            <p
+              translate="no"
+              className="font-display text-base font-bold text-[#FBF7EF] truncate"
+            >
+              {vendorShop?.name || session.fullName}
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high">
-              Espace Vendeur
-            </h1>
+            <p className="font-mono-tabular text-[11px] text-[#F2E9DA]/70">
+              {totalStockUnits} unité{totalStockUnits > 1 ? 's' : ''} · {vendorShop?.city || 'Bénin'}
+            </p>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Onglets vendeur"
-            className="inline-flex rounded-xl border border-border bg-bg-surface-2 p-1 self-start sm:self-auto"
-          >
-            {(
-              [
-                { id: 'catalog', label: `Catalogue (${vendorProducts.length})` },
-                { id: 'orders', label: `Commandes (${sellerOrders.length})` },
-                { id: 'payouts', label: `Versements (${payouts.length})` },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-display font-semibold cursor-pointer ${
-                  tab === t.id
-                    ? 'bg-text-high text-bg-surface-1'
-                    : 'text-text-medium hover:text-text-high'
-                }`}
+          <nav role="tablist" aria-label="Sections vendeur" className="space-y-1">
+            {vendorTabs.map((t) => {
+              const Icon = t.icon;
+              const isActive = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setTab(t.id)}
+                  className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-display font-semibold transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-[#C08A2E] text-[#1A120D]'
+                      : 'text-[#F2E9DA]/80 hover:bg-[#1E1611] hover:text-[#FBF7EF]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon
+                      className={`w-4 h-4 ${isActive ? 'text-[#1A120D]' : 'text-[#D4A574]'}`}
+                      aria-hidden="true"
+                    />
+                    <span>{t.label}</span>
+                  </span>
+                  <span
+                    className={`font-mono-tabular text-[11px] px-1.5 py-0.5 rounded ${
+                      isActive
+                        ? 'bg-[#1A120D]/20 text-[#1A120D] font-bold'
+                        : 'bg-[#1E1611] text-[#D4A574]'
+                    }`}
+                  >
+                    {t.count}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Résumé rapide boutiques actives */}
+          <div className="pt-3 border-t border-[#F2E9DA]/12 space-y-1.5 text-[11px]">
+            <p className="font-mono-tabular uppercase tracking-wider text-[#F2E9DA]/55 text-[10px]">
+              Performance
+            </p>
+            <div className="flex items-center justify-between text-[#F2E9DA]/85">
+              <span>Disponibilité</span>
+              <span className="font-mono-tabular font-bold text-[#D4A574]">
+                {stockAvailabilityPct}%
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[#F2E9DA]/85">
+              <span>Alerte stock</span>
+              <span className="font-mono-tabular font-bold">
+                {lowOrOutProductsCount} pièce(s)
+              </span>
+            </div>
+          </div>
+        </aside>
+
+        <div className="flex-1 min-w-0 space-y-7">
+          {/* Header & Executive KPI Bento */}
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary dark:text-primary mb-1">
+                  Boutique · <span translate="no">{vendorShop?.name || session.fullName}</span>
+                </p>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high">
+                  Espace Vendeur
+                </h1>
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Onglets vendeur mobile"
+                className="inline-flex lg:hidden overflow-x-auto rounded-xl border border-border bg-bg-surface-2 p-1 self-start sm:self-auto max-w-full"
               >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
+                {vendorTabs.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === t.id}
+                    onClick={() => setTab(t.id)}
+                    className={`px-3 py-2 rounded-lg text-xs font-display font-semibold whitespace-nowrap cursor-pointer ${
+                      tab === t.id
+                        ? 'bg-text-high text-bg-surface-1'
+                        : 'text-text-medium hover:text-text-high'
+                    }`}
+                  >
+                    {t.label} ({t.count})
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm">
-            <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
-              Articles actifs
-            </p>
-            <p className="font-mono-tabular text-2xl font-extrabold text-text-high mt-1">
-              {vendorProducts.length}
-            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+              {/* 1. Highlight Obsidian Payout Balance Card */}
+              <div className="rounded-xl bg-[#1A120D] text-[#FBF7EF] border border-[#3B2B22] p-4 shadow-sm flex flex-col justify-between gap-3">
+                <div>
+                  <p className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#D4A574]">
+                    Solde disponible (retraits)
+                  </p>
+                  <p className="font-mono-tabular text-2xl font-extrabold text-[#FBF7EF] mt-1 whitespace-nowrap">
+                    {formatPriceFcfa(vendorStats?.availableBalanceFcfa ?? 0)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab('payouts')}
+                  className="self-start font-display text-xs font-semibold text-[#D4A574] hover:underline cursor-pointer"
+                >
+                  Demander un retrait →
+                </button>
+              </div>
+
+              {/* 2. Volume commandes + Real SVG Bar Sparkline */}
+              <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
+                      Volume commandes
+                    </p>
+                    <p className="font-mono-tabular text-xl font-extrabold text-secondary dark:text-primary mt-1 whitespace-nowrap">
+                      {formatPriceFcfa(vendorRevenue)}
+                    </p>
+                  </div>
+                  <span className="font-mono-tabular text-[11px] text-text-medium">
+                    {nonCancelledOrders.length} cmd
+                  </span>
+                </div>
+                {recentOrdersSlice.length > 0 ? (
+                  <svg
+                    viewBox="0 0 120 32"
+                    className="w-full h-8"
+                    role="img"
+                    aria-label={`Historique des ${recentOrdersSlice.length} dernières commandes`}
+                  >
+                    {recentOrdersSlice.map((ord, idx) => {
+                      const barHeight = Math.max(
+                        4,
+                        Math.round((ord.totalFcfa / maxRecentOrderTotal) * 28),
+                      );
+                      const slotWidth = 120 / Math.max(6, recentOrdersSlice.length);
+                      const x = Math.round(idx * slotWidth + 2);
+                      const w = Math.max(8, Math.round(slotWidth - 5));
+                      return (
+                        <rect
+                          key={ord.id || ord.orderNumber || idx}
+                          x={x}
+                          y={30 - barHeight}
+                          width={w}
+                          height={barHeight}
+                          rx={2}
+                          fill={
+                            idx === recentOrdersSlice.length - 1
+                              ? '#C08A2E'
+                              : '#D4A574'
+                          }
+                          opacity={
+                            idx === recentOrdersSlice.length - 1 ? 1 : 0.65
+                          }
+                        />
+                      );
+                    })}
+                  </svg>
+                ) : (
+                  <div className="h-8 flex items-end border-b border-dashed border-border pb-1">
+                    <span className="font-mono-tabular text-[11px] text-text-muted">
+                      Aucune commande récente
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Articles actifs + Real Stock Distribution Bar */}
+              <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-3">
+                <div>
+                  <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
+                    Articles actifs ({lowOrOutProductsCount} faible/rupture)
+                  </p>
+                  <p className="font-mono-tabular text-2xl font-extrabold text-text-high mt-1">
+                    {vendorProducts.length}
+                    <span className="ml-2 text-xs font-normal text-text-medium">
+                      · {totalStockUnits} unités
+                    </span>
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <div className="h-2 w-full rounded-full bg-bg-surface-2 overflow-hidden flex">
+                    <div
+                      className="h-full bg-[#C08A2E] transition-all"
+                      style={{
+                        width: `${stockAvailabilityPct}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="font-mono-tabular text-[11px] text-text-medium">
+                    {inStockProductsCount} en stock / {vendorProducts.length} publiés
+                  </p>
+                </div>
+              </div>
+
+              {/* 4. Disponibilité catalogue + Real Semicircular Arc Gauge */}
+              <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex items-center justify-between gap-3">
+                <div>
+                  <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
+                    Disponibilité
+                  </p>
+                  <p className="font-mono-tabular text-2xl font-extrabold text-text-high mt-1">
+                    {stockAvailabilityPct}%
+                  </p>
+                  <p className="font-body text-[11px] text-text-medium mt-0.5">
+                    Catalogue en ligne
+                  </p>
+                </div>
+                <svg
+                  viewBox="0 0 80 48"
+                  className="w-20 h-12 shrink-0"
+                  role="img"
+                  aria-label={`Disponibilité du catalogue : ${stockAvailabilityPct}%`}
+                >
+                  <path
+                    d="M 10 42 A 30 30 0 0 1 70 42"
+                    fill="none"
+                    stroke="currentColor"
+                    className="text-border"
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    pathLength={100}
+                  />
+                  <path
+                    d="M 10 42 A 30 30 0 0 1 70 42"
+                    fill="none"
+                    stroke="#C08A2E"
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    pathLength={100}
+                    strokeDasharray={`${stockAvailabilityPct} 100`}
+                  />
+                </svg>
+              </div>
+            </div>
           </div>
-          <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm">
-            <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
-              Stock cumulé
-            </p>
-            <p className="font-mono-tabular text-2xl font-extrabold text-secondary mt-1">
-              {totalStockUnits}
-            </p>
-          </div>
-          <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm">
-            <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
-              Commandes reçues
-            </p>
-            <p className="font-mono-tabular text-2xl font-extrabold text-text-high mt-1">
-              {sellerOrders.length}
-            </p>
-          </div>
-          <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm">
-            <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
-              Volume commandes
-            </p>
-            <p className="font-mono-tabular text-2xl font-extrabold text-secondary dark:text-primary mt-1">
-              {formatPriceFcfa(vendorRevenue)}
-            </p>
-          </div>
-        </div>
-      </div>
 
       {/* Tab 1: Catalog + Creation / Edit Form */}
       {tab === 'catalog' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={handleProductSubmit}
-            className="lg:col-span-5 rounded-card border border-border bg-bg-surface-1 p-5 space-y-4 shadow-sm"
+            className="xl:col-span-5 rounded-card border border-border bg-bg-surface-1 p-5 space-y-4 shadow-sm"
           >
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-text-high">
@@ -870,8 +1137,65 @@ export function MarketVendorView({
             </button>
           </form>
 
-          {/* Vendor Products Table */}
-          <div className="lg:col-span-7 space-y-3">
+          {/* Vendor Products Table ("Catalogue Boutique" Revendeur.jpg) */}
+          <div className="xl:col-span-7 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div>
+                <h2 className="font-display text-base font-bold text-text-high">
+                  Catalogue Boutique ({filteredVendorProducts.length})
+                </h2>
+                <p className="font-body text-xs text-text-medium">
+                  Disponibilité en temps réel, ventes et avis vérifiés par pièce.
+                </p>
+              </div>
+              <span className="font-mono-tabular text-[11px] text-text-medium">
+                {totalStockUnits} unité{totalStockUnits > 1 ? 's' : ''} en stock
+              </span>
+            </div>
+
+            {/* Search & Stock Filters */}
+            {vendorProducts.length > 0 && (
+              <div className="rounded-xl border border-border bg-bg-surface-1 p-3 flex flex-col sm:flex-row sm:items-center gap-2.5 shadow-sm">
+                <div className="relative flex-1">
+                  <Search
+                    className="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={catalogSearch}
+                    onChange={(e) => setCatalogSearch(e.target.value)}
+                    placeholder="Rechercher un article, matière, segment…"
+                    aria-label="Filtrer mes articles"
+                    className="w-full rounded-input border border-border bg-bg-surface-2 pl-8 pr-3 py-1.5 text-base sm:text-xs text-text-high placeholder:text-text-muted"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {(
+                    [
+                      { id: 'all', label: 'Tous' },
+                      { id: 'low', label: 'Stock faible' },
+                      { id: 'out', label: 'Rupture' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      aria-pressed={stockFilter === f.id}
+                      onClick={() => setStockFilter(f.id)}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-display font-semibold cursor-pointer ${
+                        stockFilter === f.id
+                          ? 'bg-text-high text-bg-surface-1'
+                          : 'bg-bg-surface-2 text-text-medium hover:text-text-high'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {vendorProducts.length === 0 ? (
               <div className="rounded-card border border-border bg-bg-surface-1 p-8 text-center shadow-sm">
                 <p className="font-display text-base font-bold text-text-high">
@@ -881,79 +1205,183 @@ export function MarketVendorView({
                   Publiez votre première pièce via le formulaire ci-contre.
                 </p>
               </div>
+            ) : filteredVendorProducts.length === 0 ? (
+              <div className="rounded-card border border-border bg-bg-surface-1 p-8 text-center shadow-sm space-y-2">
+                <p className="font-display text-sm font-bold text-text-high">
+                  Aucun article ne correspond à ce filtre
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCatalogSearch('');
+                    setStockFilter('all');
+                  }}
+                  className="text-xs font-display font-semibold text-secondary underline cursor-pointer"
+                >
+                  Réinitialiser les filtres
+                </button>
+              </div>
             ) : (
-              vendorProducts.map((item) => {
-                const isConfirmingArchive = confirmArchiveId === item.id;
-                return (
-                  <div
-                    key={item.id}
-                    className="rounded-xl border border-border bg-bg-surface-1 p-3.5 flex items-center justify-between gap-3 shadow-sm"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-14 h-14 rounded-lg overflow-hidden bg-bg-surface-2 shrink-0">
-                        <ResilientImage
-                          src={item.images[0]}
-                          lqip={item.imageBlurMap?.[item.images[0]]}
-                          sizes="56px"
-                          alt={item.name}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-display text-sm font-bold text-text-high truncate">
-                          {item.name}
-                        </p>
-                        <p className="font-mono-tabular text-xs text-text-medium">
-                          <span className="whitespace-nowrap">
-                            {formatPriceFcfa(item.priceFcfa)}
-                          </span>{' '}
-                          · Stock : {item.stockCount} · {item.segment}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleEditProduct(item)}
-                        aria-label={`Modifier ${item.name}`}
-                        className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border border-border bg-bg-surface-2 text-text-high hover:border-secondary cursor-pointer"
+              <div className="rounded-2xl border border-border bg-bg-surface-1 overflow-hidden shadow-sm">
+                {/* Desktop Tabular Header */}
+                <div className="hidden sm:grid sm:grid-cols-12 gap-3 px-4 py-2.5 bg-bg-surface-2/80 border-b border-border font-mono-tabular text-[10px] font-semibold uppercase tracking-wider text-text-medium">
+                  <div className="col-span-5">Article</div>
+                  <div className="col-span-2 text-center">Disponibilité</div>
+                  <div className="col-span-2 text-right">Ventes / Avis</div>
+                  <div className="col-span-2 text-right">Prix</div>
+                  <div className="col-span-1 text-right">Actions</div>
+                </div>
+
+                <div className="divide-y divide-border">
+                  {filteredVendorProducts.map((item) => {
+                    const isConfirmingArchive = confirmArchiveId === item.id;
+                    const stockUnits = item.stockCount ?? 0;
+                    const perf = computeVendorProductPerformance(item, sellerOrders);
+                    const arcColor =
+                      perf.stockStatus === 'out'
+                        ? '#B5432E'
+                        : perf.stockStatus === 'low'
+                          ? '#C08A2E'
+                          : '#4C7A52';
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="p-3.5 sm:px-4 sm:py-3 grid grid-cols-1 sm:grid-cols-12 items-center gap-3 hover:bg-bg-surface-2/40 transition-colors"
                       >
-                        <Edit3 className="w-4 h-4" aria-hidden="true" />
-                      </button>
-                      {!isConfirmingArchive ? (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmArchiveId(item.id)}
-                          aria-label={`Archiver ${item.name}`}
-                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border border-error/35 text-error hover:bg-error/10 cursor-pointer"
-                        >
-                          <Archive className="w-4 h-4" aria-hidden="true" />
-                        </button>
-                      ) : (
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setConfirmArchiveId(null);
-                              void onArchiveProduct(item.id);
-                            }}
-                            className="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded-lg bg-error text-[11px] font-display font-bold text-[#FBF7EF] hover:opacity-90 cursor-pointer"
-                          >
-                            Archiver
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmArchiveId(null)}
-                            className="min-h-[44px] sm:min-h-0 px-2 py-1.5 rounded-lg border border-border bg-bg-surface-2 text-[11px] font-display font-semibold text-text-medium hover:text-text-high cursor-pointer"
-                          >
-                            Annuler
-                          </button>
+                        {/* Article + Photo + Stock text */}
+                        <div className="sm:col-span-5 flex items-center gap-3 min-w-0">
+                          <div className="w-12 h-12 rounded-lg overflow-hidden bg-bg-surface-2 border border-border shrink-0">
+                            <ResilientImage
+                              src={item.images[0]}
+                              lqip={item.imageBlurMap?.[item.images[0]]}
+                              sizes="48px"
+                              alt={item.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <p className="font-display text-sm font-bold text-text-high truncate">
+                              {item.name}
+                            </p>
+                            <p className="font-mono-tabular text-[11px] text-text-medium truncate">
+                              {item.segment} · Stock {stockUnits} ·{' '}
+                              {item.condition === 'neuf' ? 'Neuf' : 'Friperie'}
+                            </p>
+                          </div>
                         </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })
+
+                        {/* Semicircular Availability Arc Gauge (Revendeur.jpg) */}
+                        <div className="sm:col-span-2 flex sm:flex-col items-center justify-between sm:justify-center gap-1.5">
+                          <span className="sm:hidden font-mono-tabular text-[11px] text-text-medium">
+                            Disponibilité :
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <svg
+                              viewBox="0 0 44 26"
+                              className="w-10 h-6 shrink-0"
+                              role="img"
+                              aria-label={`Disponibilité ${perf.availabilityPct}%`}
+                            >
+                              <path
+                                d="M 5 22 A 17 17 0 0 1 39 22"
+                                fill="none"
+                                stroke="currentColor"
+                                className="text-border"
+                                strokeWidth="4"
+                                strokeLinecap="round"
+                                pathLength={100}
+                              />
+                              <path
+                                d="M 5 22 A 17 17 0 0 1 39 22"
+                                fill="none"
+                                stroke={arcColor}
+                                strokeWidth="4"
+                                strokeLinecap="round"
+                                pathLength={100}
+                                strokeDasharray={`${perf.availabilityPct} 100`}
+                              />
+                            </svg>
+                            <span className="font-mono-tabular text-xs font-bold text-text-high">
+                              {perf.availabilityPct}%
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Real Sales & Rating */}
+                        <div className="sm:col-span-2 flex sm:flex-col items-center sm:items-end justify-between gap-0.5 text-xs">
+                          <span className="font-mono-tabular font-semibold text-text-high">
+                            {perf.soldUnits} vendu{perf.soldUnits > 1 ? 's' : ''}
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-mono-tabular text-[11px] text-text-medium">
+                            <Star
+                              className="w-3 h-3 text-primary fill-primary shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {perf.avgRating !== null
+                                ? `${perf.avgRating.toFixed(1).replace('.', ',')} (${perf.reviewCount})`
+                                : 'Aucun avis'}
+                            </span>
+                          </span>
+                        </div>
+
+                        {/* Tabular Price */}
+                        <div className="sm:col-span-2 flex sm:block items-center justify-between sm:text-right">
+                          <span className="sm:hidden font-mono-tabular text-[11px] text-text-medium">
+                            Prix :
+                          </span>
+                          <span className="font-mono-tabular text-sm font-bold text-secondary dark:text-primary whitespace-nowrap">
+                            {formatPriceFcfa(item.priceFcfa)}
+                          </span>
+                        </div>
+
+                        {/* Quick Actions */}
+                        <div className="sm:col-span-1 flex items-center justify-end gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleEditProduct(item)}
+                            aria-label={`Modifier ${item.name}`}
+                            className="w-10 h-10 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg border border-border bg-bg-surface-2 text-text-high hover:border-secondary cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                          {!isConfirmingArchive ? (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmArchiveId(item.id)}
+                              aria-label={`Archiver ${item.name}`}
+                              className="w-10 h-10 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg border border-error/35 text-error hover:bg-error/10 cursor-pointer"
+                            >
+                              <Archive className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          ) : (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmArchiveId(null);
+                                  void onArchiveProduct(item.id);
+                                }}
+                                className="min-h-[36px] px-2 py-1 rounded-lg bg-error text-[11px] font-display font-bold text-[#FBF7EF] hover:opacity-90 cursor-pointer"
+                              >
+                                OK
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmArchiveId(null)}
+                                className="min-h-[36px] px-2 py-1 rounded-lg border border-border bg-bg-surface-2 text-[11px] font-display font-semibold text-text-medium hover:text-text-high cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -990,26 +1418,44 @@ export function MarketVendorView({
                 </div>
 
                 {order.id && (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {(
                       [
                         { status: 'preparing', label: 'Préparer' },
                         { status: 'shipped', label: 'Expédier' },
                         { status: 'delivered', label: 'Marquer livrée' },
                       ] as const
-                    ).map((btn) => (
-                      <button
-                        key={btn.status}
-                        type="button"
-                        disabled={order.fulfillmentStatus === btn.status}
-                        onClick={() =>
-                          void onUpdateOrderFulfillment(order.id!, btn.status)
-                        }
-                        className="rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary disabled:opacity-45 cursor-pointer"
-                      >
-                        {btn.label}
-                      </button>
-                    ))}
+                    ).map((btn) => {
+                      const blockedByPickupQr =
+                        btn.status === 'delivered' &&
+                        order.deliveryMode === 'pickup';
+                      return (
+                        <button
+                          key={btn.status}
+                          type="button"
+                          disabled={
+                            order.fulfillmentStatus === btn.status ||
+                            blockedByPickupQr
+                          }
+                          title={
+                            blockedByPickupQr
+                              ? 'Retrait validé par scan QR en point relais'
+                              : undefined
+                          }
+                          onClick={() =>
+                            void onUpdateOrderFulfillment(order.id!, btn.status)
+                          }
+                          className="rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary disabled:opacity-45 cursor-pointer"
+                        >
+                          {btn.label}
+                        </button>
+                      );
+                    })}
+                    {order.deliveryMode === 'pickup' && (
+                      <span className="font-mono-tabular text-[11px] text-text-medium">
+                        Remise validée par QR point relais
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -1152,6 +1598,86 @@ export function MarketVendorView({
           </div>
         </div>
       )}
+
+      {/* Tab 4: Confusion Reports */}
+      {tab === 'reports' && (
+        <div className="space-y-3">
+          {vendorReports.length === 0 ? (
+            <div className="rounded-card border border-border bg-bg-surface-1 p-8 text-center space-y-2 shadow-sm">
+              <AlertTriangle className="w-8 h-8 text-secondary mx-auto" aria-hidden="true" />
+              <p className="font-display text-base font-bold text-text-high">
+                Aucun signalement client sur vos pièces
+              </p>
+            </div>
+          ) : (
+            vendorReports.map((rep) => (
+              <div
+                key={rep.id}
+                className="rounded-card border border-border bg-bg-surface-1 p-4 sm:p-5 space-y-3 shadow-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-mono-tabular text-xs font-bold text-secondary">
+                    {rep.orderNumber} · {rep.productName}
+                  </p>
+                  <span className="rounded-md border border-border bg-bg-surface-2 px-2.5 py-0.5 font-mono-tabular text-[11px] font-semibold text-text-high">
+                    {rep.status}
+                  </span>
+                </div>
+                <p className="font-body text-sm text-text-high">{rep.message}</p>
+                {rep.vendorReply ? (
+                  <p className="rounded-lg border border-primary/35 bg-primary/10 px-3 py-2 text-xs text-text-high">
+                    Votre réponse : {rep.vendorReply}
+                  </p>
+                ) : (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const text = (replyDraftMap[rep.id] || '').trim();
+                      if (text.length < 2 || replyBusyId) return;
+                      setReplyBusyId(rep.id);
+                      try {
+                        await marketplaceService.replyConfusionReport(
+                          rep.id,
+                          text,
+                          'resolved',
+                        );
+                        const refreshed =
+                          await marketplaceService.fetchVendorReports();
+                        setVendorReports(refreshed);
+                      } finally {
+                        setReplyBusyId(null);
+                      }
+                    }}
+                    className="flex flex-col sm:flex-row gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={replyDraftMap[rep.id] || ''}
+                      onChange={(e) =>
+                        setReplyDraftMap((prev) => ({
+                          ...prev,
+                          [rep.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="Proposer échange, retour ou solution…"
+                      className="flex-1 rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-xs text-text-high"
+                    />
+                    <button
+                      type="submit"
+                      disabled={replyBusyId === rep.id}
+                      className="rounded-lg bg-text-high px-4 py-2 text-xs font-display font-bold text-bg-surface-1 hover:opacity-90 cursor-pointer"
+                    >
+                      {replyBusyId === rep.id ? 'Envoi…' : 'Répondre & résoudre'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+        </div>
+      </div>
     </div>
   );
 }
