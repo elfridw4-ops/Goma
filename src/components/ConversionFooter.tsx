@@ -18,8 +18,7 @@ export function ConversionFooter({ onEnterMarketplace }: ConversionFooterProps) 
               Entrez sur la marketplace <span translate="no">Goma</span>.
             </h2>
             <p className="font-body text-sm sm:text-base text-[#F2E9DA]/85">
-              Parcourez les pièces neuves de créateurs béninois, la friperie
-              sélectionnée au premier choix et les points relais en FCFA.
+              Parcourez les pièces neuves de créateurs d'ici et d'ailleurs.
             </p>
           </div>
 

@@ -1075,14 +1075,4 @@ export const TESTIMONIALS: Testimonial[] = [
     quote:
       'Nos robes et hauts trouvent preneur en quelques heures grâce au tri par proximité à Akpakpa et au retrait rapide muni d’un QR code.',
   },
-  {
-    shopId: 'shop-atelier-calavi',
-    name: 'Roméo Houndonougbo',
-    role: 'Responsable Atelier',
-    organization: 'Atelier Calavi · Abomey-Calavi',
-    cityFilter: 'Abomey-Calavi',
-    beforeAfter: 'Denim vintage & Chaussures · Note 4,7/5',
-    quote:
-      'Avoir le mode Neuf et Frip au même endroit rassure les acheteurs : chacun sait s’il achète une pièce unique ou une taille suivie livrable à la maison.',
-  },
 ];

@@ -74,8 +74,6 @@
 | Workflow | Séquence opératoire d'une tâche transversale |
 | Documentation du projet | Réalité du projet : stack, règles métier, décisions, environnements et contraintes |
 | `TESTING_AND_SECURITY_STRATEGY.md` du projet | Stratégie de tests, contrôles de sécurité, outils, seuils et release gates du projet |
-| Textes juridiques officiels applicables | Source normative à vérifier (Journal officiel, loi, décret/arrêté et autorité compétente) |
-| `code_du_numerique/` | Corpus local de repérage et de travail ; consolidation non officielle, à recouper |
 
 Ne pas dupliquer dans `AGENTS.md` le catalogue complet des agents ou des skills. Le catalogue et le routage ont une seule source de vérité : `NOYAU.md` et l'index des skills.
 
@@ -130,6 +128,31 @@ Un test actif, une migration destructive, une suppression de données, un change
 9. **Preuve de validation** : les résultats de tests, scans et contrôles doivent être traçables ; un rapport de couverture ne prouve pas l'absence de vulnérabilité.
 10. **Environnements isolés** : tests, staging et production ne partagent pas les mêmes données, secrets ou opérations destructives.
 
+# ARCHITECTURE
+
+## 4.1. Séparation des responsabilités (MVC)
+- Chaque composant doit avoir un rôle clair (ex: présentation, contrôle, DAO, service, API)
+- Le code doit respecter la **structure MVC**
+- Il est interdit de fusionner les parties de l’application
+
+## 4.2. Règles de sécurité du code
+- Pas d’identifiants hardcodés
+- Pas de variables dans le code sans évaluation
+- Pas de modèles sans validation
+- Pas de données fictives
+
+## 4.3. Définition du modèle de conception
+- Toutes les données doivent être validées
+- Tous les composants doivent être **détaillés** dans `docs\architecture.md`
+- Ne pas utiliser des **dépendances génériques**
+
+## 4.4. Validation de l’architecture
+- Toute tâche doit être validée par le protocole de développement
+- Les tâches doivent **respecter la séparation** et l’architecture
+- **Les tests** doivent **respecter** la structure du code
+- La documentation doit être **d’actualisation**
+
+
 ---
 
 ## 5. Gestion des modèles IA
@@ -182,10 +205,15 @@ Vérifier que le script existe avant exécution.
 
 ### Tests et sécurité
 - Lire la stratégie du projet si elle existe ; sinon, signaler son absence et proposer la création d'une base.
-- Adapter les tests à la stack et aux risques observés ; ne pas imposer un outil uniquement parce qu'il figure dans un exemple.
-- Tester les refus d'accès autant que les accès autorisés (utilisateur, vendeur, administrateur, tenant).
-- Utiliser des données synthétiques et des environnements isolés.
-- Les scans actifs, tests de charge élevés et tests d'intrusion sont limités au périmètre explicitement autorisé.
+- Un audit de sécurité n'est pas limité à la lecture du code :  exécuter des contrôles locaux non destructifs et créer des environnements de test jetables.
+- Exécuter les outils et scripts déjà disponibles lorsque leur périmètre et leurs effets sont compris ; ne jamais prétendre qu'un test a été exécuté sans preuve.
+- Ne pas modifier le code applicatif, les manifests, lockfiles ou la configuration persistante pendant un audit, sauf demande/validation distincte. Les artefacts temporaires de test et rapports sont autorisés.
+- Adapter les tests à la stack et aux risques observés ; ne pas imposer un outil uniquement parce qu'il figure dans un exemple ou un skill.
+- Consulter les skills pertinents et leurs prérequis ; un skill n'est ni une autorisation ni une preuve qu'un outil est installé.
+- Si un outil, runtime ou une extension manque, demander l'accord avec nom, source, version, objectif, privilèges, commande et effets attendus ; privilégier une installation temporaire isolée.
+- Tester les refus d'accès autant que les accès autorisés (utilisateur, vendeur, administrateur, tenant), au moyen de comptes de test et de données synthétiques.
+- Utiliser des environnements isolés ; aucune donnée ou secret de production dans le laboratoire.
+- Les tests dynamiques locaux d'une instance jetable sont permis dans ce cadre. Les scans actifs, fuzzing, tests de charge élevés et tests d'intrusion sur une cible distante nécessitent une autorisation explicite et une cible définie.
 - Une vulnérabilité critique ou un échec d'un test métier critique bloque la release jusqu'à traitement ou acceptation formelle du risque selon la gouvernance du projet.
 - Tout faux positif doit être documenté avec preuve ; ne pas supprimer silencieusement l'alerte.
 

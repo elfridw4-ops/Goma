@@ -463,7 +463,7 @@ export function MarketCartView({
             Votre panier est vide
           </h2>
           <p className="font-body text-sm text-text-medium max-w-md mx-auto">
-            Explorez les pièces neuves de créateurs béninois et les arrivages
+            Explorez les pièces neuves de créateurs et les arrivages
             friperie premier choix dès 500 F.
           </p>
           <button

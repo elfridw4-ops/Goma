@@ -44,10 +44,6 @@ export function MarketFooter({
                 <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Cotonou · Calavi · Porto-Novo · Ouidah</span>
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Boutiques vérifiées</span>
-              </span>
             </div>
           </div>
 
