@@ -34,9 +34,9 @@ export default defineConfig(({ mode }) => {
           description:
             'Marketplace de vêtements et accessoires au Bénin : pièces neuves d’atelier, friperie 1er choix et points relais en FCFA.',
           theme_color: '#2B211B',
-          background_color: '#FDFCFB',
-          display: 'standalone',
-          display_override: ['standalone', 'minimal-ui'],
+          background_color: '#F2E9DA',
+          display: 'fullscreen',
+          display_override: ['fullscreen', 'standalone', 'minimal-ui'],
           orientation: 'portrait-primary',
           start_url: '/',
           scope: '/',

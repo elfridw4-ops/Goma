@@ -96,6 +96,60 @@ const EMPTY_DRAFT: SellerDraft = {
   isUniquePiece: true,
 };
 
+const GAUGE_SEGMENTS = 11;
+
+function SegmentedArcGauge({
+  pct,
+  color,
+  size = 'md',
+  label,
+}: {
+  pct: number;
+  color: string;
+  size?: 'sm' | 'md';
+  label: string;
+}) {
+  const clamped = Math.max(0, Math.min(100, pct));
+  const filledCount = Math.round((clamped / 100) * GAUGE_SEGMENTS);
+  const cx = 40;
+  const cy = 40;
+  const rInner = 22;
+  const rOuter = 31;
+
+  return (
+    <svg
+      viewBox="0 0 80 46"
+      className={size === 'sm' ? 'w-12 h-7 shrink-0' : 'w-20 h-12 shrink-0'}
+      role="img"
+      aria-label={label}
+    >
+      {Array.from({ length: GAUGE_SEGMENTS }).map((_, idx) => {
+        const angleDeg = 180 - (idx * 180) / (GAUGE_SEGMENTS - 1);
+        const rad = (angleDeg * Math.PI) / 180;
+        const x1 = cx + rInner * Math.cos(rad);
+        const y1 = cy - rInner * Math.sin(rad);
+        const x2 = cx + rOuter * Math.cos(rad);
+        const y2 = cy - rOuter * Math.sin(rad);
+        const active = idx < filledCount;
+        return (
+          <line
+            key={idx}
+            x1={x1.toFixed(1)}
+            y1={y1.toFixed(1)}
+            x2={x2.toFixed(1)}
+            y2={y2.toFixed(1)}
+            stroke={active ? color : 'currentColor'}
+            className={active ? undefined : 'text-border'}
+            strokeWidth={size === 'sm' ? '4.5' : '4.8'}
+            strokeLinecap="round"
+            opacity={active ? 1 : 0.65}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
 export function MarketVendorView({
   session,
   products,
@@ -264,6 +318,33 @@ export function MarketVendorView({
     1,
     ...recentOrdersSlice.map((o) => o.totalFcfa),
   );
+  const vendorPerfs = vendorProducts.map((item) => ({
+    item,
+    perf: computeVendorProductPerformance(item, sellerOrders),
+  }));
+  const totalSoldUnits = vendorPerfs.reduce((sum, entry) => sum + entry.perf.soldUnits, 0);
+  const topVendorEntry =
+    vendorPerfs.length > 0
+      ? [...vendorPerfs].sort(
+          (a, b) =>
+            b.perf.soldUnits - a.perf.soldUnits ||
+            (b.item.stockCount ?? 0) - (a.item.stockCount ?? 0),
+        )[0]
+      : null;
+  const avgPerfLabel =
+    vendorProducts.length === 0
+      ? 'Vide'
+      : stockAvailabilityPct >= 80
+        ? 'Optimale'
+        : stockAvailabilityPct >= 50
+          ? 'Bonne'
+          : 'À renforcer';
+  const avgPerfColor =
+    stockAvailabilityPct >= 80
+      ? 'var(--status-success)'
+      : stockAvailabilityPct >= 50
+        ? 'var(--status-warning)'
+        : 'var(--status-error)';
   const filteredVendorProducts = vendorProducts.filter((item) => {
     const q = catalogSearch.trim().toLowerCase();
     const matchesSearch =
@@ -684,44 +765,25 @@ export function MarketVendorView({
                 </div>
               </div>
 
-              {/* 4. Disponibilité catalogue + Real Semicircular Arc Gauge */}
+              {/* 4. Disponibilité catalogue + Segmented Radial Arc Gauge (Revendeur_all.jpg) */}
               <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex items-center justify-between gap-3">
                 <div>
                   <p className="font-mono-tabular text-[11px] uppercase text-text-medium">
-                    Disponibilité
+                    Performance moy.
                   </p>
-                  <p className="font-mono-tabular text-2xl font-extrabold text-text-high mt-1">
-                    {stockAvailabilityPct}%
+                  <p className="font-display text-xl font-bold text-text-high mt-1">
+                    {avgPerfLabel}
                   </p>
-                  <p className="font-body text-[11px] text-text-medium mt-0.5">
-                    Catalogue en ligne
+                  <p className="font-mono-tabular text-[11px] text-text-medium mt-0.5">
+                    {stockAvailabilityPct}% en ligne
                   </p>
                 </div>
-                <svg
-                  viewBox="0 0 80 48"
-                  className="w-20 h-12 shrink-0"
-                  role="img"
-                  aria-label={`Disponibilité du catalogue : ${stockAvailabilityPct}%`}
-                >
-                  <path
-                    d="M 10 42 A 30 30 0 0 1 70 42"
-                    fill="none"
-                    stroke="currentColor"
-                    className="text-border"
-                    strokeWidth="7"
-                    strokeLinecap="round"
-                    pathLength={100}
-                  />
-                  <path
-                    d="M 10 42 A 30 30 0 0 1 70 42"
-                    fill="none"
-                    stroke="#C08A2E"
-                    strokeWidth="7"
-                    strokeLinecap="round"
-                    pathLength={100}
-                    strokeDasharray={`${stockAvailabilityPct} 100`}
-                  />
-                </svg>
+                <SegmentedArcGauge
+                  pct={stockAvailabilityPct}
+                  color={avgPerfColor}
+                  size="md"
+                  label={`Disponibilité du catalogue : ${stockAvailabilityPct}%`}
+                />
               </div>
             </div>
           </div>
@@ -731,7 +793,7 @@ export function MarketVendorView({
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={handleProductSubmit}
-            className="xl:col-span-5 rounded-card border border-border bg-bg-surface-1 p-5 space-y-4 shadow-sm"
+            className="xl:col-span-4 rounded-card border border-border bg-bg-surface-1 p-5 space-y-4 shadow-sm"
           >
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-text-high">
@@ -939,7 +1001,7 @@ export function MarketVendorView({
                   htmlFor="v-color"
                   className="block text-xs font-display font-semibold text-text-high mb-1"
                 >
-                  Couleur dominante (auto-détectée ou manuelle)
+                  Couleur dominante
                 </label>
                 <div className="flex items-center gap-2">
                   <span
@@ -1011,7 +1073,7 @@ export function MarketVendorView({
                   />
                 </label>
 
-                <div className="flex-1 flex gap-1.5 min-w-[180px]">
+                <div className="flex-1 flex gap-1.5 min-w-0 w-full sm:w-auto">
                   <label htmlFor="v-img-url" className="sr-only">
                     URL d’image externe
                   </label>
@@ -1023,13 +1085,13 @@ export function MarketVendorView({
                     value={imageUrlInput}
                     onChange={(e) => setImageUrlInput(e.target.value)}
                     placeholder="ou https://…"
-                    className="flex-1 rounded-input border border-border bg-bg-surface-2 px-2.5 py-1.5 text-base sm:text-xs text-text-high placeholder:text-text-muted"
+                    className="flex-1 min-w-0 w-0 rounded-input border border-border bg-bg-surface-2 px-2.5 py-1.5 text-base sm:text-xs text-text-high placeholder:text-text-muted"
                   />
                   <button
                     type="button"
                     onClick={handleAddImageUrl}
                     aria-label="Ajouter URL image"
-                    className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-input border border-border bg-bg-surface-2 px-2.5 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary inline-flex items-center justify-center cursor-pointer"
+                    className="shrink-0 min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-input border border-border bg-bg-surface-2 px-2.5 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary inline-flex items-center justify-center cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -1137,8 +1199,75 @@ export function MarketVendorView({
             </button>
           </form>
 
-          {/* Vendor Products Table ("Catalogue Boutique" Revendeur.jpg) */}
-          <div className="xl:col-span-7 space-y-3">
+          {/* Vendor Products Table ("Catalogue Boutique" Revendeur_all.jpg) */}
+          <div className="xl:col-span-8 space-y-3">
+            {/* Compact Product Statistic Ribbon (Revendeur_all.jpg) */}
+            <div className="rounded-2xl border border-border bg-bg-surface-1 p-4 shadow-sm grid grid-cols-2 sm:grid-cols-12 gap-3 divide-y sm:divide-y-0 sm:divide-x divide-border">
+              <div className="sm:col-span-2 pt-1 sm:pt-0 sm:pr-3">
+                <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-text-medium">
+                  Articles actifs
+                </p>
+                <p className="font-mono-tabular text-lg font-extrabold text-text-high mt-0.5 whitespace-nowrap">
+                  {vendorProducts.length}
+                  <span className="ml-1 text-[11px] font-normal text-text-medium">
+                    pièces
+                  </span>
+                </p>
+              </div>
+
+              <div className="sm:col-span-4 pt-2 sm:pt-0 sm:px-3 min-w-0">
+                <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-text-medium">
+                  Meilleure pièce
+                </p>
+                {topVendorEntry ? (
+                  <div className="mt-1 flex items-center gap-2 min-w-0">
+                    <div className="w-7 h-7 rounded-md overflow-hidden bg-bg-surface-2 border border-border shrink-0">
+                      <ResilientImage
+                        src={topVendorEntry.item.images[0]}
+                        sizes="28px"
+                        alt={topVendorEntry.item.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <p className="font-display text-xs font-bold text-text-high truncate">
+                      {topVendorEntry.item.name}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="font-body text-xs text-text-muted mt-1">—</p>
+                )}
+              </div>
+
+              <div className="sm:col-span-3 pt-2 sm:pt-0 sm:px-3 flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-text-medium">
+                    Pièces vendues
+                  </p>
+                  <p className="font-mono-tabular text-lg font-extrabold text-text-high mt-0.5">
+                    {totalSoldUnits}
+                  </p>
+                </div>
+                <SegmentedArcGauge
+                  pct={stockAvailabilityPct}
+                  color={avgPerfColor}
+                  size="sm"
+                  label={`Performance moyenne : ${avgPerfLabel}`}
+                />
+              </div>
+
+              <div className="sm:col-span-3 pt-2 sm:pt-0 sm:pl-3">
+                <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-text-medium">
+                  Alertes stock
+                </p>
+                <p className="font-mono-tabular text-lg font-extrabold text-secondary dark:text-primary mt-0.5 whitespace-nowrap">
+                  {lowOrOutProductsCount}
+                  <span className="ml-1 text-[11px] font-normal text-text-medium">
+                    faible/rupture
+                  </span>
+                </p>
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div>
                 <h2 className="font-display text-base font-bold text-text-high">
@@ -1224,12 +1353,12 @@ export function MarketVendorView({
             ) : (
               <div className="rounded-2xl border border-border bg-bg-surface-1 overflow-hidden shadow-sm">
                 {/* Desktop Tabular Header */}
-                <div className="hidden sm:grid sm:grid-cols-12 gap-3 px-4 py-2.5 bg-bg-surface-2/80 border-b border-border font-mono-tabular text-[10px] font-semibold uppercase tracking-wider text-text-medium">
-                  <div className="col-span-5">Article</div>
-                  <div className="col-span-2 text-center">Disponibilité</div>
-                  <div className="col-span-2 text-right">Ventes / Avis</div>
-                  <div className="col-span-2 text-right">Prix</div>
-                  <div className="col-span-1 text-right">Actions</div>
+                <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_88px_82px_80px_70px] gap-2.5 px-4 py-2.5 bg-bg-surface-2/80 border-b border-border font-mono-tabular text-[10px] font-semibold uppercase tracking-wider text-text-medium">
+                  <div>Article</div>
+                  <div className="text-center">Dispo.</div>
+                  <div className="text-right">Ventes / Avis</div>
+                  <div className="text-right">Prix</div>
+                  <div className="text-right">Actions</div>
                 </div>
 
                 <div className="divide-y divide-border">
@@ -1239,23 +1368,29 @@ export function MarketVendorView({
                     const perf = computeVendorProductPerformance(item, sellerOrders);
                     const arcColor =
                       perf.stockStatus === 'out'
-                        ? '#B5432E'
+                        ? 'var(--status-error)'
                         : perf.stockStatus === 'low'
-                          ? '#C08A2E'
-                          : '#4C7A52';
+                          ? 'var(--status-warning)'
+                          : 'var(--status-success)';
+                    const perfStatusText =
+                      perf.stockStatus === 'out'
+                        ? 'Rupture'
+                        : perf.stockStatus === 'low'
+                          ? 'Faible'
+                          : 'Optimale';
 
                     return (
                       <div
                         key={item.id}
-                        className="p-3.5 sm:px-4 sm:py-3 grid grid-cols-1 sm:grid-cols-12 items-center gap-3 hover:bg-bg-surface-2/40 transition-colors"
+                        className="p-3.5 sm:px-4 sm:py-3 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_88px_82px_80px_70px] items-center gap-2.5 hover:bg-bg-surface-2/40 transition-colors"
                       >
-                        {/* Article + Photo + Stock text */}
-                        <div className="sm:col-span-5 flex items-center gap-3 min-w-0">
-                          <div className="w-12 h-12 rounded-lg overflow-hidden bg-bg-surface-2 border border-border shrink-0">
+                        {/* Article + Photo + Rating & Stock text */}
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-11 h-11 rounded-xl overflow-hidden bg-bg-surface-2 border border-border shrink-0">
                             <ResilientImage
                               src={item.images[0]}
                               lqip={item.imageBlurMap?.[item.images[0]]}
-                              sizes="48px"
+                              sizes="44px"
                               alt={item.name}
                               className="w-full h-full object-cover"
                             />
@@ -1266,50 +1401,31 @@ export function MarketVendorView({
                             </p>
                             <p className="font-mono-tabular text-[11px] text-text-medium truncate">
                               {item.segment} · Stock {stockUnits} ·{' '}
-                              {item.condition === 'neuf' ? 'Neuf' : 'Friperie'}
+                              {item.condition === 'neuf' ? 'Neuf' : 'Frip.'}
                             </p>
                           </div>
                         </div>
 
-                        {/* Semicircular Availability Arc Gauge (Revendeur.jpg) */}
-                        <div className="sm:col-span-2 flex sm:flex-col items-center justify-between sm:justify-center gap-1.5">
+                        {/* Segmented Semicircular Availability Arc Gauge (Revendeur_all.jpg) */}
+                        <div className="flex sm:flex-col items-center justify-between sm:justify-center gap-1">
                           <span className="sm:hidden font-mono-tabular text-[11px] text-text-medium">
                             Disponibilité :
                           </span>
-                          <div className="flex items-center gap-1.5">
-                            <svg
-                              viewBox="0 0 44 26"
-                              className="w-10 h-6 shrink-0"
-                              role="img"
-                              aria-label={`Disponibilité ${perf.availabilityPct}%`}
-                            >
-                              <path
-                                d="M 5 22 A 17 17 0 0 1 39 22"
-                                fill="none"
-                                stroke="currentColor"
-                                className="text-border"
-                                strokeWidth="4"
-                                strokeLinecap="round"
-                                pathLength={100}
-                              />
-                              <path
-                                d="M 5 22 A 17 17 0 0 1 39 22"
-                                fill="none"
-                                stroke={arcColor}
-                                strokeWidth="4"
-                                strokeLinecap="round"
-                                pathLength={100}
-                                strokeDasharray={`${perf.availabilityPct} 100`}
-                              />
-                            </svg>
-                            <span className="font-mono-tabular text-xs font-bold text-text-high">
-                              {perf.availabilityPct}%
+                          <div className="flex flex-col items-center whitespace-nowrap">
+                            <SegmentedArcGauge
+                              pct={perf.availabilityPct}
+                              color={arcColor}
+                              size="sm"
+                              label={`Disponibilité ${perf.availabilityPct}%`}
+                            />
+                            <span className="font-mono-tabular text-[10px] font-bold text-text-high -mt-0.5">
+                              {perfStatusText} · {perf.availabilityPct}%
                             </span>
                           </div>
                         </div>
 
                         {/* Real Sales & Rating */}
-                        <div className="sm:col-span-2 flex sm:flex-col items-center sm:items-end justify-between gap-0.5 text-xs">
+                        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-0.5 text-xs whitespace-nowrap">
                           <span className="font-mono-tabular font-semibold text-text-high">
                             {perf.soldUnits} vendu{perf.soldUnits > 1 ? 's' : ''}
                           </span>
@@ -1327,17 +1443,17 @@ export function MarketVendorView({
                         </div>
 
                         {/* Tabular Price */}
-                        <div className="sm:col-span-2 flex sm:block items-center justify-between sm:text-right">
+                        <div className="flex sm:block items-center justify-between sm:text-right whitespace-nowrap">
                           <span className="sm:hidden font-mono-tabular text-[11px] text-text-medium">
                             Prix :
                           </span>
-                          <span className="font-mono-tabular text-sm font-bold text-secondary dark:text-primary whitespace-nowrap">
+                          <span className="font-mono-tabular text-sm font-bold text-secondary dark:text-primary">
                             {formatPriceFcfa(item.priceFcfa)}
                           </span>
                         </div>
 
                         {/* Quick Actions */}
-                        <div className="sm:col-span-1 flex items-center justify-end gap-1 shrink-0">
+                        <div className="flex items-center justify-end gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => handleEditProduct(item)}

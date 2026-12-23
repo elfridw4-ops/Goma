@@ -569,105 +569,176 @@ export function MarketCartView({
             ))}
           </div>
 
-          {/* Summary & Checkout Panel */}
-          <div className="lg:col-span-5 space-y-4">
-            <div className="rounded-2xl border border-[#D4A574]/30 bg-[#1A120D] text-[#FBF7EF] p-5 sm:p-6 space-y-3 shadow-layer-md">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-mono-tabular text-[11px] font-semibold uppercase tracking-wider text-[#D4A574]">
-                  Total à payer
-                </h2>
-                <span className="font-mono-tabular text-xs text-[#F2E9DA]/75">
-                  {totals.itemCount}{' '}
-                  {totals.itemCount > 1 ? 'pièces' : 'pièce'}
-                </span>
-              </div>
-              <p className="font-mono-tabular text-3xl font-extrabold text-[#FBF7EF]">
-                {formatPriceFcfa(totals.totalFcfa)}
-              </p>
-              <div className="pt-2 border-t border-[#F2E9DA]/15 flex items-center justify-between text-xs text-[#F2E9DA]/80">
-                <span>
-                  {form.deliveryMode === 'pickup'
-                    ? 'Retrait en boutique'
-                    : `Livraison (${form.city})`}
-                </span>
-                <span className="font-mono-tabular font-semibold text-[#D4A574]">
-                  {totals.shippingFcfa === 0
-                    ? 'Offerte (0 F)'
-                    : formatPriceFcfa(totals.shippingFcfa)}
-                </span>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-border bg-bg-surface-1 p-5 sm:p-6 space-y-4">
-              <h3 className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-text-medium">
-                Récapitulatif de commande
-              </h3>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  aria-pressed={form.deliveryMode === 'delivery'}
-                  onClick={() => handleModeChange('delivery')}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-display font-semibold cursor-pointer ${
-                    form.deliveryMode === 'delivery'
-                      ? 'border-primary bg-primary/18 text-text-high'
-                      : 'border-border bg-bg-surface-2 text-text-medium hover:text-text-high'
-                  }`}
-                >
-                  <Truck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Livraison</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={form.deliveryMode === 'pickup'}
-                  onClick={() => handleModeChange('pickup')}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-display font-semibold cursor-pointer ${
-                    form.deliveryMode === 'pickup'
-                      ? 'border-primary bg-primary/18 text-text-high'
-                      : 'border-border bg-bg-surface-2 text-text-medium hover:text-text-high'
-                  }`}
-                >
-                  <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Retrait boutique (0 F)</span>
-                </button>
-              </div>
-
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-text-medium">
-                    Sous-total ({totals.itemCount}{' '}
-                    {totals.itemCount > 1 ? 'pièces' : 'pièce'})
+          {/* Summary & Checkout Floating Sheet Panel (Money.jpg reference) */}
+          <div className="lg:col-span-5">
+            <div className="overflow-hidden rounded-3xl border border-border bg-bg-surface-1 shadow-layer-md">
+              {/* Dark warm photography top strip */}
+              <div className="relative h-32 bg-[#1A120D] text-[#FBF7EF] overflow-hidden flex flex-col justify-between p-5">
+                {cart[0]?.imageUrl && (
+                  <ResilientImage
+                    src={cart[0].imageUrl}
+                    decorative
+                    sizes="(max-width: 1024px) 100vw, 40vw"
+                    className="absolute inset-0 w-full h-full object-cover opacity-35 scale-105"
+                  />
+                )}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1A120D] via-[#1A120D]/55 to-[#1A120D]/30"
+                />
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D4A574]">
+                    {checkoutOpen ? 'Étape 2 · Règlement' : 'Récapitulatif Goma'}
                   </span>
-                  <span className="font-mono-tabular font-semibold text-text-high">
-                    {formatPriceFcfa(totals.subtotalFcfa)}
+                  <span className="font-mono-tabular text-[11px] font-semibold text-[#FBF7EF]/90">
+                    {totals.itemCount} {totals.itemCount > 1 ? 'pièces' : 'pièce'}
                   </span>
                 </div>
-
-                {form.deliveryMode === 'delivery' &&
-                  totals.freeShippingRemainingFcfa > 0 && (
-                    <p className="font-body text-[11px] text-secondary">
-                      Ajoutez {formatPriceFcfa(totals.freeShippingRemainingFcfa)} pour bénéficier de la livraison offerte dès 25 000 F (Cotonou/Calavi) ou choisissez le retrait gratuit.
-                    </p>
-                  )}
+                <p className="relative z-10 font-mono-tabular text-2xl sm:text-3xl font-extrabold text-[#FBF7EF] leading-none pb-2">
+                  {formatPriceFcfa(totals.totalFcfa)}
+                </p>
               </div>
 
-              {!checkoutOpen && (
-                <div className="space-y-2.5 pt-1">
+              {/* Overlapping Rounded Cream Checkout Sheet */}
+              <div className="relative -mt-4 rounded-t-3xl bg-bg-surface-1 p-5 sm:p-6 space-y-5">
+                {/* Featured item + shop status row */}
+                <div className="flex items-center gap-3.5">
+                  <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-bg-surface-1 shadow-sm bg-bg-surface-2 shrink-0 ring-1 ring-border">
+                    <ResilientImage
+                      src={cart[0]?.imageUrl}
+                      sizes="64px"
+                      alt={cart[0]?.name || 'Article'}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-secondary dark:text-primary font-semibold">
+                      {checkoutOpen ? 'En attente de validation' : 'Panier vérifié'}
+                    </p>
+                    <h2 className="font-display text-base font-bold text-text-high truncate">
+                      {cart.length === 1
+                        ? cart[0].name
+                        : `${totals.itemCount} articles sélectionnés`}
+                    </h2>
+                    <p className="font-body text-xs text-text-medium truncate">
+                      {cart.length === 1 ? (
+                        <span translate="no">{cart[0].shopName}</span>
+                      ) : (
+                        `${new Set(cart.map((c) => c.shopName)).size} boutique(s) partenaire(s)`
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                {/* 2-Column Money.jpg Split: Stacked thumbnails | Remise prévue */}
+                <div className="grid grid-cols-2 gap-3 py-3.5 border-y border-border items-center">
+                  <div className="space-y-2 pr-2 border-r border-border">
+                    <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-text-medium">
+                      Pièces choisies
+                    </p>
+                    <div className="flex items-center -space-x-2.5">
+                      {cart.slice(0, 3).map((item) => (
+                        <div
+                          key={`${item.productId}-${item.selectedSize}-thumb`}
+                          className="w-9 h-9 rounded-full overflow-hidden border-2 border-bg-surface-1 bg-bg-surface-2 ring-1 ring-border shrink-0"
+                        >
+                          <ResilientImage
+                            src={item.imageUrl}
+                            sizes="36px"
+                            alt={item.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      ))}
+                      {cart.length > 3 && (
+                        <span className="w-9 h-9 rounded-full bg-[#1A120D] text-[#D4A574] font-mono-tabular text-[11px] font-bold flex items-center justify-center border-2 border-bg-surface-1 shrink-0">
+                          +{cart.length - 3}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 pl-2 min-w-0">
+                    <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-text-medium">
+                      {form.deliveryMode === 'pickup' ? 'Point relais' : 'Livraison'}
+                    </p>
+                    <p className="font-display text-sm font-bold text-text-high truncate">
+                      {form.deliveryMode === 'pickup' ? 'Retrait 0 F' : form.city}
+                    </p>
+                    <p className="font-mono-tabular text-[11px] text-secondary dark:text-primary font-semibold">
+                      {totals.shippingFcfa === 0
+                        ? 'Offerte (0 F)'
+                        : `+${formatPriceFcfa(totals.shippingFcfa)}`}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Delivery mode selector */}
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    data-testid="cart-step-next-btn"
-                    onClick={handleCheckoutTrigger}
-                    className="w-full rounded-[10px] bg-primary px-5 py-3.5 min-h-[44px] text-sm font-display font-bold text-[#2B211B] hover:bg-accent active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
+                    aria-pressed={form.deliveryMode === 'delivery'}
+                    onClick={() => handleModeChange('delivery')}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-display font-semibold cursor-pointer transition-colors ${
+                      form.deliveryMode === 'delivery'
+                        ? 'border-primary bg-primary/18 text-text-high'
+                        : 'border-border bg-bg-surface-2 text-text-medium hover:text-text-high'
+                    }`}
                   >
-                    Étape 2 · Paiement Mobile Money →
+                    <Truck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Livraison</span>
                   </button>
-                  {!session && (
-                    <p className="text-center font-body text-xs text-text-medium">
-                      Connectez-vous pour finaliser votre commande en 3 taps.
-                    </p>
-                  )}
+                  <button
+                    type="button"
+                    aria-pressed={form.deliveryMode === 'pickup'}
+                    onClick={() => handleModeChange('pickup')}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-display font-semibold cursor-pointer transition-colors ${
+                      form.deliveryMode === 'pickup'
+                        ? 'border-primary bg-primary/18 text-text-high'
+                        : 'border-border bg-bg-surface-2 text-text-medium hover:text-text-high'
+                    }`}
+                  >
+                    <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Retrait (0 F)</span>
+                  </button>
                 </div>
-              )}
+
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-text-medium">
+                      Sous-total ({totals.itemCount}{' '}
+                      {totals.itemCount > 1 ? 'pièces' : 'pièce'})
+                    </span>
+                    <span className="font-mono-tabular font-semibold text-text-high">
+                      {formatPriceFcfa(totals.subtotalFcfa)}
+                    </span>
+                  </div>
+
+                  {form.deliveryMode === 'delivery' &&
+                    totals.freeShippingRemainingFcfa > 0 && (
+                      <p className="font-body text-[11px] text-secondary dark:text-primary">
+                        Ajoutez {formatPriceFcfa(totals.freeShippingRemainingFcfa)} pour la livraison offerte dès 25 000 F (Cotonou/Calavi).
+                      </p>
+                    )}
+                </div>
+
+                {!checkoutOpen && (
+                  <div className="space-y-2.5 pt-1">
+                    <button
+                      type="button"
+                      data-testid="cart-step-next-btn"
+                      onClick={handleCheckoutTrigger}
+                      className="w-full rounded-2xl bg-[#14100C] dark:bg-primary px-5 py-4 min-h-[50px] text-sm font-display font-bold text-[#FBF7EF] dark:text-[#1A120D] hover:opacity-92 active:scale-[0.98] transition-[opacity,transform] duration-150 cursor-pointer shadow-md"
+                    >
+                      Payer {formatPriceFcfa(totals.totalFcfa)} →
+                    </button>
+                    <p className="text-center font-body text-[11px] text-text-medium">
+                      {session
+                        ? 'Validation instantanée Mobile Money (MTN, Moov), carte ou espèces à la remise.'
+                        : 'Connectez-vous pour finaliser votre commande en 3 taps.'}
+                    </p>
+                  </div>
+                )}
 
               {checkoutOpen && session && (
                 <form
@@ -1004,6 +1075,7 @@ export function MarketCartView({
                   </button>
                 </form>
               )}
+              </div>
             </div>
           </div>
         </div>

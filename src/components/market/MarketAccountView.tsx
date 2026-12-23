@@ -13,6 +13,7 @@ import {
   FileText,
   Heart,
   Loader2,
+  Lock,
   LogOut,
   MapPin,
   Monitor,
@@ -1869,22 +1870,37 @@ export function MarketAccountView({
             </div>
           ) : (
             <>
-              {/* Carte d'onboarding lumineuse On-boarding_revendeur.jpg avec sélecteur 2 niveaux */}
-              <div className="relative overflow-hidden rounded-2xl border border-[#D4A574]/35 bg-[#120D09] text-[#FBF7EF] p-5 sm:p-7 space-y-5 shadow-xl">
+              {/* Carte d'onboarding lumineuse On-boarding_revendeur.jpg avec stepper & comparaison Check/Lock */}
+              <div className="relative overflow-hidden rounded-3xl border border-[#D4A574]/35 bg-[#120D09] text-[#FBF7EF] p-5 sm:p-7 space-y-5 shadow-xl">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-[380px] h-[220px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(212,165,116,0.32),rgba(192,138,46,0.12)_50%,transparent_75%)] blur-2xl"
+                  className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-[420px] h-[240px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(212,165,116,0.38),rgba(192,138,46,0.14)_50%,transparent_75%)] blur-2xl"
                 />
+
+                <div className="relative z-10 flex items-center justify-between gap-3">
+                  <div className="inline-flex items-center gap-2 font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D4A574]">
+                    <span className="w-5 h-5 rounded-full bg-primary text-[#1A120D] font-bold flex items-center justify-center">
+                      1
+                    </span>
+                    <span>Formule</span>
+                    <span className="w-6 h-px bg-[#F2E9DA]/25" aria-hidden="true" />
+                    <span className="w-5 h-5 rounded-full border border-[#F2E9DA]/35 text-[#F2E9DA]/70 flex items-center justify-center">
+                      2
+                    </span>
+                    <span className="text-[#F2E9DA]/70">Fiche boutique</span>
+                  </div>
+                  <span className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#F2E9DA]/65 hidden sm:inline">
+                    Bénin · Vérifié
+                  </span>
+                </div>
+
                 <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div className="space-y-1.5 max-w-xl">
-                    <p className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D4A574]">
-                      Onboarding Boutique Partenaire · Bénin
-                    </p>
-                    <h2 className="font-display text-xl sm:text-2xl font-bold leading-tight">
-                      Ouvrez votre boutique vendeur sur <span translate="no">Goma</span>
+                    <h2 className="font-display text-2xl sm:text-3xl font-bold leading-tight">
+                      Ouvrez votre boutique sur <span translate="no">Goma</span>
                     </h2>
                     <p className="font-body text-xs sm:text-sm text-[#F2E9DA]/80">
-                      Choisissez votre positionnement ci-dessous : notre équipe vérifie votre fiche avant d’activer vos droits de publication.
+                      Comparez les deux formules ci-dessous avant de renseigner votre fiche : notre équipe valide chaque demande.
                     </p>
                   </div>
 
@@ -1892,7 +1908,7 @@ export function MarketAccountView({
                   <div
                     role="tablist"
                     aria-label="Choisir le type de boutique"
-                    className="inline-flex rounded-xl border border-[#F2E9DA]/15 bg-[#1E1611] p-1 shrink-0 self-start sm:self-end"
+                    className="inline-flex rounded-xl border border-[#F2E9DA]/18 bg-[#1E1611] p-1 shrink-0 self-start sm:self-end"
                   >
                     <button
                       type="button"
@@ -1929,43 +1945,65 @@ export function MarketAccountView({
                   </div>
                 </div>
 
-                {/* Checklist des avantages inclus selon le niveau choisi */}
-                <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="rounded-xl border border-[#F2E9DA]/15 bg-[#1E1611]/85 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-2 text-[#D4A574] font-display font-bold">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>
-                        {vendorTier === 'frip' ? 'Pièces uniques express' : 'Gestion multi-tailles'}
-                      </span>
+                {/* Liste comparative Check / Lock fidèle à On-boarding_revendeur.jpg */}
+                <div className="relative z-10 rounded-2xl border border-[#F2E9DA]/15 bg-[#1B1410]/90 divide-y divide-[#F2E9DA]/10 overflow-hidden">
+                  {(
+                    [
+                      {
+                        title: 'Publication express pièce unique',
+                        desc: 'Compression WebP automatique & détection couleur dominante en 1 clic.',
+                        included: vendorTier === 'frip',
+                      },
+                      {
+                        title: 'Gestion multi-tailles & variantes',
+                        desc: 'Stocks automatisés S/M/L/XL ou pointures avec alertes seuil faible.',
+                        included: vendorTier === 'neuf',
+                      },
+                      {
+                        title: 'Retraits Mobile Money tracés',
+                        desc: 'Versements vers MTN Mobile Money & Moov Money dès 1 000 F.',
+                        included: true,
+                      },
+                      {
+                        title: 'Remise QR & factures PDF',
+                        desc: 'Validation point relais sécurisée et reçus téléchargeables pour vos clients.',
+                        included: true,
+                      },
+                    ] as const
+                  ).map((row) => (
+                    <div
+                      key={row.title}
+                      className="px-4 py-3.5 flex items-center justify-between gap-4"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p
+                          className={`font-display text-sm font-bold ${
+                            row.included ? 'text-[#FBF7EF]' : 'text-[#F2E9DA]/55'
+                          }`}
+                        >
+                          {row.title}
+                        </p>
+                        <p className="font-body text-xs text-[#F2E9DA]/70 leading-relaxed">
+                          {row.desc}
+                        </p>
+                      </div>
+                      {row.included ? (
+                        <span
+                          aria-label="Inclus dans cette formule"
+                          className="w-7 h-7 rounded-full bg-[#FBF7EF] text-[#1A120D] flex items-center justify-center shrink-0"
+                        >
+                          <Check className="w-4 h-4 stroke-[2.75]" aria-hidden="true" />
+                        </span>
+                      ) : (
+                        <span
+                          aria-label="Réservé à l’autre formule"
+                          className="w-7 h-7 rounded-full border border-[#F2E9DA]/25 text-[#F2E9DA]/55 flex items-center justify-center shrink-0"
+                        >
+                          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                        </span>
+                      )}
                     </div>
-                    <p className="font-body text-[#F2E9DA]/75 leading-relaxed">
-                      {vendorTier === 'frip'
-                        ? 'Mise en ligne rapide en 1 clic avec compression WebP & détection couleur.'
-                        : 'Suivi automatique des stocks S/M/L/XL ou pointures avec alertes seuil.'}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#F2E9DA]/15 bg-[#1E1611]/85 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-2 text-[#D4A574] font-display font-bold">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Retraits Mobile Money</span>
-                    </div>
-                    <p className="font-body text-[#F2E9DA]/75 leading-relaxed">
-                      Versements tracés vers MTN Mobile Money &amp; Moov Money dès 1 000 F.
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#F2E9DA]/15 bg-[#1E1611]/85 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-2 text-[#D4A574] font-display font-bold">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Remise QR &amp; Proximité</span>
-                    </div>
-                    <p className="font-body text-[#F2E9DA]/75 leading-relaxed">
-                      {vendorTier === 'frip'
-                        ? 'Mise en avant locale Cotonou/Calavi et validation point relais QR.'
-                        : 'Badge Atelier Vérifié, suivi commandes temps réel et factures PDF.'}
-                    </p>
-                  </div>
+                  ))}
                 </div>
               </div>
 
@@ -2137,12 +2175,16 @@ export function MarketAccountView({
         </button>
       </div>
 
-      {/* Bloc groupé Apparence & Application (style préférences épurées) */}
-      <div className="rounded-2xl border border-border bg-bg-surface-1 divide-y divide-border overflow-hidden">
-        <section
-          aria-labelledby="account-theme-heading"
-          className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        >
+      {/* Bloc groupé Préférences & Application (Mobile_compte.jpg) */}
+      <div className="space-y-2">
+        <h2 className="px-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.14em] text-text-medium">
+          Préférences
+        </h2>
+        <div className="rounded-2xl border border-border bg-bg-surface-1 divide-y divide-border overflow-hidden">
+          <section
+            aria-labelledby="account-theme-heading"
+            className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
               <Palette className="w-4 h-4 text-primary" aria-hidden="true" />
@@ -2231,6 +2273,7 @@ export function MarketAccountView({
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

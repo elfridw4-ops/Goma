@@ -15,7 +15,9 @@ test('site.webmanifest and manifest.json exist and contain required PWA install 
   assert.equal(manifest.name, 'Goma · Marketplace Bénin');
   assert.equal(manifest.short_name, 'Goma');
   assert.equal(manifest.start_url, '/');
-  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.display, 'fullscreen');
+  const manifestJson = JSON.parse(fs.readFileSync(manifestJsonPath, 'utf-8'));
+  assert.equal(manifestJson.display, 'fullscreen');
   assert.ok(Array.isArray(manifest.icons), 'icons must be an array');
   assert.ok(manifest.icons.some((i: { sizes: string }) => i.sizes === '192x192'));
   assert.ok(manifest.icons.some((i: { sizes: string }) => i.sizes === '512x512'));

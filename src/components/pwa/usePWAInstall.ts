@@ -17,10 +17,11 @@ function notifySubscribers() {
 
 function readPersistedInstalled(): boolean {
   if (typeof window === 'undefined') return false;
-  const isStandalone =
+  const isInstalledDisplayMode =
+    window.matchMedia('(display-mode: fullscreen)').matches ||
     window.matchMedia('(display-mode: standalone)').matches ||
     (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-  if (isStandalone) return true;
+  if (isInstalledDisplayMode) return true;
   try {
     return window.localStorage.getItem(INSTALLED_STORAGE_KEY) === 'true';
   } catch {

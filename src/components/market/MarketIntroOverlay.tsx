@@ -162,7 +162,7 @@ export function MarketIntroOverlay({ open, onComplete }: MarketIntroOverlayProps
           type="button"
           data-testid="intro-skip-btn"
           onClick={() => onComplete('home')}
-          className="pointer-events-auto inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#F2E9DA]/25 bg-[#1A120D]/85 backdrop-blur-md px-3.5 py-2 text-xs font-display font-semibold text-[#F2E9DA] hover:border-[#D4A574] hover:text-[#FBF7EF] cursor-pointer"
+          className="pointer-events-auto inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#F2E9DA]/25 bg-[#1A120D]/85 backdrop-blur-md px-3.5 py-2 text-xs font-display font-semibold text-[#F2E9DA] hover:border-[#D4A574] hover:text-[#FBF7EF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A574]/70 cursor-pointer"
         >
           <span>Passer</span>
           <X className="w-3.5 h-3.5" aria-hidden="true" />
