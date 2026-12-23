@@ -216,13 +216,21 @@ export function MarketAdminView({
   return (
     <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-10 pb-24 md:pb-14">
       <div className="lg:flex lg:items-start lg:gap-7">
-        {/* Deep Forest / Obsidian Categorized Executive Sidebar (Admin_2.jpg) */}
+        {/* Warm Obsidian Executive Sidebar (Admin_2.jpg layout in Goma brand system) */}
         <aside
           aria-label="Navigation administration"
-          className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 rounded-2xl border border-[#2C362E] bg-[#121614] text-[#FBF7EF] p-4 space-y-5 shadow-lg lg:sticky lg:top-24"
+          className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 rounded-2xl border border-[#3B2B22] bg-[#1A120D] text-[#FBF7EF] p-4 space-y-5 shadow-lg lg:sticky lg:top-24"
         >
-          <div className="border-b border-[#F2E9DA]/12 pb-4 space-y-1">
-            <p className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D4A574]">
+          <div className="border-b border-[#F2E9DA]/12 pb-4 space-y-1.5 px-1">
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-lg bg-[#C08A2E] text-[#1A120D] font-display text-xs font-black flex items-center justify-center shrink-0">
+                G
+              </span>
+              <span className="font-display text-sm font-bold tracking-tight text-[#FBF7EF]">
+                <span translate="no">Goma</span> Admin
+              </span>
+            </div>
+            <p className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.14em] text-[#D4A574] pt-1">
               {isSuperAdmin
                 ? 'Super Admin · Niv. 0'
                 : `Admin · Niv. ${session.permissionLevel ?? 2}`}
@@ -230,7 +238,7 @@ export function MarketAdminView({
             <p className="font-display text-sm font-bold text-[#FBF7EF] truncate">
               {session.fullName}
             </p>
-            <p className="font-mono-tabular text-[11px] text-[#F2E9DA]/65 truncate">
+            <p className="font-mono-tabular text-[11px] text-[#F2E9DA]/70 truncate">
               {session.email}
             </p>
           </div>
@@ -256,13 +264,13 @@ export function MarketAdminView({
                       }}
                       className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-display font-semibold transition-colors cursor-pointer ${
                         isActive
-                          ? 'bg-[#C08A2E] text-[#1A120D]'
-                          : 'text-[#F2E9DA]/80 hover:bg-[#1C221E] hover:text-[#FBF7EF]'
+                          ? 'bg-[#C08A2E] text-[#1A120D] shadow-sm'
+                          : 'text-[#F2E9DA]/80 hover:bg-[#2B211B] hover:text-[#FBF7EF]'
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
                         <Icon
-                          className={`w-3.5 h-3.5 shrink-0 ${
+                          className={`w-4 h-4 shrink-0 ${
                             isActive ? 'text-[#1A120D]' : 'text-[#D4A574]'
                           }`}
                           aria-hidden="true"
@@ -271,10 +279,10 @@ export function MarketAdminView({
                       </span>
                       {typeof item.count === 'number' && (
                         <span
-                          className={`font-mono-tabular text-[11px] px-1.5 py-0.5 rounded shrink-0 ${
+                          className={`font-mono-tabular text-[11px] px-1.5 py-0.5 rounded-md shrink-0 ${
                             isActive
                               ? 'bg-[#1A120D]/20 text-[#1A120D] font-bold'
-                              : 'bg-[#1C221E] text-[#D4A574]'
+                              : 'bg-[#2B211B] text-[#D4A574]'
                           }`}
                         >
                           {item.count}
@@ -365,129 +373,145 @@ export function MarketAdminView({
           {/* Overview — Admin_2.jpg Reference Layout (Strict Real Data) */}
           {tab === 'overview' && (
             <div className="space-y-6">
-              {/* 8 Compact KPI Tiles in 4x2 Grid */}
+              {/* 8 Compact Icon+Metric KPI Tiles in 4x2 Grid (Admin_2.jpg) */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="col-span-2 sm:col-span-1 rounded-xl bg-[#121614] text-[#FBF7EF] border border-[#2C362E] p-4 shadow-sm flex flex-col justify-between gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#D4A574]">
+                <div className="col-span-2 sm:col-span-1 rounded-xl bg-[#1A120D] text-[#FBF7EF] border border-[#3B2B22] p-4 shadow-sm flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#2B211B] text-[#D4A574] flex items-center justify-center shrink-0">
+                    <TrendingUp className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#F2E9DA]/75 truncate">
                       GMV Commandes
                     </p>
-                    <TrendingUp className="w-4 h-4 text-[#D4A574]" aria-hidden="true" />
+                    <p className="font-mono-tabular text-lg sm:text-xl font-extrabold text-[#FBF7EF] whitespace-nowrap">
+                      {formatPriceFcfa(metrics.gmvTotalFcfa)}
+                    </p>
+                    <p className="font-mono-tabular text-[10px] text-[#D4A574] truncate">
+                      {metrics.validOrdersCount} cmd validée{metrics.validOrdersCount > 1 ? 's' : ''}
+                    </p>
                   </div>
-                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-[#FBF7EF] whitespace-nowrap">
-                    {formatPriceFcfa(metrics.gmvTotalFcfa)}
-                  </p>
-                  <p className="font-mono-tabular text-[11px] text-[#F2E9DA]/70">
-                    {metrics.validOrdersCount} commande{metrics.validOrdersCount > 1 ? 's' : ''} validée{metrics.validOrdersCount > 1 ? 's' : ''}
-                  </p>
                 </div>
 
-                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-bg-surface-2 border border-border/80 text-secondary dark:text-primary flex items-center justify-center shrink-0">
+                    <Receipt className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium truncate">
                       Payées / Livrées
                     </p>
-                    <Receipt className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
-                  </div>
-                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-text-high">
-                    {metrics.paidOrdersCount} / {metrics.deliveredOrdersCount}
-                  </p>
-                  <p className="font-mono-tabular text-[11px] text-text-medium">
-                    {orders.length} total commandes
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
-                      Boutiques Actives
+                    <p className="font-mono-tabular text-lg sm:text-xl font-extrabold text-text-high">
+                      {metrics.paidOrdersCount} / {metrics.deliveredOrdersCount}
                     </p>
-                    <Store className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
-                  </div>
-                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-text-high">
-                    {metrics.activeShopsCount}
-                    <span className="ml-1.5 text-xs font-normal text-text-medium">
-                      ({metrics.pendingShopsCount} att.)
-                    </span>
-                  </p>
-                  <p className="font-mono-tabular text-[11px] text-text-medium">
-                    {metrics.suspendedShopsCount} suspendue(s)
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
-                      Catalogue Actif
+                    <p className="font-mono-tabular text-[10px] text-text-medium truncate">
+                      {orders.length} total cmd
                     </p>
-                    <Package className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
                   </div>
-                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-text-high">
-                    {metrics.activeProductsCount}
-                  </p>
-                  <p className="font-mono-tabular text-[11px] text-text-medium">
-                    {metrics.totalStockUnits} unités en stock
-                  </p>
                 </div>
 
-                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-bg-surface-2 border border-border/80 text-secondary dark:text-primary flex items-center justify-center shrink-0">
+                    <Store className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium truncate">
+                      Boutiques actives
+                    </p>
+                    <p className="font-mono-tabular text-lg sm:text-xl font-extrabold text-text-high">
+                      {metrics.activeShopsCount}
+                      <span className="ml-1 text-[11px] font-normal text-text-medium">
+                        ({metrics.pendingShopsCount} att.)
+                      </span>
+                    </p>
+                    <p className="font-mono-tabular text-[10px] text-text-medium truncate">
+                      {metrics.suspendedShopsCount} suspendue(s)
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-bg-surface-2 border border-border/80 text-secondary dark:text-primary flex items-center justify-center shrink-0">
+                    <Package className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium truncate">
+                      Catalogue actif
+                    </p>
+                    <p className="font-mono-tabular text-lg sm:text-xl font-extrabold text-text-high">
+                      {metrics.activeProductsCount}
+                    </p>
+                    <p className="font-mono-tabular text-[10px] text-text-medium truncate">
+                      {metrics.totalStockUnits} unités stock
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-bg-surface-2 border border-border/80 text-secondary dark:text-primary flex items-center justify-center shrink-0">
+                    <Users className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium truncate">
                       Utilisateurs
                     </p>
-                    <Users className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
+                    <p className="font-mono-tabular text-lg sm:text-xl font-extrabold text-text-high">
+                      {metrics.usersCount}
+                    </p>
+                    <p className="font-mono-tabular text-[10px] text-text-medium truncate">
+                      {metrics.vendorsCount} vend. · {metrics.adminsCount} adm.
+                    </p>
                   </div>
-                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-text-high">
-                    {metrics.usersCount}
-                  </p>
-                  <p className="font-mono-tabular text-[11px] text-text-medium">
-                    {metrics.vendorsCount} vendeur(s) · {metrics.adminsCount} admin(s)
-                  </p>
                 </div>
 
-                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-bg-surface-2 border border-border/80 text-secondary dark:text-primary flex items-center justify-center shrink-0">
+                    <Wallet className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium truncate">
                       Retraits ouverts
                     </p>
-                    <Wallet className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
-                  </div>
-                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-secondary dark:text-primary">
-                    {metrics.openPayoutsCount}
-                  </p>
-                  <p className="font-mono-tabular text-[11px] text-text-medium whitespace-nowrap">
-                    {formatPriceFcfa(metrics.openPayoutsFcfa)} à valider
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
-                      Alertes Stock
+                    <p className="font-mono-tabular text-lg sm:text-xl font-extrabold text-secondary dark:text-primary">
+                      {metrics.openPayoutsCount}
                     </p>
-                    <AlertTriangle className="w-3.5 h-3.5 text-[#C08A2E]" aria-hidden="true" />
+                    <p className="font-mono-tabular text-[10px] text-text-medium whitespace-nowrap truncate">
+                      {formatPriceFcfa(metrics.openPayoutsFcfa)}
+                    </p>
                   </div>
-                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-text-high">
-                    {metrics.lowStockProductsCount} / {metrics.outOfStockProductsCount}
-                  </p>
-                  <p className="font-mono-tabular text-[11px] text-text-medium">
-                    Faible / Rupture
-                  </p>
                 </div>
 
-                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex flex-col justify-between gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium">
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-bg-surface-2 border border-border/80 text-warning flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium truncate">
+                      Alertes stock
+                    </p>
+                    <p className="font-mono-tabular text-lg sm:text-xl font-extrabold text-text-high">
+                      {metrics.lowStockProductsCount} / {metrics.outOfStockProductsCount}
+                    </p>
+                    <p className="font-mono-tabular text-[10px] text-text-medium truncate">
+                      Faible / Rupture
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border bg-bg-surface-1 p-4 shadow-sm flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-bg-surface-2 border border-border/80 text-secondary dark:text-primary flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-mono-tabular text-[10px] uppercase text-text-medium truncate">
                       Audit &amp; Litiges
                     </p>
-                    <ShieldCheck className="w-3.5 h-3.5 text-secondary dark:text-primary" aria-hidden="true" />
+                    <p className="font-mono-tabular text-lg sm:text-xl font-extrabold text-text-high">
+                      {metrics.auditLogsCount}
+                    </p>
+                    <p className="font-mono-tabular text-[10px] text-text-medium truncate">
+                      {metrics.disputedOrdersCount} litige(s)
+                    </p>
                   </div>
-                  <p className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-text-high">
-                    {metrics.auditLogsCount}
-                  </p>
-                  <p className="font-mono-tabular text-[11px] text-text-medium">
-                    {metrics.disputedOrdersCount} litige(s) ouverts
-                  </p>
                 </div>
               </div>
 
@@ -509,27 +533,52 @@ export function MarketAdminView({
                     </span>
                   </div>
 
-                  <div className="pt-2">
-                    <div className="grid grid-cols-6 gap-2.5 items-end h-40 border-b border-border pb-2">
-                      {metrics.monthlyRevenueSeries.map((pt) => {
+                  <div className="pt-2 relative">
+                    {metrics.gmvTotalFcfa === 0 && (
+                      <div className="pointer-events-none absolute inset-x-0 top-6 flex flex-col items-center justify-center text-center gap-1 px-4">
+                        <p className="font-display text-xs font-semibold text-text-high">
+                          En attente des premières commandes validées
+                        </p>
+                        <p className="font-body text-[11px] text-text-medium">
+                          Les courbes mensuelles s’affichent dès le premier paiement confirmé.
+                        </p>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-6 gap-2.5 items-end h-44 border-b border-border pb-2">
+                      {metrics.monthlyRevenueSeries.map((pt, idx) => {
                         const heightPct =
                           pt.revenueFcfa > 0
-                            ? Math.max(10, Math.round((pt.revenueFcfa / maxMonthlyRevenue) * 100))
-                            : 4;
+                            ? Math.max(14, Math.round((pt.revenueFcfa / maxMonthlyRevenue) * 82))
+                            : 6;
+                        const isPeakMonth =
+                          pt.revenueFcfa > 0 && pt.revenueFcfa === maxMonthlyRevenue;
+                        const isLatestMonth = idx === metrics.monthlyRevenueSeries.length - 1;
                         return (
                           <div
                             key={pt.key}
-                            className="h-full flex flex-col justify-end items-center gap-1.5 group"
+                            className="h-full flex flex-col justify-end items-center gap-1.5 group relative"
                             title={`${pt.label} : ${formatPriceFcfa(pt.revenueFcfa)} (${pt.orderCount} cmd)`}
                           >
-                            <span className="font-mono-tabular text-[10px] text-text-medium opacity-80">
-                              {pt.orderCount > 0 ? `${pt.orderCount} cmd` : '—'}
-                            </span>
+                            {isPeakMonth ? (
+                              <div className="rounded-lg border border-border bg-bg-surface-1 px-2 py-1 shadow-sm text-center whitespace-nowrap">
+                                <span className="block font-mono-tabular text-[10px] font-bold text-secondary dark:text-primary">
+                                  {formatPriceFcfa(pt.revenueFcfa)}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="font-mono-tabular text-[10px] text-text-medium opacity-80">
+                                {pt.orderCount > 0 ? `${pt.orderCount} cmd` : '—'}
+                              </span>
+                            )}
                             <div
-                              className={`w-full max-w-[38px] rounded-t-lg transition-all ${
-                                pt.revenueFcfa > 0
-                                  ? 'bg-[#C08A2E] hover:bg-[#D4A574]'
-                                  : 'bg-bg-surface-2 border border-border/60'
+                              className={`w-full max-w-[42px] rounded-t-xl transition-all ${
+                                isPeakMonth
+                                  ? 'bg-primary ring-1 ring-secondary/30'
+                                  : pt.revenueFcfa > 0
+                                    ? 'bg-secondary/80 hover:bg-secondary'
+                                    : isLatestMonth
+                                      ? 'bg-primary/12 border border-dashed border-primary/40'
+                                      : 'bg-bg-surface-2 border border-border/60'
                               }`}
                               style={{ height: `${heightPct}%` }}
                             />
@@ -538,14 +587,22 @@ export function MarketAdminView({
                       })}
                     </div>
                     <div className="grid grid-cols-6 gap-2.5 pt-2 text-center">
-                      {metrics.monthlyRevenueSeries.map((pt) => (
-                        <span
-                          key={`${pt.key}-lbl`}
-                          className="font-mono-tabular text-[11px] font-semibold text-text-medium"
-                        >
-                          {pt.label}
-                        </span>
-                      ))}
+                      {metrics.monthlyRevenueSeries.map((pt) => {
+                        const isPeakMonth =
+                          pt.revenueFcfa > 0 && pt.revenueFcfa === maxMonthlyRevenue;
+                        return (
+                          <span
+                            key={`${pt.key}-lbl`}
+                            className={`font-mono-tabular text-[11px] font-semibold ${
+                              isPeakMonth
+                                ? 'text-secondary dark:text-primary font-bold'
+                                : 'text-text-medium'
+                            }`}
+                          >
+                            {pt.label}
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -609,7 +666,7 @@ export function MarketAdminView({
                             </div>
                             <div className="h-1.5 w-full rounded-full bg-bg-surface-2 overflow-hidden">
                               <div
-                                className="h-full bg-[#C08A2E]"
+                                className="h-full bg-primary"
                                 style={{ width: `${count > 0 ? Math.max(6, pct) : 0}%` }}
                               />
                             </div>
@@ -640,31 +697,44 @@ export function MarketAdminView({
                     <p className="text-xs text-text-medium">Aucune pièce publiée.</p>
                   ) : (
                     <div className="divide-y divide-border">
-                      {metrics.latestListings.map((p) => (
-                        <div key={p.id} className="py-2.5 flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-10 h-10 rounded-lg overflow-hidden bg-bg-surface-2 border border-border shrink-0">
-                              <ResilientImage
-                                src={p.images[0]}
-                                sizes="40px"
-                                alt={p.name}
-                                className="w-full h-full object-cover"
-                              />
+                      {metrics.latestListings.map((p) => {
+                        const stockStatus =
+                          p.stockCount <= 0
+                            ? { label: 'Rupture', cls: 'text-error' }
+                            : p.stockCount <= 2
+                              ? { label: 'Faible', cls: 'text-warning' }
+                              : { label: 'Actif', cls: 'text-success' };
+                        return (
+                          <div key={p.id} className="py-2.5 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-10 h-10 rounded-lg overflow-hidden bg-bg-surface-2 border border-border shrink-0">
+                                <ResilientImage
+                                  src={p.images[0]}
+                                  sizes="40px"
+                                  alt={p.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-display text-xs font-bold text-text-high truncate">
+                                  {p.name}
+                                </p>
+                                <p className="font-mono-tabular text-[11px] text-text-medium truncate">
+                                  <span translate="no">{p.shopName}</span> · Stock {p.stockCount}
+                                </p>
+                              </div>
                             </div>
-                            <div className="min-w-0">
-                              <p className="font-display text-xs font-bold text-text-high truncate">
-                                {p.name}
+                            <div className="text-right shrink-0">
+                              <p className="font-mono-tabular text-xs font-bold text-text-high whitespace-nowrap">
+                                {formatPriceFcfa(p.priceFcfa)}
                               </p>
-                              <p className="font-mono-tabular text-[11px] text-text-medium truncate">
-                                <span translate="no">{p.shopName}</span> · Stock {p.stockCount}
+                              <p className={`font-mono-tabular text-[10px] font-semibold ${stockStatus.cls}`}>
+                                {stockStatus.label}
                               </p>
                             </div>
                           </div>
-                          <span className="font-mono-tabular text-xs font-bold text-secondary dark:text-primary whitespace-nowrap shrink-0">
-                            {formatPriceFcfa(p.priceFcfa)}
-                          </span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -686,26 +756,39 @@ export function MarketAdminView({
                     <p className="text-xs text-text-medium">Aucun compte enregistré.</p>
                   ) : (
                     <div className="divide-y divide-border">
-                      {metrics.latestUsers.map((u) => (
-                        <div key={u.id} className="py-2.5 flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="font-display text-xs font-bold text-text-high truncate">
-                              {u.fullName}
-                            </p>
-                            <p className="font-mono-tabular text-[11px] text-text-medium truncate">
-                              {u.email}
-                            </p>
+                      {metrics.latestUsers.map((u) => {
+                        const initials = u.fullName
+                          .split(' ')
+                          .map((part) => part[0] ?? '')
+                          .join('')
+                          .slice(0, 2)
+                          .toUpperCase();
+                        return (
+                          <div key={u.id} className="py-2.5 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-9 h-9 rounded-full bg-[#1A120D] text-[#D4A574] font-display text-xs font-bold flex items-center justify-center shrink-0">
+                                {initials || 'G'}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-display text-xs font-bold text-text-high truncate">
+                                  {u.fullName}
+                                </p>
+                                <p className="font-mono-tabular text-[11px] text-text-medium truncate">
+                                  {u.email}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="font-mono-tabular text-[11px] font-bold text-text-high">
+                                {u.role}
+                              </p>
+                              <p className="font-mono-tabular text-[10px] text-text-medium">
+                                Niv. {u.permissionLevel ?? 5} · {u.status}
+                              </p>
+                            </div>
                           </div>
-                          <div className="text-right shrink-0">
-                            <p className="font-mono-tabular text-[11px] font-bold text-text-high">
-                              {u.role}
-                            </p>
-                            <p className="font-mono-tabular text-[10px] text-text-medium">
-                              Niv. {u.permissionLevel ?? 5} · {u.status}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
