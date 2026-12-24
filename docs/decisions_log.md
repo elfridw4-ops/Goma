@@ -167,4 +167,21 @@
 - **Documents impactés** : `README.md`, `docs/architecture.md`, `docs/security_spec.md`, `docs/tasks_tracking.md`, `RAPPORT_AGENTS.md`.
 ---
 
+---
+### ADR-012 — Règles de livraison par vendeur, mises à jour PWA instantanées et refonte Galerie Favoris
+- **Date** : 24/12/2026
+- **Statut** : Acceptée et implémentée
+- **Contexte** : Le bandeau global figé (« Livraison offerte dès 25 000 F ») ne reflétait pas la réalité métier où chaque boutique fixe ses propres frais et son éventuel seuil de gratuité ; par ailleurs, la mise en cache agressive HTML/SW/dev-modules obligeait l'utilisateur à rafraîchir plusieurs fois pour voir ses changements, et la page Favoris devait adopter une présentation galerie éditoriale inspirée du second écran de référence (`Money.jpg`).
+- **Décision** :
+  1. **Livraison configurable par boutique (`0003_shop_delivery_rules.sql`)** : ajout de `delivery_fee_fcfa` et `free_shipping_threshold_fcfa` (nullable) sur `shops`, exposition de `PATCH /api/vendor/shop` protégé RBAC + ownership, onglet dédié « Livraison » dans `MarketVendorView`, calcul dynamique dans `calculateCartTotals` / `checkDeliveryByCity` / `formatShopDeliverySummary`, et suppression définitive du bandeau d'annonce global au-dessus de `MarketHeader`.
+  2. **Propagation immédiate des mises à jour PWA** : activation de `skipWaiting: true` et `clientsClaim: true` dans `vite.config.ts`, suppression du cache dev `goma-vite-dev-modules`, passage de `webmanifest` en `NetworkFirst`, en-têtes HTTP `no-cache, no-store, must-revalidate` sur HTML/API/SW dans `server.ts`, `api/render.ts` et `vercel.json`, purge automatique des caches dev hérités et vérification active `registration.update()` + rechargement sécurisé sur `controllerchange` (`src/utils/swUpdateLogic.ts`, `src/main.tsx`, `PWABanner.tsx`).
+  3. **UX Mobile Fullscreen & Galerie Favoris** : refonte de l'onglet Favoris dans `MarketAccountView` en grille portrait 2 colonnes (`aspect-[3/4]`, puces filtrables `×`, ajout panier `+`/`✓`, dock flottant sombre), couplée aux écrans dédiés `/market/shop/:shopId`, `/market/become-seller`, `OrderPreviewModal`, `SupportLegalSheet` et au masquage du footer mobile sur panier/favoris/compte/connexion.
+- **Alternatives envisagées** :
+  1. Conserver un tarif unique plateforme — Rejetée car contraire à l'autonomie logistique des vendeurs Goma.
+  2. Laisser un TTL CDN de 60s sur `api/render.ts` et cache `StaleWhileRevalidate` sur le shell dev — Rejetée car responsable des rafraîchissements multiples observés.
+- **Conséquences** :
+  - Positives : Transparence commerciale par boutique, propagation en un seul chargement dès déploiement ou redémarrage serveur, et navigation mobile plein écran cohérente avec l'identité Argile & Moutarde.
+- **Documents impactés** : `README.md`, `docs/cahier_des_charges.md`, `docs/ai_context.md`, `docs/project_handover.md`, `docs/tasks_tracking.md`.
+---
+
 

@@ -84,6 +84,8 @@ export const INITIAL_SHOPS: Shop[] = [
     lng: 2.4559,
     pickupAddress: 'Carrefour Ciné Concorde, Voie Pavée, Akpakpa, Cotonou',
     pickupHours: 'Lun–Sam · 08h30 – 19h30',
+    deliveryFeeFcfa: 1000,
+    freeShippingThresholdFcfa: 20000,
   },
   {
     id: 'shop-atelier-haie-vive',
@@ -100,6 +102,8 @@ export const INITIAL_SHOPS: Shop[] = [
     lng: 2.3991,
     pickupAddress: 'Rue 308, Résidence Les Cocotiers, Haie Vive, Cotonou',
     pickupHours: 'Lun–Sam · 09h00 – 20h00',
+    deliveryFeeFcfa: 1000,
+    freeShippingThresholdFcfa: 25000,
   },
   {
     id: 'shop-atelier-calavi',
@@ -116,6 +120,8 @@ export const INITIAL_SHOPS: Shop[] = [
     lng: 2.3549,
     pickupAddress: 'Face Carrefour IITA / Campus UAC, Abomey-Calavi',
     pickupHours: 'Lun–Sam · 09h00 – 19h00',
+    deliveryFeeFcfa: 1500,
+    freeShippingThresholdFcfa: 30000,
   },
 ];
 

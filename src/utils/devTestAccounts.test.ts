@@ -27,6 +27,38 @@ test('isDevTestAccessAllowed strictly blocks production and real-database enviro
     isDevTestAccessAllowed({ nodeEnv: 'test', hasDatabase: false }),
     true,
   );
+  assert.equal(
+    isDevTestAccessAllowed({
+      nodeEnv: 'production',
+      hasDatabase: false,
+      requestHost: 'ais-pre-inbnbzhrjleozlgpnhvznl-163673602338.europe-west1.run.app',
+    }),
+    true,
+  );
+  assert.equal(
+    isDevTestAccessAllowed({
+      nodeEnv: 'production',
+      hasDatabase: false,
+      appUrl: 'https://ais-dev-inbnbzhrjleozlgpnhvznl-163673602338.europe-west1.run.app',
+    }),
+    true,
+  );
+  assert.equal(
+    isDevTestAccessAllowed({
+      nodeEnv: 'production',
+      hasDatabase: false,
+      requestHost: 'goma.bj',
+    }),
+    false,
+  );
+  assert.equal(
+    isDevTestAccessAllowed({
+      nodeEnv: 'production',
+      hasDatabase: true,
+      requestHost: 'ais-pre-inbnbzhrjleozlgpnhvznl-163673602338.europe-west1.run.app',
+    }),
+    false,
+  );
 });
 
 test('DEV_TEST_ACCOUNT_SEEDS covers every RBAC role without exposing credentials', () => {

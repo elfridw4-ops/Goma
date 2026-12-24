@@ -15,6 +15,7 @@ import {
   Star,
   Store,
   Trash2,
+  Truck,
   Wallet,
   X,
 } from 'lucide-react';
@@ -43,6 +44,8 @@ import {
   PAYMENT_METHOD_LABELS,
   createProductFromDraft,
   formatPriceFcfa,
+  formatShopDeliverySummary,
+  resolveDeliveryRuleForShop,
   validateSellerDraft,
 } from '../../utils/marketplaceLogic';
 import { compressAndUploadProductImageWithMeta } from '../../utils/imageUpload';
@@ -74,6 +77,13 @@ interface MarketVendorViewProps {
     mobileMoneyNumber: string;
     provider: 'mtn_money' | 'moov_money';
   }) => Promise<void>;
+  onUpdateShopSettings?: (params: {
+    shopId: string;
+    deliveryFeeFcfa: number;
+    freeShippingThresholdFcfa: number | null;
+    pickupAddress?: string;
+    pickupHours?: string;
+  }) => Promise<Shop>;
 }
 
 const SEGMENTS: Exclude<MarketSegment, 'Tous'>[] = [
@@ -168,6 +178,7 @@ export function MarketVendorView({
   onArchiveProduct,
   onUpdateOrderFulfillment,
   onRequestPayout,
+  onUpdateShopSettings,
 }: MarketVendorViewProps) {
   const canAccess =
     session &&
@@ -175,7 +186,7 @@ export function MarketVendorView({
       session.role === 'admin' ||
       session.role === 'super_admin');
 
-  const [tab, setTab] = useState<'catalog' | 'orders' | 'payouts' | 'reports'>('catalog');
+  const [tab, setTab] = useState<'catalog' | 'orders' | 'payouts' | 'reports' | 'settings'>('catalog');
   const [vendorStats, setVendorStats] = useState<VendorStatsSummary | null>(null);
   const [vendorReports, setVendorReports] = useState<ConfusionReport[]>([]);
   const [replyDraftMap, setReplyDraftMap] = useState<Record<string, string>>({});
@@ -203,6 +214,13 @@ export function MarketVendorView({
   const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [customCategoryMode, setCustomCategoryMode] = useState(false);
+  const [deliveryFeeInput, setDeliveryFeeInput] = useState('1000');
+  const [freeShippingEnabled, setFreeShippingEnabled] = useState(true);
+  const [freeThresholdInput, setFreeThresholdInput] = useState('25000');
+  const [pickupAddressInput, setPickupAddressInput] = useState('');
+  const [pickupHoursInput, setPickupHoursInput] = useState('');
+  const [savingShopSettings, setSavingShopSettings] = useState(false);
+  const [shopSettingsMsg, setShopSettingsMsg] = useState<string | null>(null);
   const drawerCloseBtnRef = useRef<HTMLButtonElement>(null);
 
   const closeDrawer = useCallback(() => {
@@ -232,6 +250,24 @@ export function MarketVendorView({
       .then(setVendorReports)
       .catch(() => {});
   }, [canAccess, sellerOrders.length, payouts.length]);
+
+  useEffect(() => {
+    if (!session) return;
+    const matched =
+      shops.find((s) => s.ownerUid === session.id || s.id === session.shopId) ??
+      shops[0];
+    if (!matched) return;
+    const rule = resolveDeliveryRuleForShop(matched);
+    setDeliveryFeeInput(String(rule.baseFeeFcfa));
+    setFreeShippingEnabled(rule.freeThresholdFcfa !== null);
+    setFreeThresholdInput(String(rule.freeThresholdFcfa ?? 25000));
+    setPickupAddressInput(matched.pickupAddress || '');
+    setPickupHoursInput(matched.pickupHours || '');
+  }, [
+    session?.id,
+    session?.shopId,
+    shops,
+  ]);
 
   const isCatalogDraftDirty =
     Boolean(canAccess) &&
@@ -575,6 +611,7 @@ export function MarketVendorView({
     { id: 'orders', label: 'Commandes', count: sellerOrders.length, icon: Store },
     { id: 'payouts', label: 'Versements', count: payouts.length, icon: Wallet },
     { id: 'reports', label: 'Signalements', count: vendorReports.length, icon: AlertTriangle },
+    { id: 'settings', label: 'Livraison', count: 1, icon: Truck },
   ] as const;
 
   const activeTabLabel =
@@ -1481,6 +1518,229 @@ export function MarketVendorView({
               </div>
             ))
           )}
+        </div>
+      )}
+      {/* Tab 5: Shop Delivery Rules & Pickup Settings */}
+      {tab === 'settings' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            data-testid="vendor-delivery-settings-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!vendorShop || savingShopSettings) return;
+              const feeParsed = Number.parseInt(deliveryFeeInput, 10);
+              const thresholdParsed = Number.parseInt(freeThresholdInput, 10);
+              if (!Number.isFinite(feeParsed) || feeParsed < 0 || feeParsed > 50000) {
+                setShopSettingsMsg('Saisissez des frais valides entre 0 et 50 000 FCFA.');
+                return;
+              }
+              if (
+                freeShippingEnabled &&
+                (!Number.isFinite(thresholdParsed) || thresholdParsed < 0)
+              ) {
+                setShopSettingsMsg('Saisissez un seuil de gratuité valide en FCFA.');
+                return;
+              }
+              setSavingShopSettings(true);
+              setShopSettingsMsg(null);
+              try {
+                const payload = {
+                  shopId: vendorShop.id,
+                  deliveryFeeFcfa: feeParsed,
+                  freeShippingThresholdFcfa: freeShippingEnabled ? thresholdParsed : null,
+                  pickupAddress: pickupAddressInput.trim(),
+                  pickupHours: pickupHoursInput.trim(),
+                };
+                if (onUpdateShopSettings) {
+                  await onUpdateShopSettings(payload);
+                } else {
+                  await marketplaceService.updateVendorShopSettings(payload);
+                }
+                setShopSettingsMsg(
+                  'Paramètres de livraison enregistrés et appliqués en direct à votre boutique.',
+                );
+              } catch (err) {
+                setShopSettingsMsg(
+                  err instanceof Error
+                    ? err.message
+                    : 'Impossible d’enregistrer les paramètres pour le moment.',
+                );
+              } finally {
+                setSavingShopSettings(false);
+              }
+            }}
+            className="lg:col-span-7 rounded-card border border-border bg-bg-surface-1 p-5 sm:p-6 space-y-4 shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Truck className="w-5 h-5 text-secondary dark:text-primary shrink-0" aria-hidden="true" />
+                <div>
+                  <h2 className="font-display text-lg font-bold text-text-high">
+                    Livraison &amp; seuil de gratuité
+                  </h2>
+                  <p className="font-body text-xs text-text-medium">
+                    Définissez les frais appliqués aux acheteurs sur vos fiches produits et au panier.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const rule = resolveDeliveryRuleForShop(vendorShop ?? undefined);
+                  setDeliveryFeeInput(String(rule.baseFeeFcfa));
+                  setFreeShippingEnabled(rule.freeThresholdFcfa !== null);
+                  setFreeThresholdInput(String(rule.freeThresholdFcfa ?? 25000));
+                  setPickupAddressInput(vendorShop?.pickupAddress || '');
+                  setPickupHoursInput(vendorShop?.pickupHours || '');
+                  setShopSettingsMsg(null);
+                }}
+                className="rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer shrink-0"
+              >
+                Charger valeurs actuelles
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="shop-delivery-fee"
+                  className="block text-xs font-display font-semibold text-text-high mb-1"
+                >
+                  Frais de livraison (FCFA)
+                </label>
+                <input
+                  id="shop-delivery-fee"
+                  name="deliveryFeeFcfa"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={50000}
+                  step={100}
+                  value={deliveryFeeInput}
+                  onChange={(e) => setDeliveryFeeInput(e.target.value)}
+                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high"
+                />
+                <p className="mt-1 text-[11px] font-body text-text-medium">
+                  Appliqués sur Cotonou &amp; Abomey-Calavi (0 F pour livraison toujours gratuite).
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="shop-free-threshold"
+                  className="block text-xs font-display font-semibold text-text-high mb-1"
+                >
+                  Seuil livraison offerte (FCFA)
+                </label>
+                <input
+                  id="shop-free-threshold"
+                  name="freeShippingThresholdFcfa"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={500}
+                  disabled={!freeShippingEnabled}
+                  value={freeThresholdInput}
+                  onChange={(e) => setFreeThresholdInput(e.target.value)}
+                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high disabled:opacity-50"
+                />
+                <label className="mt-2 inline-flex items-center gap-2 text-xs font-body text-text-high cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={freeShippingEnabled}
+                    onChange={(e) => setFreeShippingEnabled(e.target.checked)}
+                    className="rounded border-border accent-primary"
+                  />
+                  <span>Offrir la livraison à partir de ce montant</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+              <div>
+                <label
+                  htmlFor="shop-pickup-address"
+                  className="block text-xs font-display font-semibold text-text-high mb-1"
+                >
+                  Adresse de retrait boutique / relais
+                </label>
+                <input
+                  id="shop-pickup-address"
+                  type="text"
+                  value={pickupAddressInput}
+                  onChange={(e) => setPickupAddressInput(e.target.value)}
+                  placeholder={vendorShop?.pickupAddress || 'Ex. Haie Vive, Rue des Ambassades'}
+                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="shop-pickup-hours"
+                  className="block text-xs font-display font-semibold text-text-high mb-1"
+                >
+                  Horaires de remise (retrait 0 F)
+                </label>
+                <input
+                  id="shop-pickup-hours"
+                  type="text"
+                  value={pickupHoursInput}
+                  onChange={(e) => setPickupHoursInput(e.target.value)}
+                  placeholder={vendorShop?.pickupHours || 'Lun–Sam · 09h00 – 19h00'}
+                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
+                />
+              </div>
+            </div>
+
+            {shopSettingsMsg && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="rounded-xl border border-primary/35 bg-primary/12 px-3.5 py-2.5 text-xs font-display font-semibold text-text-high"
+              >
+                {shopSettingsMsg}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={savingShopSettings || !vendorShop}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-[#1A120D] text-[#FBF7EF] dark:bg-primary dark:text-[#1A120D] px-5 py-2.5 text-sm font-display font-bold hover:opacity-92 disabled:opacity-55 cursor-pointer"
+            >
+              {savingShopSettings ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>Enregistrement…</span>
+                </>
+              ) : (
+                <span>Enregistrer les conditions de livraison</span>
+              )}
+            </button>
+          </form>
+
+          <aside className="lg:col-span-5 rounded-card border border-border bg-bg-surface-1 p-5 sm:p-6 space-y-3 shadow-sm">
+            <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-wider text-secondary dark:text-primary">
+              Aperçu acheteur en direct
+            </p>
+            <h3 translate="no" className="font-display text-base font-bold text-text-high">
+              {vendorShop?.name || 'Votre boutique'}
+            </h3>
+            <div className="rounded-xl border border-border bg-bg-surface-2 p-3.5 text-xs text-text-high leading-relaxed">
+              {formatShopDeliverySummary({
+                deliveryFeeFcfa: Number.isFinite(Number.parseInt(deliveryFeeInput, 10))
+                  ? Number.parseInt(deliveryFeeInput, 10)
+                  : 1000,
+                freeShippingThresholdFcfa: freeShippingEnabled
+                  ? Number.isFinite(Number.parseInt(freeThresholdInput, 10))
+                    ? Number.parseInt(freeThresholdInput, 10)
+                    : 25000
+                  : null,
+              })}
+            </div>
+            <p className="font-body text-xs text-text-medium leading-relaxed">
+              Ces conditions s’affichent automatiquement sur vos fiches produits, votre profil boutique et dans le calcul du panier client. Le retrait en point relais reste gratuit (0 F).
+            </p>
+          </aside>
         </div>
       )}
         </div>

@@ -16,6 +16,7 @@ import type {
   Shop,
 } from '../../types/marketplace';
 import { normalizeProduct } from '../../utils/catalogHelpers';
+import { formatShopDeliverySummary } from '../../utils/marketplaceLogic';
 import { ResilientImage } from '../ResilientImage';
 import { ProductCard } from './ProductCard';
 
@@ -180,7 +181,7 @@ export function MarketShopProfileView({
           />
           {shop.verified && (
             <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-[#FBF7EF]/92 px-2.5 py-1 text-[11px] font-display font-bold text-[#1A120D]">
-              <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
               <span>Boutique vérifiée</span>
             </span>
           )}
@@ -262,7 +263,7 @@ export function MarketShopProfileView({
                   Livraison &amp; garantie
                 </p>
                 <p className="font-body text-xs text-text-medium leading-snug">
-                  Cotonou &amp; Calavi · Retrait 0 F · Contrôle qualité
+                  {formatShopDeliverySummary(shop)}
                 </p>
               </div>
             </div>
@@ -270,7 +271,7 @@ export function MarketShopProfileView({
 
           {shop.verified && (
             <p className="mt-3.5 inline-flex items-center gap-1.5 text-[11px] font-body text-text-medium">
-              <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" aria-hidden="true" />
+              <ShieldCheck className="w-3.5 h-3.5 text-secondary dark:text-primary shrink-0" aria-hidden="true" />
               <span>
                 Vendeur vérifié par l’équipe Goma. Coordonnées directes protégées conformément à la loi APDP Bénin.
               </span>

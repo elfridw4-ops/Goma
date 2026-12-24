@@ -6,9 +6,7 @@ import path from 'path';
 import { buildSync as esbuildSync } from 'esbuild';
 import {defineConfig} from 'vite';
 
-export default defineConfig(({ mode }) => {
-  const isProd = mode === 'production';
-
+export default defineConfig(() => {
   return {
     plugins: [
       react(),
@@ -97,6 +95,8 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: [
             '**/*.{js,css,html,ico,png,svg,woff,woff2,webp,webmanifest}',
@@ -109,43 +109,20 @@ export default defineConfig(({ mode }) => {
           ],
           cleanupOutdatedCaches: true,
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/@/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/@/, /^\/src\//, /^\/node_modules\//],
           runtimeCaching: [
-            ...(!isProd
-              ? [
-                  {
-                    // Cache des modules ES / deps Vite en prévisualisation dev pour navigation 100 % hors ligne
-                    urlPattern:
-                      /\/(?:@[^/?#]+|src|node_modules)(?:\/.*|$)|[?&]import\b|\/firebase-applet-config\.json/i,
-                    handler: 'NetworkFirst' as const,
-                    options: {
-                      cacheName: 'goma-vite-dev-modules',
-                      networkTimeoutSeconds: 2,
-                      matchOptions: {
-                        ignoreVary: true,
-                      },
-                      expiration: {
-                        maxEntries: 500,
-                        maxAgeSeconds: 60 * 60 * 24 * 7,
-                      },
-                      cacheableResponse: {
-                        statuses: [0, 200],
-                      },
-                    },
-                  },
-                ]
-              : []),
             {
               urlPattern: /\/(?:site\.webmanifest|manifest\.json|robots\.txt)$/i,
-              handler: 'StaleWhileRevalidate',
+              handler: 'NetworkFirst',
               options: {
                 cacheName: 'goma-pwa-manifest-cache',
+                networkTimeoutSeconds: 3,
                 matchOptions: {
                   ignoreVary: true,
                 },
                 expiration: {
                   maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                  maxAgeSeconds: 60 * 60 * 24,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],

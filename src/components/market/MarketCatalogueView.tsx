@@ -702,7 +702,7 @@ export function MarketCatalogueView({
       </div>
 
       {products.length === 0 ? (
-        <div className="py-16 text-center space-y-3">
+        <div className="py-10 text-center space-y-3">
           <p className="font-display text-lg font-bold text-text-high">
             Aucune pièce ne correspond à vos critères.
           </p>

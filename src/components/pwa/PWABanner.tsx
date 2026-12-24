@@ -86,6 +86,18 @@ export function PWABanner() {
 
   const handleUpdateOrInstall = async () => {
     if (updateAvailable) {
+      if ('serviceWorker' in navigator) {
+        try {
+          const registration = await navigator.serviceWorker.getRegistration();
+          if (registration?.waiting) {
+            registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+            return;
+          }
+          await registration?.update();
+        } catch {
+          // Fallback to direct reload below
+        }
+      }
       window.location.reload();
       return;
     }

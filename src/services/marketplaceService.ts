@@ -589,6 +589,23 @@ export const marketplaceService = {
     return res.shop;
   },
 
+  async updateVendorShopSettings(params: {
+    shopId?: string;
+    deliveryFeeFcfa: number;
+    freeShippingThresholdFcfa: number | null;
+    pickupAddress?: string;
+    pickupHours?: string;
+  }): Promise<Shop> {
+    const res = await apiClient.request<{ shop: Shop }>('/api/vendor/shop', {
+      method: 'PATCH',
+      requireAuth: true,
+      body: JSON.stringify(params),
+    });
+    const shops = await fetchActiveShopsNow();
+    for (const cb of shopListeners) cb(shops);
+    return res.shop;
+  },
+
   async saveVendorProduct(
     product: Product,
     _isUpdate = false,

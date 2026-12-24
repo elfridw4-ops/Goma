@@ -199,6 +199,25 @@ export const VendorApplySchema = z.object({
   phone: z.string().trim().min(6).max(32),
 });
 
+export const UpdateVendorShopSettingsSchema = z.object({
+  shopId: z.string().trim().min(2).max(90).optional(),
+  deliveryFeeFcfa: z.coerce
+    .number()
+    .int()
+    .min(0, 'Les frais doivent être positifs ou nuls.')
+    .max(50_000, 'Maximum 50 000 FCFA.'),
+  freeShippingThresholdFcfa: z.union([
+    z.null(),
+    z.coerce
+      .number()
+      .int()
+      .min(0, 'Le seuil doit être positif ou nul.')
+      .max(5_000_000, 'Seuil trop élevé.'),
+  ]),
+  pickupAddress: z.string().trim().max(180).optional(),
+  pickupHours: z.string().trim().max(140).optional(),
+});
+
 export const PayoutRequestSchema = z.object({
   shopId: z.string().trim().min(2).max(90),
   amountFcfa: z.coerce.number().int().min(1000, 'Minimum 1 000 FCFA.').max(50_000_000),

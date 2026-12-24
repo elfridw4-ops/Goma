@@ -55,6 +55,7 @@ import {
   MarketAccountView,
   type DressingTab,
 } from './components/market/MarketAccountView';
+import { MarketBecomeSellerView } from './components/market/MarketBecomeSellerView';
 import { MarketVendorView } from './components/market/MarketVendorView';
 import { MarketAdminView } from './components/market/MarketAdminView';
 import { MarketIntroOverlay } from './components/market/MarketIntroOverlay';
@@ -104,6 +105,9 @@ function parsePathToRoute(pathname: string, search = ''): AppRoute {
   if (pathname === '/market/account') {
     return { view: 'market-account' };
   }
+  if (pathname === '/market/become-seller' || pathname === '/devenir-vendeur') {
+    return { view: 'market-become-seller' };
+  }
   if (pathname === '/market/vendor') {
     return { view: 'market-vendor' };
   }
@@ -133,6 +137,8 @@ function routeToPath(route: AppRoute): string {
       return '/market/login';
     case 'market-account':
       return '/market/account';
+    case 'market-become-seller':
+      return '/market/become-seller';
     case 'market-vendor':
       return '/market/vendor';
     case 'admin':
@@ -729,10 +735,10 @@ export default function App() {
     };
   }, [route, products]);
 
-  // Toast auto-dismiss
+  // Toast auto-dismiss (court et réactif façon app native)
   useEffect(() => {
     if (!toast || toastPaused) return;
-    const duration = toast.actionLabel ? 6500 : 4500;
+    const duration = toast.actionLabel ? 2100 : 1700;
     toastTimerRef.current = window.setTimeout(() => setToast(null), duration);
     return () => {
       if (toastTimerRef.current) {
@@ -777,7 +783,10 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
-  const cartTotals = useMemo(() => calculateCartTotals(cart), [cart]);
+  const cartTotals = useMemo(
+    () => calculateCartTotals(cart, 'Cotonou', 'delivery', shops),
+    [cart, shops],
+  );
 
   const activeUserCoords = useMemo<GeoCoordinates | null>(() => {
     if (nearDistrictId === 'gps' && gpsCoords) {
@@ -1014,6 +1023,8 @@ export default function App() {
     const redirect = route.view === 'market-login' ? route.redirectTo : undefined;
     if (redirect === 'cart') {
       navigate({ view: 'market-cart' });
+    } else if (redirect === 'become-seller') {
+      navigate({ view: 'market-become-seller' });
     } else if (redirect === 'vendor') {
       navigate({ view: 'market-vendor' });
     } else if (redirect === 'admin') {
@@ -1067,6 +1078,8 @@ export default function App() {
     const redirect = route.view === 'market-login' ? route.redirectTo : undefined;
     if (redirect === 'cart') {
       navigate({ view: 'market-cart' });
+    } else if (redirect === 'become-seller') {
+      navigate({ view: 'market-become-seller' });
     } else if (redirect === 'vendor' || (!redirect && user.role === 'vendor')) {
       navigate({ view: 'market-vendor' });
     } else if (
@@ -1225,7 +1238,7 @@ export default function App() {
     });
   };
 
-  const renderToast = (withBottomNav: boolean) =>
+  const renderToast = (position: 'top-mobile' | 'bottom-offset' | 'bottom') =>
     toast ? (
       <div
         role="status"
@@ -1236,10 +1249,12 @@ export default function App() {
         onFocus={() => setToastPaused(true)}
         onBlur={() => setToastPaused(false)}
         className={`fixed ${
-          withBottomNav
-            ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-6'
-            : 'bottom-4 md:bottom-6'
-        } right-4 z-[400] max-w-sm rounded-[var(--radius-button)] glass-surface-toast text-[#FBF7EF] px-4 py-3 text-xs sm:text-sm font-display font-semibold shadow-layer-lg flex items-center gap-3 border border-[#F2E9DA]/15`}
+          position === 'top-mobile'
+            ? 'top-[calc(4.75rem+env(safe-area-inset-top))] md:top-auto md:bottom-6'
+            : position === 'bottom-offset'
+              ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6'
+              : 'bottom-[calc(1rem+env(safe-area-inset-bottom))] md:bottom-6'
+        } right-4 left-4 sm:left-auto z-[400] max-w-sm rounded-[var(--radius-button)] glass-surface-toast text-[#FBF7EF] px-4 py-2.5 text-xs sm:text-sm font-display font-semibold shadow-layer-lg flex items-center justify-between sm:justify-start gap-3 border border-[#F2E9DA]/15`}
       >
         <span>{toast.message}</span>
         {toast.actionLabel && toast.onAction && (
@@ -1327,6 +1342,7 @@ export default function App() {
 
         {route.view !== 'admin' &&
           route.view !== 'market-vendor' &&
+          route.view !== 'market-become-seller' &&
           route.view !== 'market-login' && (
             <MarketHeader
               condition={condition}
@@ -1334,7 +1350,6 @@ export default function App() {
               wishlistCount={activeWishlist.length}
               session={session}
               activeView={route.view}
-              showInfoBanner={route.view === 'market-home'}
               onChangeCondition={(next) => {
                 setCondition(next);
                 if (route.view === 'market-catalogue') {
@@ -1661,6 +1676,7 @@ export default function App() {
           {route.view === 'market-cart' && (
             <MarketCartView
               cart={cart}
+              shops={shops}
               session={session}
               lastOrder={lastOrder}
               lastPaymentNotice={lastPaymentNotice}
@@ -1729,10 +1745,13 @@ export default function App() {
               watchedRestockProducts={watchedRestockProducts}
               restockedProductIds={restockedIds}
               wishlistIds={activeWishlist}
+              cartProductIds={cart.map((c) => c.productId)}
               dressingProfile={dressingProfile}
               initialTab={accountInitialTab}
               onToggleWishlist={handleToggleWishlist}
               onToggleRestockAlert={handleToggleRestockAlert}
+              onAddToCart={handleAddToCart}
+              onGoCart={() => navigate({ view: 'market-cart' })}
               onUpdateDressingProfile={handleUpdateDressingProfile}
               onGoLogin={() => navigate({ view: 'market-login', redirectTo: 'account' })}
               onSignOut={async () => {
@@ -1749,6 +1768,7 @@ export default function App() {
                 navigate({ view: 'market-catalogue', filter: 'all' });
               }}
               onGoVendor={() => navigate({ view: 'market-vendor' })}
+              onGoBecomeSeller={() => navigate({ view: 'market-become-seller' })}
               onGoAdmin={() => navigate({ view: 'admin' })}
               onUpdateProfile={async (profile) => {
                 if (!session) return;
@@ -1788,6 +1808,25 @@ export default function App() {
             />
           )}
 
+          {route.view === 'market-become-seller' && (
+            <MarketBecomeSellerView
+              session={session}
+              shops={shops}
+              onBack={() => navigate({ view: 'market-account' })}
+              onGoLogin={() =>
+                navigate({ view: 'market-login', redirectTo: 'become-seller' })
+              }
+              onGoVendor={() => navigate({ view: 'market-vendor' })}
+              onApplyVendor={async (params) => {
+                if (!session) throw new Error('Connexion requise.');
+                return marketplaceService.applyForVendorShop({
+                  session,
+                  ...params,
+                });
+              }}
+            />
+          )}
+
           {route.view === 'market-vendor' && (
             <MarketVendorView
               session={session}
@@ -1824,6 +1863,14 @@ export default function App() {
                   ...params,
                 });
               }}
+              onUpdateShopSettings={async (params) => {
+                const updated =
+                  await marketplaceService.updateVendorShopSettings(params);
+                showToast({
+                  message: `Conditions de livraison mises à jour pour ${updated.name}`,
+                });
+                return updated;
+              }}
             />
           )}
 
@@ -1855,9 +1902,12 @@ export default function App() {
           />
         )}
 
-        {/* Mobile fixed 4-tab bottom bar (masqué sur fiche produit, login plein écran, vendeur et admin) */}
-        {route.view !== 'market-product' &&
+        {/* Mobile fixed 4-tab bottom bar (masqué sur panier, dressing/compte, fiche produit, login, vendeur et admin) */}
+        {route.view !== 'market-cart' &&
+          route.view !== 'market-account' &&
+          route.view !== 'market-product' &&
           route.view !== 'market-vendor' &&
+          route.view !== 'market-become-seller' &&
           route.view !== 'admin' &&
           route.view !== 'market-login' && (
             <MarketBottomNav
@@ -1898,20 +1948,27 @@ export default function App() {
       {/* Non-intrusive offline connectivity status & PWA update/install banner */}
       <OfflineIndicator
         hasBottomNav={
+          route.view !== 'market-cart' &&
+          route.view !== 'market-account' &&
           route.view !== 'market-product' &&
           route.view !== 'market-vendor' &&
+          route.view !== 'market-become-seller' &&
           route.view !== 'admin' &&
           route.view !== 'market-login'
         }
       />
       <PWABanner />
 
-      {/* Toast notification */}
+      {/* Toast notification — évite tout recouvrement avec barre basse mobile, dock favoris ou CTA produit */}
       {renderToast(
-        route.view !== 'market-product' &&
-          route.view !== 'market-vendor' &&
-          route.view !== 'admin' &&
-          route.view !== 'market-login',
+        route.view === 'market-account' || route.view === 'market-product'
+          ? 'top-mobile'
+          : route.view === 'market-home' ||
+              route.view === 'market-catalogue' ||
+              route.view === 'market-bestsellers' ||
+              route.view === 'market-shop'
+            ? 'bottom-offset'
+            : 'bottom',
       )}
     </div>
   );

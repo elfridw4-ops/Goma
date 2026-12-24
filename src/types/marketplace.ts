@@ -12,9 +12,10 @@ export type AppRoute =
   | { view: 'market-cart' }
   | {
       view: 'market-login';
-      redirectTo?: 'cart' | 'account' | 'vendor' | 'admin';
+      redirectTo?: 'cart' | 'account' | 'vendor' | 'admin' | 'become-seller';
     }
   | { view: 'market-account' }
+  | { view: 'market-become-seller' }
   | { view: 'market-vendor' }
   | { view: 'admin' };
 
@@ -164,6 +165,11 @@ export interface ProductReview {
   createdAt?: string;
 }
 
+export interface DeliveryRuleConfig {
+  deliveryFeeFcfa?: number | null;
+  freeShippingThresholdFcfa?: number | null;
+}
+
 export interface Shop {
   id: string;
   ownerUid?: string;
@@ -180,6 +186,8 @@ export interface Shop {
   lng?: number;
   pickupAddress?: string;
   pickupHours?: string;
+  deliveryFeeFcfa?: number | null;
+  freeShippingThresholdFcfa?: number | null;
   createdAt?: string;
   updatedAt?: string;
 }

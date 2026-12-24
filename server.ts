@@ -95,6 +95,12 @@ async function startServer() {
     }),
   );
 
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+  });
+
   const allowedOrigins = new Set<string>([
     ...serverEnv.allowedCorsOrigins,
     ...(serverEnv.APP_URL && !serverEnv.APP_URL.startsWith('MY_')
@@ -557,15 +563,23 @@ async function startServer() {
 
   const setMediaCacheHeaders = (res: express.Response, filePath: string) => {
     const normalized = filePath.replace(/\\/g, '/');
-    if (normalized.endsWith('/sw.js') || normalized.endsWith('/dev-sw.js')) {
-      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    if (
+      normalized.endsWith('/sw.js') ||
+      normalized.endsWith('/dev-sw.js') ||
+      /\/workbox-[^/]+\.js$/i.test(normalized)
+    ) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+      res.setHeader('Pragma', 'no-cache');
       res.setHeader('Service-Worker-Allowed', '/');
     } else if (
+      normalized.endsWith('/index.html') ||
       normalized.endsWith('.webmanifest') ||
       normalized.endsWith('/manifest.json')
     ) {
-      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      if (!normalized.endsWith('/index.html')) {
+        res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+      }
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate, max-age=0');
     } else if (
       normalized.includes('/optimized/images/') ||
       normalized.includes('/uploads/products/') ||
@@ -667,7 +681,12 @@ async function startServer() {
         const finalHtml = injectOgIntoHtml(transformed, meta, baseUrl);
         res
           .status(200)
-          .set({ 'Content-Type': 'text/html; charset=utf-8' })
+          .set({
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0',
+            Pragma: 'no-cache',
+            Expires: '0',
+          })
           .end(finalHtml);
       } catch (err) {
         next(err);
@@ -691,7 +710,12 @@ async function startServer() {
       const finalHtml = injectOgIntoHtml(rawHtml, meta, baseUrl);
       res
         .status(200)
-        .set({ 'Content-Type': 'text/html; charset=utf-8' })
+        .set({
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0',
+          Pragma: 'no-cache',
+          Expires: '0',
+        })
         .send(finalHtml);
     });
   }

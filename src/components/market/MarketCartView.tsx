@@ -25,6 +25,7 @@ import type {
   DeliveryMode,
   OrderConfirmation,
   PaymentMethod,
+  Shop,
   UserSession,
 } from '../../types/marketplace';
 import {
@@ -53,6 +54,7 @@ export interface CompleteOrderResult {
 
 interface MarketCartViewProps {
   cart: CartItem[];
+  shops?: Shop[];
   session: UserSession | null;
   lastOrder: OrderConfirmation | null;
   lastPaymentNotice?: { redirectUrl?: string; note?: string } | null;
@@ -74,6 +76,7 @@ const PAYMENT_OPTIONS: PaymentMethod[] = [
 
 export function MarketCartView({
   cart,
+  shops = [],
   session,
   lastOrder,
   lastPaymentNotice,
@@ -139,7 +142,7 @@ export function MarketCartView({
       form.address.trim() !== (session?.address || ''));
   useUnsavedChangesWarning(isCheckoutDirty);
 
-  const totals = calculateCartTotals(cart, form.city, form.deliveryMode);
+  const totals = calculateCartTotals(cart, form.city, form.deliveryMode, shops);
   const activeStep = lastOrder ? 3 : checkoutOpen ? 2 : 1;
 
   const handleModeChange = (mode: DeliveryMode) => {
@@ -731,9 +734,10 @@ export function MarketCartView({
                   </div>
 
                   {form.deliveryMode === 'delivery' &&
+                    totals.appliedFreeShippingThresholdFcfa !== null &&
                     totals.freeShippingRemainingFcfa > 0 && (
                       <p className="font-body text-[11px] text-secondary dark:text-primary">
-                        Ajoutez {formatPriceFcfa(totals.freeShippingRemainingFcfa)} pour la livraison offerte dès 25 000 F (Cotonou/Calavi).
+                        Ajoutez {formatPriceFcfa(totals.freeShippingRemainingFcfa)} pour la livraison offerte par la boutique (dès {formatPriceFcfa(totals.appliedFreeShippingThresholdFcfa)} sur Cotonou/Calavi).
                       </p>
                     )}
                 </div>

@@ -169,11 +169,11 @@ export function MarketLoginView({
   };
 
   return (
-    <div className="relative min-h-[100dvh] flex flex-col justify-between lg:justify-center lg:bg-bg-canvas overflow-x-hidden">
-      {/* Fond photo plein écran sur mobile */}
+    <div className="relative min-h-[100dvh] flex flex-col justify-between lg:justify-center bg-bg-surface-1 lg:bg-bg-canvas overflow-x-hidden">
+      {/* Fond photo en tête d'écran sur mobile (ne dépasse jamais sous le panneau) */}
       <div
         aria-hidden="true"
-        className="lg:hidden fixed inset-0 z-0 bg-[#1A120D]"
+        className="lg:hidden absolute inset-x-0 top-0 h-[44vh] max-h-[340px] z-0 bg-[#1A120D] overflow-hidden"
       >
         <ResilientImage
           src={AUTH_LOOKBOOK_IMAGE}
@@ -182,13 +182,13 @@ export function MarketLoginView({
           sizes="100vw"
           className="w-full h-full object-cover object-[50%_20%]"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#1A120D]/55 via-[#1A120D]/42 to-[#1A120D]/88" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#1A120D]/55 via-[#1A120D]/38 to-[#1A120D]/90" />
       </div>
 
       {/* En-tête minimal mobile au-dessus de l'image plein écran */}
-      <div className="lg:hidden relative z-10 flex items-center justify-between gap-3 px-5 pt-4 pb-2">
+      <div className="lg:hidden relative z-10 flex items-center justify-between gap-3 px-4 pt-3 pb-1">
         <div className="inline-flex items-center gap-2 text-[#FBF7EF]">
-          <GomaMarkIcon className="w-6 h-6 shrink-0" />
+          <GomaMarkIcon className="w-5 h-5 shrink-0" />
           <span
             translate="no"
             className="font-display text-base font-bold tracking-tight"
@@ -199,7 +199,7 @@ export function MarketLoginView({
         <button
           type="button"
           onClick={onContinueWithoutAccount}
-          className="inline-flex items-center gap-1.5 min-h-[40px] rounded-full bg-[#1A120D]/55 backdrop-blur-md border border-[#FBF7EF]/20 px-3.5 py-1.5 text-xs font-display font-semibold text-[#FBF7EF] hover:bg-[#1A120D]/75 cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[34px] rounded-full bg-[#1A120D]/55 backdrop-blur-md border border-[#FBF7EF]/20 px-3 py-1 text-xs font-display font-semibold text-[#FBF7EF] hover:bg-[#1A120D]/75 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Boutique</span>
@@ -207,18 +207,18 @@ export function MarketLoginView({
       </div>
 
       {/* Accroche compacte mobile sur le lookbook */}
-      <div className="lg:hidden relative z-10 px-5 pt-8 pb-5 mt-auto text-[#FBF7EF] space-y-1">
-        <h1 className="font-display text-[1.65rem] font-bold leading-[1.12] [text-wrap:balance]">
+      <div className="lg:hidden relative z-10 px-4 pt-3 pb-3 text-[#FBF7EF] space-y-0.5">
+        <h1 className="font-display text-[1.35rem] font-bold leading-[1.15] [text-wrap:balance]">
           Retrouvez votre dressing <span translate="no">Goma</span>
         </h1>
-        <p className="font-body text-sm text-[#F2E9DA]/90">
+        <p className="font-body text-xs text-[#F2E9DA]/90">
           Favoris, tailles enregistrées et suivi de commandes.
         </p>
       </div>
 
-      {/* Conteneur principal : bottom sheet mobile / split éditorial desktop */}
-      <div className="relative z-10 w-full lg:mx-auto lg:max-w-[1080px] lg:px-6 lg:py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-t-[28px] lg:rounded-3xl overflow-hidden lg:border lg:border-border bg-bg-surface-1 shadow-[0_-16px_48px_-16px_rgba(26,18,13,0.45)] lg:shadow-lg items-stretch">
+      {/* Conteneur principal : bottom sheet mobile sans scroll / split éditorial desktop */}
+      <div className="relative z-10 w-full flex-1 flex flex-col lg:flex-none lg:mx-auto lg:max-w-[1080px] lg:px-6 lg:py-10">
+        <div className="flex-1 lg:flex-none grid grid-cols-1 lg:grid-cols-12 rounded-t-[24px] lg:rounded-3xl overflow-hidden lg:border lg:border-border bg-bg-surface-1 shadow-[0_-16px_48px_-16px_rgba(26,18,13,0.45)] lg:shadow-lg items-stretch">
           {/* Panneau éditorial photo desktop */}
           <div className="hidden lg:flex lg:col-span-5 relative lg:min-h-[640px] bg-[#1A120D] overflow-hidden flex-col justify-between p-9 text-[#FBF7EF]">
             <ResilientImage
@@ -273,8 +273,8 @@ export function MarketLoginView({
           </div>
 
           {/* Panneau formulaire */}
-          <div className="lg:col-span-7 px-5 pt-6 pb-8 sm:p-9 lg:p-11 flex flex-col justify-center bg-bg-surface-1">
-            <div className="mx-auto w-full max-w-md space-y-4">
+          <div className="lg:col-span-7 px-4 pt-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:p-9 lg:p-11 flex-1 flex flex-col justify-between lg:justify-center bg-bg-surface-1">
+            <div className="mx-auto w-full max-w-md space-y-2.5 lg:space-y-4">
               {/* Retour desktop */}
               <div className="hidden lg:flex items-center justify-between gap-2 pb-1">
                 <button
@@ -287,7 +287,7 @@ export function MarketLoginView({
                 </button>
               </div>
 
-              {/* Titre desktop (sur mobile déjà affiché sur la photo pour gagner de la hauteur) */}
+              {/* Titre desktop */}
               <div className="hidden lg:block space-y-1">
                 <h1 className="font-display text-3xl font-bold text-text-high leading-tight">
                   Connexion
@@ -300,7 +300,7 @@ export function MarketLoginView({
               {pendingGuestFavoritesCount > 0 && (
                 <div
                   data-testid="pending-favorites-sync-notice"
-                  className="rounded-xl border border-primary/40 bg-bg-surface-2 px-3.5 py-2.5 text-xs font-body text-text-high"
+                  className="rounded-xl border border-primary/40 bg-bg-surface-2 px-3 py-1.5 text-xs font-body text-text-high"
                 >
                   <strong>
                     {pendingGuestFavoritesCount}{' '}
@@ -316,7 +316,7 @@ export function MarketLoginView({
               <div
                 role="tablist"
                 aria-label="Mode d’authentification"
-                className="grid grid-cols-2 rounded-xl border border-border bg-bg-surface-2 p-1 gap-1"
+                className="grid grid-cols-2 rounded-xl border border-border bg-bg-surface-2 p-0.5 lg:p-1 gap-1"
               >
                 <button
                   type="button"
@@ -326,7 +326,7 @@ export function MarketLoginView({
                     setAuthTab('login');
                     setErrorMessage(null);
                   }}
-                  className={`min-h-[40px] rounded-lg px-3 py-2 text-xs font-display font-bold transition-[background-color,color] duration-150 cursor-pointer ${
+                  className={`min-h-[36px] lg:min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-display font-bold transition-[background-color,color] duration-150 cursor-pointer ${
                     authTab === 'login'
                       ? 'bg-[#1A120D] text-[#FBF7EF] dark:bg-primary dark:text-[#1A120D] shadow-xs'
                       : 'text-text-medium hover:text-text-high'
@@ -342,7 +342,7 @@ export function MarketLoginView({
                     setAuthTab('register');
                     setErrorMessage(null);
                   }}
-                  className={`min-h-[40px] rounded-lg px-3 py-2 text-xs font-display font-bold transition-[background-color,color] duration-150 cursor-pointer ${
+                  className={`min-h-[36px] lg:min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-display font-bold transition-[background-color,color] duration-150 cursor-pointer ${
                     authTab === 'register'
                       ? 'bg-[#1A120D] text-[#FBF7EF] dark:bg-primary dark:text-[#1A120D] shadow-xs'
                       : 'text-text-medium hover:text-text-high'
@@ -356,37 +356,62 @@ export function MarketLoginView({
                 <div
                   role="alert"
                   aria-live="polite"
-                  className="rounded-xl border border-error/35 bg-error/10 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-error"
+                  className="rounded-xl border border-error/35 bg-error/10 px-3 py-2 flex items-start gap-2 text-xs text-error"
                 >
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>{errorMessage}</span>
                 </div>
               )}
 
-              <form onSubmit={handleEmailSubmit} noValidate className="space-y-3">
+              <form onSubmit={handleEmailSubmit} noValidate className="space-y-2 lg:space-y-3">
                 {authTab === 'register' && (
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="login-fullname"
-                      className="block font-display text-xs font-semibold text-text-high"
-                    >
-                      Nom complet
-                    </label>
-                    <div className="relative">
-                      <User
-                        className="w-4 h-4 text-text-medium absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                        aria-hidden="true"
-                      />
-                      <input
-                        id="login-fullname"
-                        name="fullName"
-                        type="text"
-                        autoComplete="name"
-                        placeholder="Ex. Adjoua Kouassi"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        className="w-full min-h-[44px] rounded-xl border border-border bg-bg-surface-2 pl-10 pr-3.5 py-2.5 text-base sm:text-sm font-body text-text-high placeholder:text-text-low focus-visible:outline-none focus-visible:border-primary"
-                      />
+                  <div className="grid grid-cols-12 gap-2">
+                    <div className="col-span-7 space-y-1">
+                      <label
+                        htmlFor="login-fullname"
+                        className="block font-display text-[11px] lg:text-xs font-semibold text-text-high"
+                      >
+                        Nom complet
+                      </label>
+                      <div className="relative">
+                        <User
+                          className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-text-medium absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="login-fullname"
+                          name="fullName"
+                          type="text"
+                          autoComplete="name"
+                          placeholder="Adjoua Kouassi"
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          className="w-full min-h-[40px] lg:min-h-[44px] rounded-xl border border-border bg-bg-surface-2 pl-9 pr-2.5 py-1.5 lg:py-2.5 text-sm font-body text-text-high placeholder:text-text-low focus-visible:outline-none focus-visible:border-primary"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="col-span-5 space-y-1">
+                      <label
+                        htmlFor="login-city"
+                        className="block font-display text-[11px] lg:text-xs font-semibold text-text-high"
+                      >
+                        Ville
+                      </label>
+                      <select
+                        id="login-city"
+                        name="city"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        className="w-full min-h-[40px] lg:min-h-[44px] rounded-xl border border-border bg-bg-surface-2 px-2.5 py-1.5 lg:py-2.5 text-sm font-body text-text-high focus-visible:outline-none focus-visible:border-primary"
+                      >
+                        <option value="Cotonou">Cotonou</option>
+                        <option value="Abomey-Calavi">Abomey-Calavi</option>
+                        <option value="Porto-Novo">Porto-Novo</option>
+                        <option value="Ouidah">Ouidah</option>
+                        <option value="Parakou">Parakou</option>
+                        <option value="Sèmè-Kpodji">Sèmè-Kpodji</option>
+                      </select>
                     </div>
                   </div>
                 )}
@@ -394,7 +419,7 @@ export function MarketLoginView({
                 <div className="space-y-1">
                   <label
                     htmlFor="login-email"
-                    className="block font-display text-xs font-semibold text-text-high"
+                    className="block font-display text-[11px] lg:text-xs font-semibold text-text-high"
                   >
                     Adresse e-mail
                   </label>
@@ -413,7 +438,7 @@ export function MarketLoginView({
                       placeholder="nom@exemple.bj"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl border border-border bg-bg-surface-2 pl-10 pr-3.5 py-2.5 text-base sm:text-sm font-body text-text-high placeholder:text-text-low focus-visible:outline-none focus-visible:border-primary"
+                      className="w-full min-h-[40px] lg:min-h-[44px] rounded-xl border border-border bg-bg-surface-2 pl-10 pr-3.5 py-1.5 lg:py-2.5 text-sm font-body text-text-high placeholder:text-text-low focus-visible:outline-none focus-visible:border-primary"
                     />
                   </div>
                 </div>
@@ -421,7 +446,7 @@ export function MarketLoginView({
                 <div className="space-y-1">
                   <label
                     htmlFor="login-password"
-                    className="block font-display text-xs font-semibold text-text-high"
+                    className="block font-display text-[11px] lg:text-xs font-semibold text-text-high"
                   >
                     Mot de passe
                   </label>
@@ -444,37 +469,12 @@ export function MarketLoginView({
                       }
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl border border-border bg-bg-surface-2 pl-10 pr-3.5 py-2.5 text-base sm:text-sm font-body text-text-high placeholder:text-text-low focus-visible:outline-none focus-visible:border-primary"
+                      className="w-full min-h-[40px] lg:min-h-[44px] rounded-xl border border-border bg-bg-surface-2 pl-10 pr-3.5 py-1.5 lg:py-2.5 text-sm font-body text-text-high placeholder:text-text-low focus-visible:outline-none focus-visible:border-primary"
                     />
                   </div>
                 </div>
 
-                {authTab === 'register' && (
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="login-city"
-                      className="block font-display text-xs font-semibold text-text-high"
-                    >
-                      Ville
-                    </label>
-                    <select
-                      id="login-city"
-                      name="city"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl border border-border bg-bg-surface-2 px-3.5 py-2.5 text-base sm:text-sm font-body text-text-high focus-visible:outline-none focus-visible:border-primary"
-                    >
-                      <option value="Cotonou">Cotonou</option>
-                      <option value="Abomey-Calavi">Abomey-Calavi</option>
-                      <option value="Porto-Novo">Porto-Novo</option>
-                      <option value="Ouidah">Ouidah</option>
-                      <option value="Parakou">Parakou</option>
-                      <option value="Sèmè-Kpodji">Sèmè-Kpodji</option>
-                    </select>
-                  </div>
-                )}
-
-                <label className="inline-flex items-center gap-2.5 min-h-[38px] text-xs text-text-medium cursor-pointer">
+                <label className="inline-flex items-center gap-2 min-h-[28px] lg:min-h-[34px] text-xs text-text-medium cursor-pointer">
                   <input
                     name="rememberMe"
                     type="checkbox"
@@ -489,7 +489,7 @@ export function MarketLoginView({
                   type="submit"
                   disabled={isBusy}
                   aria-busy={loadingMode === 'email'}
-                  className="w-full min-h-[48px] rounded-full bg-primary px-5 py-3 text-sm font-display font-bold text-[#1A120D] hover:bg-accent active:scale-[0.98] disabled:opacity-60 transition-[background-color,transform] duration-150 flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                  className="w-full min-h-[42px] lg:min-h-[48px] rounded-full bg-primary px-5 py-2 lg:py-3 text-sm font-display font-bold text-[#1A120D] hover:bg-accent active:scale-[0.98] disabled:opacity-60 transition-[background-color,transform] duration-150 flex items-center justify-center gap-2 shadow-sm cursor-pointer"
                 >
                   {loadingMode === 'email' && (
                     <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -510,7 +510,7 @@ export function MarketLoginView({
                 <>
                   <div className="relative flex items-center py-0.5">
                     <div className="flex-grow border-t border-border" />
-                    <span className="shrink mx-3 text-xs text-text-low">ou</span>
+                    <span className="shrink mx-3 text-[11px] text-text-low">ou</span>
                     <div className="flex-grow border-t border-border" />
                   </div>
 
@@ -519,7 +519,7 @@ export function MarketLoginView({
                     disabled={isBusy}
                     aria-busy={loadingMode === 'google'}
                     onClick={handleGoogleClick}
-                    className="w-full min-h-[46px] rounded-full border border-border bg-bg-surface-2 px-4 py-2.5 text-sm font-display font-semibold text-text-high hover:border-primary hover:bg-bg-surface-1 active:scale-[0.98] disabled:opacity-60 transition-[background-color,border-color,transform] duration-150 flex items-center justify-center gap-2.5 cursor-pointer"
+                    className="w-full min-h-[40px] lg:min-h-[46px] rounded-full border border-border bg-bg-surface-2 px-4 py-2 text-xs lg:text-sm font-display font-semibold text-text-high hover:border-primary hover:bg-bg-surface-1 active:scale-[0.98] disabled:opacity-60 transition-[background-color,border-color,transform] duration-150 flex items-center justify-center gap-2.5 cursor-pointer"
                   >
                     {loadingMode === 'google' ? (
                       <Loader2 className="w-4 h-4 animate-spin text-secondary" aria-hidden="true" />
@@ -535,20 +535,20 @@ export function MarketLoginView({
                 </>
               )}
 
-              {devAccounts.length > 0 && onDevTestLogin && (
+              {authTab === 'login' && devAccounts.length > 0 && onDevTestLogin && (
                 <section
                   aria-label="Comptes de test aperçu développement"
-                  className="rounded-2xl border border-border bg-bg-surface-2 p-3.5 space-y-2"
+                  className="rounded-2xl border border-border bg-bg-surface-2 p-2.5 lg:p-3.5 space-y-1.5 lg:space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-display text-xs font-bold text-text-high">
+                    <p className="font-display text-[11px] lg:text-xs font-bold text-text-high">
                       Comptes de test · Aperçu dev
                     </p>
-                    <span className="font-mono-tabular text-[11px] text-text-low">
+                    <span className="font-mono-tabular text-[10px] lg:text-[11px] text-text-low">
                       RBAC
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="flex flex-wrap sm:grid sm:grid-cols-2 gap-1.5">
                     {devAccounts.map((acc) => {
                       const isLoadingThis = loadingMode === `dev:${acc.id}`;
                       return (
@@ -557,14 +557,15 @@ export function MarketLoginView({
                           type="button"
                           disabled={isBusy}
                           aria-busy={isLoadingThis}
+                          title={`${acc.roleLabel} — ${acc.email}`}
                           onClick={() => void handleDevAccountClick(acc.id)}
-                          className="min-h-[40px] rounded-xl border border-border bg-bg-surface-1 px-2.5 py-1.5 text-left hover:border-primary/70 active:scale-[0.98] disabled:opacity-60 transition-[border-color,transform] cursor-pointer flex items-center justify-between gap-1.5"
+                          className="min-h-[32px] sm:min-h-[40px] rounded-lg sm:rounded-xl border border-border bg-bg-surface-1 px-2.5 py-1 sm:py-1.5 text-left hover:border-primary/70 active:scale-[0.98] disabled:opacity-60 transition-[border-color,transform] cursor-pointer inline-flex items-center justify-between gap-1.5"
                         >
                           <div className="min-w-0">
                             <p className="font-display text-[11px] font-bold text-text-high truncate">
                               {acc.roleLabel}
                             </p>
-                            <p className="font-mono-tabular text-[10px] text-text-medium truncate">
+                            <p className="hidden sm:block font-mono-tabular text-[10px] text-text-medium truncate">
                               {acc.email}
                             </p>
                           </div>
@@ -581,7 +582,7 @@ export function MarketLoginView({
                 </section>
               )}
 
-              <div className="flex items-center justify-between gap-3 pt-2 border-t border-border text-xs text-text-medium">
+              <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-border text-[11px] lg:text-xs text-text-medium">
                 <span>Données protégées (APDP · Bénin)</span>
                 <button
                   type="button"

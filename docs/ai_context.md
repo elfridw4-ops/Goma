@@ -1,6 +1,6 @@
 # Contexte IA & Choix Produit — Goma — Delano Collection
 
-**Dernière mise à jour :** 23/11/2026
+**Dernière mise à jour :** 24/12/2026
 
 ---
 
@@ -26,14 +26,18 @@ L'assistant IA de Goma (`api/assistant.ts` et `server.ts`, route `POST /api/assi
 - **Règle d'immuabilité modèle** : Le nom de modèle `'gemini-4-hydrogen'` est protégé par le protocole projet (`.agents/PROTOCOLES/P-BLOQUANTS.md §MODEL`) et ne doit jamais être remplacé sans instruction explicite de l'utilisateur.
 - **Sécurité** : Exécution strictement côté serveur (`GEMINI_API_KEY` lu via `process.env`, jamais exposé au client sous `VITE_*`).
 
+- **Statut V1** : L'assistant IA public a été retiré en V1 (`/market/assistant` redirige vers `/market`, `POST /api/assistant` répond `410 Gone`, cf. ADR-007). La référence historique à `gemini-4-hydrogen` reste documentée ci-dessous sans activation active en production.
+
 ---
 
 ## Choix UX
 
-- **Accès Favoris sans friction** : Un visiteur non connecté peut sauvegarder des favoris localement et consulter son espace `/market/account#account-wishlist-heading` depuis le cœur du header et le bouton `Compte` de la barre mobile, avant d'être invité à se connecter via Google pour synchroniser et passer commande.
+- **Accès Favoris galerie visuelle** : Un visiteur non connecté ou connecté sauvegarde ses favoris et consulte l'onglet Favoris dans `/market/account` sous forme de galerie éditoriale 2 colonnes (`aspect-[3/4]`, puces filtrables `Tout / Frip / Neuf` et catégories retirables `×`, bouton cœur, ajout panier instantané `+` / `✓`, et dock flottant sombre avec total FCFA + CTA panier).
+- **Apparence native plein écran & footer contextuel** : Application PWA `fullscreen` (Warm Obsidian / Argile & Moutarde) masquant automatiquement la barre de navigation inférieure sur le panier, les favoris, le compte et la connexion, avec écran de connexion tenant sans scroll sur mobile.
 - **Distinction claire Neuf vs Friperie** : Un toggle global `Neuf / Frip` et des badges explicites précisent qu'un article de friperie est une pièce unique (`1 seul`, quantité panier bloquée à 1) tandis qu'un article neuf gère un stock multi-unités.
 - **Zéro donnée fictive dans les classements** : L'écran *Meilleures ventes* (`/market/meilleures-ventes`) calcule les ventes réelles depuis les commandes payées/confirmées. En l'absence de commandes sur la période, un état vide professionnel sans données simulées s'affiche.
-- **Livraison & Retrait transparents** : Forfait `1 000 F` à Cotonou/Calavi sous `25 000 F` (offert dès `25 000 F`), et option **Retrait en boutique (0 F)** dès le panier.
+- **Livraison & Retrait par vendeur** : Suppression du bandeau global persistant (`Livraison offerte dès 25 000 F`) ; chaque vendeur configure librement son forfait de livraison et son seuil éventuel de gratuité dans son espace boutique (`PATCH /api/vendor/shop`), et le retrait en boutique reste à `0 F` (masquant l'étape de paiement en ligne au panier).
+- **Navigation profil adaptée au rôle & pages dédiées** : L'espace `/market/account` masque les onglets purement acheteurs (favoris, fidélité, commandes) pour les rôles purement administratifs, chaque boutique dispose d'une vitrine publique `/market/shop/:shopId`, l'onboarding vendeur possède une page dédiée `/market/become-seller`, et le support/légal s'ouvre dans un tiroir épuré.
 
 ---
 
