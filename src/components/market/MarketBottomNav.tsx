@@ -34,7 +34,8 @@ export function MarketBottomNav({
       icon: LayoutGrid,
       active:
         activeView === 'market-catalogue' ||
-        activeView === 'market-bestsellers',
+        activeView === 'market-bestsellers' ||
+        activeView === 'market-shop',
       onClick: onGoCatalogue,
       badge: 0,
     },

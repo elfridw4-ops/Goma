@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
+  ArrowLeft,
   CheckCircle2,
   Database,
   EyeOff,
@@ -122,13 +123,22 @@ export function MarketAdminView({
           <p className="font-body text-sm text-text-medium">
             Connectez-vous avec un compte administrateur autorisé pour accéder à la supervision de la plateforme.
           </p>
-          <button
-            type="button"
-            onClick={onGoLogin}
-            className="rounded-button bg-text-high px-5 py-3 text-sm font-display font-bold text-bg-surface-1 hover:opacity-90 cursor-pointer"
-          >
-            Se connecter
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={onGoLogin}
+              className="rounded-xl bg-text-high px-5 py-3 text-sm font-display font-bold text-bg-surface-1 hover:opacity-90 cursor-pointer"
+            >
+              Se connecter
+            </button>
+            <button
+              type="button"
+              onClick={onGoMarketHome}
+              className="rounded-xl border border-border bg-bg-surface-2 px-5 py-3 text-sm font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
+            >
+              Retour à la boutique
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -214,39 +224,35 @@ export function MarketAdminView({
   };
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-10 pb-24 md:pb-14">
-      <div className="lg:flex lg:items-start lg:gap-7">
-        {/* Warm Obsidian Executive Sidebar (Admin_2.jpg layout in Goma brand system) */}
-        <aside
-          aria-label="Navigation administration"
-          className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 rounded-2xl border border-[#3B2B22] bg-[#1A120D] text-[#FBF7EF] p-4 space-y-5 shadow-lg lg:sticky lg:top-24"
-        >
-          <div className="border-b border-[#F2E9DA]/12 pb-4 space-y-1.5 px-1">
-            <div className="flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-[#C08A2E] text-[#1A120D] font-display text-xs font-black flex items-center justify-center shrink-0">
+    <div className="min-h-screen bg-bg-canvas lg:flex">
+      {/* Rail latéral exécutif plein hauteur (Admin_2.jpg dans la palette Warm Obsidian / Moutarde de Goma) */}
+      <aside
+        aria-label="Navigation administration"
+        className="hidden lg:flex lg:flex-col lg:w-64 xl:w-[272px] lg:min-h-screen lg:sticky lg:top-0 lg:self-start shrink-0 bg-[#1A120D] text-[#FBF7EF] border-r border-[#3B2B22] justify-between"
+      >
+        <div className="p-4 space-y-6 overflow-y-auto">
+          <div className="px-2 pt-1 pb-4 border-b border-[#F2E9DA]/12 space-y-3">
+            <div className="flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-xl bg-[#C08A2E] text-[#1A120D] font-display text-sm font-black flex items-center justify-center shrink-0">
                 G
               </span>
-              <span className="font-display text-sm font-bold tracking-tight text-[#FBF7EF]">
-                <span translate="no">Goma</span> Admin
-              </span>
+              <div className="min-w-0">
+                <p className="font-display text-sm font-bold tracking-tight text-[#FBF7EF] truncate">
+                  <span translate="no">Goma</span> Admin
+                </p>
+                <p className="text-[11px] text-[#D4A574] truncate">
+                  {isSuperAdmin
+                    ? 'Super Admin · Niv. 0'
+                    : `Admin · Niv. ${session.permissionLevel ?? 2}`}
+                </p>
+              </div>
             </div>
-            <p className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.14em] text-[#D4A574] pt-1">
-              {isSuperAdmin
-                ? 'Super Admin · Niv. 0'
-                : `Admin · Niv. ${session.permissionLevel ?? 2}`}
-            </p>
-            <p className="font-display text-sm font-bold text-[#FBF7EF] truncate">
-              {session.fullName}
-            </p>
-            <p className="font-mono-tabular text-[11px] text-[#F2E9DA]/70 truncate">
-              {session.email}
-            </p>
           </div>
 
-          <nav role="tablist" aria-label="Sections administration bureau" className="space-y-4">
+          <nav role="tablist" aria-label="Sections administration bureau" className="space-y-5">
             {adminSidebarGroups.map((group) => (
               <div key={group.title} className="space-y-1">
-                <p className="px-3 font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.16em] text-[#F2E9DA]/50">
+                <p className="px-3 text-[11px] font-display font-semibold text-[#F2E9DA]/45 mb-1.5">
                   {group.title}
                 </p>
                 {group.items.map((item) => {
@@ -262,7 +268,7 @@ export function MarketAdminView({
                         setConfirmActionKey(null);
                         setTab(item.id);
                       }}
-                      className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-display font-semibold transition-colors cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13px] font-display font-semibold transition-colors cursor-pointer ${
                         isActive
                           ? 'bg-[#C08A2E] text-[#1A120D] shadow-sm'
                           : 'text-[#F2E9DA]/80 hover:bg-[#2B211B] hover:text-[#FBF7EF]'
@@ -281,7 +287,7 @@ export function MarketAdminView({
                         <span
                           className={`font-mono-tabular text-[11px] px-1.5 py-0.5 rounded-md shrink-0 ${
                             isActive
-                              ? 'bg-[#1A120D]/20 text-[#1A120D] font-bold'
+                              ? 'bg-[#1A120D]/18 text-[#1A120D] font-bold'
                               : 'bg-[#2B211B] text-[#D4A574]'
                           }`}
                         >
@@ -294,35 +300,68 @@ export function MarketAdminView({
               </div>
             ))}
           </nav>
-        </aside>
+        </div>
 
-        <div className="flex-1 min-w-0 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-5">
-            <div>
-              <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary dark:text-primary mb-1">
-                Console {isSuperAdmin ? 'Super Admin (Niveau 0)' : `Admin (Niveau ${session.permissionLevel ?? 2})`} · {session.email}
-              </p>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high">
-                Supervision Marketplace <span translate="no">Goma</span>
-              </h1>
-            </div>
+        <div className="p-4 border-t border-[#F2E9DA]/12 space-y-3">
+          <div className="px-2 min-w-0">
+            <p className="font-display text-xs font-bold text-[#FBF7EF] truncate">
+              {session.fullName}
+            </p>
+            <p className="text-[11px] text-[#F2E9DA]/65 truncate">
+              {session.email}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onGoMarketHome}
+            className="w-full inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[#F2E9DA]/15 bg-[#2B211B]/70 text-xs font-display font-semibold text-[#F2E9DA] hover:border-[#D4A574]/60 hover:text-[#FBF7EF] transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 text-[#D4A574]" aria-hidden="true" />
+            <span>Retour à la boutique</span>
+          </button>
+        </div>
+      </aside>
 
+      {/* Colonne principale */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Barre supérieure fine bord à bord */}
+        <header className="sticky top-0 z-20 h-16 bg-bg-surface-1 border-b border-border px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              disabled={loading}
-              aria-busy={loading}
-              onClick={() => void loadOverview()}
-              className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 rounded-button border border-border bg-bg-surface-1 px-4 py-2 text-xs font-display font-semibold text-text-high hover:border-secondary self-start sm:self-auto cursor-pointer"
+              onClick={onGoMarketHome}
+              aria-label="Retour à la boutique"
+              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl border border-border bg-bg-surface-2 text-text-high hover:border-secondary shrink-0 cursor-pointer"
             >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              <span>{loading ? 'Actualisation…' : 'Actualiser'}</span>
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             </button>
+            <div className="min-w-0">
+              <h1 className="font-display text-base sm:text-lg font-bold text-text-high truncate">
+                Supervision <span translate="no">Goma</span>
+              </h1>
+              <p className="hidden sm:block text-xs text-text-medium truncate">
+                {isSuperAdmin ? 'Super Admin · Niveau 0' : `Admin · Niveau ${session.permissionLevel ?? 2}`} · {session.email}
+              </p>
+            </div>
           </div>
 
-          {/* Mobile / Tablet Tabs */}
+          <button
+            type="button"
+            disabled={loading}
+            aria-busy={loading}
+            onClick={() => void loadOverview()}
+            className="inline-flex items-center gap-2 min-h-[38px] rounded-xl border border-border bg-bg-surface-2 px-3.5 py-2 text-xs font-display font-semibold text-text-high hover:border-secondary shrink-0 cursor-pointer"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">{loading ? 'Actualisation…' : 'Actualiser'}</span>
+          </button>
+        </header>
+
+        <div className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-16 space-y-6 max-w-[1440px] w-full">
+          {/* Onglets mobiles / tablettes */}
           <div
             role="tablist"
             aria-label="Sections administration"
@@ -349,10 +388,10 @@ export function MarketAdminView({
                   setConfirmActionKey(null);
                   setTab(t.id);
                 }}
-                className={`min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-lg text-xs font-display font-semibold whitespace-nowrap cursor-pointer ${
+                className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-display font-semibold whitespace-nowrap cursor-pointer ${
                   tab === t.id
-                    ? 'bg-text-high text-bg-surface-1'
-                    : 'bg-bg-surface-2 text-text-medium hover:text-text-high'
+                    ? 'bg-[#1A120D] text-[#FBF7EF] dark:bg-primary dark:text-[#1A120D]'
+                    : 'bg-bg-surface-1 border border-border text-text-medium hover:text-text-high'
                 }`}
               >
                 {t.label}

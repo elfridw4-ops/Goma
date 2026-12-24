@@ -129,6 +129,7 @@
     color: var(--text-high);
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
     overflow-x: clip;
     scrollbar-width: thin;
     scrollbar-color: var(--color-border) transparent;
@@ -136,9 +137,11 @@
 
   body {
     margin: 0;
+    min-height: 100dvh;
     background-color: var(--bg-canvas);
     color: var(--text-high);
     overflow-x: clip;
+    overscroll-behavior-y: none;
   }
 
   section[id],
@@ -334,9 +337,5 @@
   .goma-skeleton-shimmer::after {
     animation: none;
     display: none;
-  }
-
-  .scrolly-chapter {
-    opacity: 1 !important;
   }
 }

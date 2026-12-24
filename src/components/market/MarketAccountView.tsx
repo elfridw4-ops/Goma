@@ -5,7 +5,6 @@ import {
   Bell,
   BellRing,
   Check,
-  CheckCircle2,
   ChevronRight,
   Clock,
   Compass,
@@ -29,9 +28,9 @@ import {
   Store,
   Sun,
   User,
+  Users,
   Wallet,
 } from 'lucide-react';
-import { AUTH_LOOKBOOK_IMAGE } from '../../data/catalog';
 import { marketplaceService } from '../../services/marketplaceService';
 import type {
   DressingProfile,
@@ -41,6 +40,7 @@ import type {
   Shop,
   UserSession,
 } from '../../types/marketplace';
+import type { DevTestAccountDescriptor } from '../../utils/devTestAccounts';
 import { BENIN_DISTRICTS } from '../../utils/geoDistance';
 import {
   BENIN_CITIES,
@@ -61,7 +61,9 @@ export type DressingTab =
   | 'orders'
   | 'profile'
   | 'become_vendor'
-  | 'relay';
+  | 'relay'
+  | 'dev_accounts'
+  | 'preferences';
 
 interface MarketAccountViewProps {
   session: UserSession | null;
@@ -101,6 +103,7 @@ interface MarketAccountViewProps {
     phone: string;
   }) => Promise<Shop>;
   onReplayIntro?: () => void;
+  onDevTestLogin?: (accountId: string) => Promise<void>;
 }
 
 const FULFILLMENT_LABELS: Record<FulfillmentStatus, string> = {
@@ -115,6 +118,26 @@ const FULFILLMENT_LABELS: Record<FulfillmentStatus, string> = {
 const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL'];
 const SHOE_SIZES = ['37', '38', '39', '40', '41', '42', '43', '44'];
 const OTHER_SIZES = ['4 ans', '6 ans', '8 ans', '10 ans', 'Unique'];
+
+function getDefaultTabForSession(session: UserSession | null): DressingTab {
+  if (!session || session.role === 'buyer') return 'favorites';
+  if (session.role === 'relay_operator') return 'relay';
+  return 'profile';
+}
+
+function getAllowedTabsForSession(session: UserSession | null): DressingTab[] {
+  if (!session) return ['favorites', 'sizes', 'orders', 'preferences'];
+  if (session.role === 'admin' || session.role === 'super_admin') {
+    return ['profile', 'dev_accounts', 'preferences'];
+  }
+  if (session.role === 'vendor') {
+    return ['profile', 'preferences'];
+  }
+  if (session.role === 'relay_operator') {
+    return ['relay', 'profile', 'preferences'];
+  }
+  return ['favorites', 'sizes', 'orders', 'profile', 'become_vendor', 'preferences'];
+}
 
 export function MarketAccountView({
   session,
@@ -140,14 +163,28 @@ export function MarketAccountView({
   onBuyerOrderAction,
   onApplyVendor,
   onReplayIntro,
+  onDevTestLogin,
 }: MarketAccountViewProps) {
-  const [activeTab, setActiveTab] = useState<DressingTab>(initialTab);
+  const allowedTabs = getAllowedTabsForSession(session);
+  const [activeTab, setActiveTab] = useState<DressingTab>(() =>
+    allowedTabs.includes(initialTab)
+      ? initialTab
+      : getDefaultTabForSession(session),
+  );
   const { themePreference, setThemePreference } = useTheme();
   const { isInstalled } = usePWAInstall();
+  const [devAccounts, setDevAccounts] = useState<DevTestAccountDescriptor[]>([]);
+  const [devSwitchingId, setDevSwitchingId] = useState<string | null>(null);
+  const [devSwitchError, setDevSwitchError] = useState<string | null>(null);
 
   useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
+    const allowed = getAllowedTabsForSession(session);
+    if (allowed.includes(initialTab)) {
+      setActiveTab(initialTab);
+    } else {
+      setActiveTab(getDefaultTabForSession(session));
+    }
+  }, [initialTab, session?.id, session?.role]);
 
   // Profile state
   const [fullName, setFullName] = useState(session?.fullName || '');
@@ -204,12 +241,15 @@ export function MarketAccountView({
   const [confirmAnonymize, setConfirmAnonymize] = useState(false);
   const [gdprFeedback, setGdprFeedback] = useState<string | null>(null);
 
-  // Relay Operator scanner state
-  const isRelayOrAdmin =
-    session &&
-    (session.role === 'relay_operator' ||
-      session.role === 'admin' ||
-      session.role === 'super_admin');
+  // Role helpers (strict separation between Client, Vendeur, Relais et Admin)
+  const isBuyerOrGuest = !session || session.role === 'buyer';
+  const isBuyer = session?.role === 'buyer';
+  const isVendor = session?.role === 'vendor';
+  const isRelayOperator = session?.role === 'relay_operator';
+  const isAdmin =
+    session?.role === 'admin' || session?.role === 'super_admin';
+  const isRelayOrAdmin = isRelayOperator || isAdmin;
+
   const [relayOrders, setRelayOrders] = useState<
     Awaited<ReturnType<typeof marketplaceService.fetchRelayOrders>>
   >([]);
@@ -218,21 +258,33 @@ export function MarketAccountView({
   const [relayFeedback, setRelayFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    if (session) {
-      setLoyaltyPoints(session.loyaltyPoints ?? 0);
-      setIsPremiumMember(Boolean(session.isPremium));
+    if (!session) return;
+    setLoyaltyPoints(session.loyaltyPoints ?? 0);
+    setIsPremiumMember(Boolean(session.isPremium));
+    if (session.role === 'buyer') {
       void marketplaceService
         .fetchMyLoyalty()
         .then((res) => setLoyaltyPoints(res.points))
         .catch(() => {});
-      if (isRelayOrAdmin) {
-        void marketplaceService
-          .fetchRelayOrders()
-          .then(setRelayOrders)
-          .catch(() => {});
-      }
     }
-  }, [session, isRelayOrAdmin]);
+    if (session.role === 'relay_operator') {
+      void marketplaceService
+        .fetchRelayOrders()
+        .then(setRelayOrders)
+        .catch(() => {});
+    }
+    if (session.role === 'admin' || session.role === 'super_admin') {
+      let cancelled = false;
+      void marketplaceService.getDevTestAccounts().then((list) => {
+        if (!cancelled) setDevAccounts(list);
+      });
+      return () => {
+        cancelled = true;
+      };
+    } else {
+      setDevAccounts([]);
+    }
+  }, [session]);
 
   const isProfileDirty =
     Boolean(session) &&
@@ -265,14 +317,6 @@ export function MarketAccountView({
     ? shops.find((s) => s.ownerUid === session.id || s.id === session.shopId) ??
       null
     : null;
-
-  const isVendorOrAdmin =
-    session &&
-    (session.role === 'vendor' ||
-      session.role === 'admin' ||
-      session.role === 'super_admin');
-  const isAdmin =
-    session && (session.role === 'admin' || session.role === 'super_admin');
 
   const togglePreferredSize = (size: string) => {
     const exists = dressingProfile.preferredSizes.includes(size);
@@ -401,217 +445,283 @@ export function MarketAccountView({
     }
   };
 
-  const tabs: Array<{ id: DressingTab; label: string }> = session
-    ? [
+  const roleLabel = !session
+    ? 'Invité'
+    : session.role === 'super_admin'
+      ? 'Super Admin'
+      : session.role === 'admin'
+        ? 'Admin'
+        : session.role === 'vendor'
+          ? 'Vendeur'
+          : session.role === 'relay_operator'
+            ? 'Opérateur Relais'
+            : 'Client';
+
+  const accountSubtitle = !session
+    ? `${wishlistedProducts.length} favori${wishlistedProducts.length > 1 ? 's' : ''} en local`
+    : isBuyer
+      ? `${roleLabel}${isPremiumMember ? ' · Goma Privilège' : ''} · ${loyaltyPoints} pts`
+      : isVendor && userShop
+        ? `${roleLabel} · ${userShop.name}`
+        : roleLabel;
+
+  const pageTitle = isAdmin
+    ? 'Espace Administration'
+    : isVendor
+      ? 'Compte Vendeur'
+      : isRelayOperator
+        ? 'Point Relais'
+        : 'Mon compte';
+
+  const menuGroups: Array<{
+    title: string;
+    items: Array<{
+      id: string;
+      label: string;
+      value?: string;
+      Icon: typeof Heart;
+      action?: () => void;
+      tab?: DressingTab;
+      accent?: boolean;
+    }>;
+  }> = [];
+
+  if (isAdmin) {
+    menuGroups.push({
+      title: 'Administration',
+      items: [
         {
-          id: 'favorites',
-          label: `Favoris & Alertes (${wishlistedProducts.length})`,
+          id: 'go-admin',
+          label: 'Console Administration',
+          Icon: Shield,
+          action: onGoAdmin,
+          accent: true,
         },
-        {
-          id: 'sizes',
-          label: `Mes tailles (${dressingProfile.preferredSizes.length})`,
-        },
-        {
-          id: 'orders',
-          label: `Historique (${orders.length})`,
-        },
-        { id: 'profile', label: 'Mon profil' },
-        {
-          id: 'become_vendor',
-          label: isVendorOrAdmin ? 'Ma boutique' : 'Devenir vendeur',
-        },
-        ...(isRelayOrAdmin
-          ? [{ id: 'relay' as const, label: 'Point Relais · QR' }]
+        ...(onDevTestLogin && devAccounts.length > 0
+          ? [
+              {
+                id: 'dev_accounts',
+                label: 'Comptes de test',
+                value: String(devAccounts.length),
+                Icon: Users,
+                tab: 'dev_accounts' as const,
+              },
+            ]
           : []),
-      ]
-    : [
+      ],
+    });
+    menuGroups.push({
+      title: 'Compte & Paramètres',
+      items: [
+        { id: 'profile', label: 'Mon profil', Icon: User, tab: 'profile' },
+        { id: 'preferences', label: 'Préférences', Icon: Palette, tab: 'preferences' },
+      ],
+    });
+  } else if (isVendor) {
+    menuGroups.push({
+      title: 'Boutique',
+      items: [
         {
-          id: 'favorites',
-          label: `Favoris (${wishlistedProducts.length})`,
+          id: 'go-vendor',
+          label: 'Tableau de bord vendeur',
+          value: userShop?.name ? undefined : undefined,
+          Icon: Store,
+          action: onGoVendor,
+          accent: true,
         },
+      ],
+    });
+    menuGroups.push({
+      title: 'Compte & Paramètres',
+      items: [
+        { id: 'profile', label: 'Mon profil', Icon: User, tab: 'profile' },
+        { id: 'preferences', label: 'Préférences', Icon: Palette, tab: 'preferences' },
+      ],
+    });
+  } else if (isRelayOperator) {
+    menuGroups.push({
+      title: 'Point Relais',
+      items: [
         {
-          id: 'sizes',
-          label: `Mes tailles (${dressingProfile.preferredSizes.length})`,
+          id: 'relay',
+          label: 'Scanner · QR Retrait',
+          value: relayOrders.length > 0 ? String(relayOrders.length) : undefined,
+          Icon: QrCode,
+          tab: 'relay',
+          accent: true,
         },
-        {
-          id: 'orders',
-          label: `Consultées (${recentlyViewedProducts.length})`,
-        },
-      ];
+      ],
+    });
+    menuGroups.push({
+      title: 'Compte & Paramètres',
+      items: [
+        { id: 'profile', label: 'Mon profil', Icon: User, tab: 'profile' },
+        { id: 'preferences', label: 'Préférences', Icon: Palette, tab: 'preferences' },
+      ],
+    });
+  } else if (isBuyer) {
+    menuGroups.push({
+      title: 'Dressing',
+      items: [
+        { id: 'favorites', label: 'Favoris & Alertes', value: String(wishlistedProducts.length), Icon: Heart, tab: 'favorites' },
+        { id: 'sizes', label: 'Mes tailles', value: String(dressingProfile.preferredSizes.length), Icon: Ruler, tab: 'sizes' },
+        { id: 'orders', label: 'Commandes', value: String(orders.length), Icon: Package, tab: 'orders' },
+      ],
+    });
+    menuGroups.push({
+      title: 'Compte & Préférences',
+      items: [
+        { id: 'profile', label: 'Mon profil', Icon: User, tab: 'profile' },
+        { id: 'become_vendor', label: 'Devenir vendeur', Icon: Store, tab: 'become_vendor' },
+        { id: 'preferences', label: 'Préférences', Icon: Palette, tab: 'preferences' },
+      ],
+    });
+  } else {
+    menuGroups.push({
+      title: 'Dressing local',
+      items: [
+        { id: 'favorites', label: `Favoris (${wishlistedProducts.length})`, Icon: Heart, tab: 'favorites' },
+        { id: 'sizes', label: 'Mes tailles', value: String(dressingProfile.preferredSizes.length), Icon: Ruler, tab: 'sizes' },
+        { id: 'orders', label: 'Pièces consultées', value: String(recentlyViewedProducts.length), Icon: Clock, tab: 'orders' },
+      ],
+    });
+    menuGroups.push({
+      title: 'Application',
+      items: [
+        { id: 'preferences', label: 'Préférences', Icon: Palette, tab: 'preferences' },
+      ],
+    });
+  }
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-10 space-y-8 pb-24 md:pb-14">
-      {/* Mon Dressing Header Banner (carte éditoriale obsidienne & résumé 3 colonnes) */}
-      {session ? (
-        <div className="overflow-hidden rounded-2xl border border-[#D4A574]/25 bg-[#1A120D] text-[#FBF7EF] grid grid-cols-1 md:grid-cols-12 items-stretch shadow-layer-md">
-          <div className="md:col-span-8 p-6 sm:p-8 flex flex-col justify-between gap-5">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-primary text-[#1A120D] flex items-center justify-center font-display text-xl font-bold shrink-0">
-                {session.fullName.slice(0, 2).toUpperCase()}
-              </div>
-              <div className="min-w-0">
-                <p className="inline-flex flex-wrap items-center gap-1.5 font-mono-tabular text-[11px] text-[#D4A574] mb-0.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>
-                    Mon Dressing ·{' '}
-                    {session.role === 'super_admin'
-                      ? 'Super Admin'
-                      : session.role === 'admin'
-                        ? 'Admin'
-                        : session.role === 'vendor'
-                          ? 'Vendeur'
-                          : session.role === 'relay_operator'
-                            ? 'Opérateur Relais'
-                            : 'Client'}
-                  </span>
-                  {isPremiumMember && (
-                    <span className="rounded bg-primary/25 border border-primary/40 px-1.5 py-0.5 text-[10px] font-bold text-[#FBF7EF]">
-                      Goma Privilège
-                    </span>
-                  )}
-                </p>
-                <h1 className="font-display text-xl sm:text-2xl font-bold truncate">
-                  {session.fullName}
-                </h1>
-                <p className="font-mono-tabular text-xs text-[#F2E9DA]/80 mt-0.5 truncate">
-                  {session.email || 'Google Auth'}
-                  {session.phone ? ` · ${session.phone}` : ''}
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2.5 border-y border-[#F2E9DA]/12 py-3.5">
-              <div>
-                <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#F2E9DA]/65">
-                  Favoris
-                </p>
-                <p className="font-mono-tabular text-lg sm:text-xl font-bold text-[#FBF7EF]">
-                  {wishlistedProducts.length}
-                </p>
-              </div>
-              <div>
-                <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#F2E9DA]/65">
-                  Commandes
-                </p>
-                <p className="font-mono-tabular text-lg sm:text-xl font-bold text-[#FBF7EF]">
-                  {orders.length}
-                </p>
-              </div>
-              <div>
-                <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#F2E9DA]/65">
-                  Points fidélité
-                </p>
-                <p className="font-mono-tabular text-lg sm:text-xl font-bold text-[#D4A574]">
-                  {loyaltyPoints}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {isVendorOrAdmin && (
-                <button
-                  type="button"
-                  onClick={onGoVendor}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-primary px-4 py-2.5 text-xs font-display font-bold text-[#1A120D] hover:bg-accent cursor-pointer"
-                >
-                  <Store className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Espace Vendeur</span>
-                </button>
-              )}
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={onGoAdmin}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#F2E9DA]/30 bg-[#FBF7EF]/12 px-4 py-2.5 text-xs font-display font-bold text-[#FBF7EF] hover:bg-[#FBF7EF]/22 cursor-pointer"
-                >
-                  <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Administration</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => void onSignOut()}
-                className="inline-flex items-center gap-2 rounded-[10px] border border-[#F2E9DA]/25 bg-[#FBF7EF]/10 px-4 py-2.5 text-xs font-display font-semibold text-[#FBF7EF] hover:bg-[#B5432E] hover:border-[#B5432E] transition-colors cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Se déconnecter</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="relative h-52 sm:h-60 md:h-auto md:min-h-[220px] md:col-span-4 bg-[#1A120D] overflow-hidden order-first md:order-last">
-            <ResilientImage
-              src={AUTH_LOOKBOOK_IMAGE}
-              decorative
-              priority
-              sizes="(max-width: 767px) 100vw, 34vw"
-              className="absolute inset-0 w-full h-full object-cover object-[50%_22%]"
-            />
-          </div>
+    <div className="mx-auto max-w-[1180px] px-4 sm:px-6 py-4 sm:py-8 pb-24 md:pb-14 space-y-5">
+      {/* En-tête & Carte de profil compacte (identique et légère sur mobile et desktop) */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display text-lg sm:text-2xl font-bold text-text-high">
+            {pageTitle}
+          </h1>
+          {session && (
+            <button
+              type="button"
+              onClick={() => void onSignOut()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-bg-surface-1 px-3 py-2 text-xs font-display font-semibold text-text-medium hover:text-error hover:border-error/40 cursor-pointer shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Déconnexion</span>
+            </button>
+          )}
         </div>
-      ) : (
-        <div className="overflow-hidden rounded-2xl border border-border bg-[#2B211B] text-[#FBF7EF] grid grid-cols-1 md:grid-cols-12 items-stretch">
-          <div className="relative h-60 sm:h-72 md:h-auto md:min-h-[270px] lg:min-h-[300px] md:col-span-5 bg-[#1A120D] overflow-hidden">
-            <ResilientImage
-              src={AUTH_LOOKBOOK_IMAGE}
-              alt="Sélection mode et lookbook de la marketplace Goma"
-              priority
-              sizes="(max-width: 767px) 100vw, 42vw"
-              className="absolute inset-0 w-full h-full object-cover object-[50%_20%]"
-            />
-          </div>
 
-          <div className="md:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center gap-5">
-            <div className="flex items-start gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-primary text-[#2B211B] flex items-center justify-center shrink-0">
+        {session ? (
+          <div className="rounded-2xl border border-border bg-bg-surface-1 px-4 py-3.5 flex items-center gap-3.5 shadow-sm">
+            <div className="w-11 h-11 rounded-full bg-[#1A120D] text-[#D4A574] flex items-center justify-center font-display text-sm font-bold shrink-0">
+              {session.fullName.slice(0, 2).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-sm sm:text-base font-bold text-text-high truncate">
+                {session.fullName}
+              </p>
+              <p className="text-xs text-text-medium truncate">
+                {session.email || 'Google Auth'}
+                {session.city ? ` · ${session.city}` : ''}
+              </p>
+            </div>
+            <span className="text-[11px] font-display font-semibold text-secondary dark:text-primary text-right shrink-0 max-w-[140px] leading-tight">
+              {accountSubtitle}
+            </span>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-border bg-bg-surface-1 px-4 py-3.5 flex items-center justify-between gap-3 shadow-sm">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-full bg-bg-surface-2 border border-border text-[#1A120D] dark:text-[#D4A574] flex items-center justify-center shrink-0">
                 <User className="w-5 h-5" aria-hidden="true" />
               </div>
-              <div className="space-y-1.5">
-                <h1 className="font-display text-xl sm:text-2xl lg:text-[1.75rem] font-bold leading-tight">
-                  Mon Dressing &amp; Favoris
-                </h1>
-                <p className="font-body text-sm text-[#F2E9DA]/90 max-w-xl leading-relaxed">
-                  Sauvegardez vos tailles préférées et vos coups de cœur. Connectez-vous pour retrouver vos factures PDF, activer le suivi de disponibilité et synchroniser votre dressing.
+              <div className="min-w-0">
+                <p className="font-display text-sm sm:text-base font-bold text-text-high truncate">
+                  Mon Dressing
+                </p>
+                <p className="text-xs text-text-medium truncate">
+                  {accountSubtitle}
                 </p>
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={onGoLogin}
-                className="rounded-[10px] bg-primary px-5 py-3 min-h-[44px] sm:min-h-0 text-sm font-display font-bold text-[#2B211B] hover:bg-accent active:scale-[0.98] transition-[background-color,transform] duration-150 shrink-0 cursor-pointer"
-              >
-                Se connecter avec Google
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onGoLogin}
+              className="min-h-[38px] rounded-xl bg-[#1A120D] text-[#FBF7EF] dark:bg-primary dark:text-[#1A120D] px-4 py-2 text-xs font-display font-semibold hover:opacity-90 shrink-0 cursor-pointer"
+            >
+              Connexion
+            </button>
           </div>
-        </div>
-      )}
-
-      {/* Mon Dressing Tabs Navigation */}
-      <div
-        role="tablist"
-        aria-label="Sections de Mon Dressing"
-        className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-border"
-      >
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-t-xl text-xs sm:text-sm font-display font-semibold whitespace-nowrap cursor-pointer transition-[background-color,color] duration-75 ${
-              activeTab === tab.id
-                ? 'bg-[#2B211B] text-[#FBF7EF] dark:bg-primary dark:text-[#2B211B]'
-                : 'text-text-medium hover:text-text-high'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+        )}
       </div>
+
+      {/* Layout vertical groupé (Mobile_compte.jpg) sur mobile ET desktop */}
+      <div className="flex flex-col md:flex-row md:items-start gap-5 md:gap-6">
+        <nav
+          aria-label="Navigation du compte"
+          className="w-full md:w-72 shrink-0 space-y-4"
+        >
+          {menuGroups.map((group) => (
+            <div key={group.title} className="space-y-1.5">
+              <p className="px-1 font-display text-xs font-medium text-text-medium">
+                {group.title}
+              </p>
+              <div className="rounded-2xl border border-border bg-bg-surface-1 divide-y divide-border overflow-hidden">
+                {group.items.map(({ id, label, value, Icon, action, tab, accent }) => {
+                  const active = Boolean(tab && activeTab === tab);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => {
+                        if (action) {
+                          action();
+                          return;
+                        }
+                        if (tab) {
+                          setActiveTab(tab);
+                          if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                            document
+                              .getElementById('account-section-content')
+                              ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          }
+                        }
+                      }}
+                      className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                        active ? 'bg-bg-surface-2' : 'hover:bg-bg-surface-2/60'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            active || accent ? 'text-primary' : 'text-text-medium'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={`text-sm font-display truncate ${
+                            active ? 'font-bold text-text-high' : 'font-medium text-text-high'
+                          }`}
+                        >
+                          {label}
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-1.5 shrink-0 text-xs text-text-medium">
+                        {value && <span className="font-mono-tabular">{value}</span>}
+                        <ChevronRight className="w-4 h-4 text-text-muted" aria-hidden="true" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div id="account-section-content" className="min-w-0 flex-1 scroll-mt-20 space-y-5">
 
       {/* Tab 1: Favoris & Alertes de réapprovisionnement */}
       {activeTab === 'favorites' && (
@@ -628,7 +738,7 @@ export function MarketAccountView({
                 </h2>
               </div>
 
-              <span className="font-mono-tabular text-xs text-text-medium">
+              <span className="font-body text-xs text-text-medium">
                 {session
                   ? 'Synchronisés sur votre compte Goma'
                   : 'Sauvegarde locale · Connexion requise pour synchroniser'}
@@ -1409,86 +1519,90 @@ export function MarketAccountView({
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => setActiveTab('sizes')}
-                className="w-full min-h-[56px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-bg-surface-2/70 transition-colors cursor-pointer"
-              >
-                <span className="flex items-center gap-3 min-w-0">
-                  <span className="w-8 h-8 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-center text-secondary dark:text-primary shrink-0">
-                    <Ruler className="w-4 h-4" aria-hidden="true" />
-                  </span>
-                  <span className="font-display text-sm font-bold text-text-high">
-                    Mes tailles &amp; quartier favori
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-mono-tabular text-xs text-text-medium shrink-0">
-                  <span>{dressingProfile.preferredSizes.length} taille(s)</span>
-                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                </span>
-              </button>
+              {isBuyer && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('sizes')}
+                    className="w-full min-h-[56px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-bg-surface-2/70 transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <span className="w-8 h-8 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-center text-secondary dark:text-primary shrink-0">
+                        <Ruler className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                      <span className="font-display text-sm font-bold text-text-high">
+                        Mes tailles &amp; quartier favori
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-mono-tabular text-xs text-text-medium shrink-0">
+                      <span>{dressingProfile.preferredSizes.length} taille(s)</span>
+                      <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                  </button>
 
-              <div className="px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-start gap-3 min-w-0">
-                  <span className="w-8 h-8 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-center text-primary shrink-0 mt-0.5">
-                    <Sparkles className="w-4 h-4" aria-hidden="true" />
-                  </span>
-                  <div className="space-y-0.5 min-w-0">
-                    <p className="font-display text-sm font-bold text-text-high">
-                      Goma Privilège · <span className="font-mono-tabular">{loyaltyPoints} pts</span>
-                    </p>
-                    <p className="font-body text-xs text-text-medium">
-                      {isPremiumMember
-                        ? 'Abonnement actif : accès anticipé aux ventes privées.'
-                        : 'Ventes privées & accès prioritaire (3 500 F / mois).'}
-                    </p>
+                  <div className="px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="w-8 h-8 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-center text-primary shrink-0 mt-0.5">
+                        <Sparkles className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                      <div className="space-y-0.5 min-w-0">
+                        <p className="font-display text-sm font-bold text-text-high">
+                          Goma Privilège · <span className="font-mono-tabular">{loyaltyPoints} pts</span>
+                        </p>
+                        <p className="font-body text-xs text-text-medium">
+                          {isPremiumMember
+                            ? 'Abonnement actif : accès anticipé aux ventes privées.'
+                            : 'Ventes privées & accès prioritaire (3 500 F / mois).'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="shrink-0">
+                      {!isPremiumMember ? (
+                        <button
+                          type="button"
+                          disabled={premiumBusy}
+                          onClick={async () => {
+                            setPremiumBusy(true);
+                            try {
+                              await marketplaceService.subscribePremium('mtn_money');
+                              setIsPremiumMember(true);
+                              setGdprFeedback('Abonnement Goma Privilège activé.');
+                            } finally {
+                              setPremiumBusy(false);
+                            }
+                          }}
+                          className="min-h-[40px] rounded-[10px] bg-primary px-4 py-2 text-xs font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
+                        >
+                          {premiumBusy ? 'Activation…' : 'Activer'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={premiumBusy}
+                          onClick={async () => {
+                            setPremiumBusy(true);
+                            try {
+                              await marketplaceService.cancelPremium();
+                              setIsPremiumMember(false);
+                              setGdprFeedback('Abonnement Goma Privilège résilié.');
+                            } finally {
+                              setPremiumBusy(false);
+                            }
+                          }}
+                          className="min-h-[40px] rounded-[10px] border border-border px-4 py-2 text-xs font-display font-semibold text-text-high hover:border-error cursor-pointer"
+                        >
+                          {premiumBusy ? 'Mise à jour…' : 'Résilier'}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="shrink-0">
-                  {!isPremiumMember ? (
-                    <button
-                      type="button"
-                      disabled={premiumBusy}
-                      onClick={async () => {
-                        setPremiumBusy(true);
-                        try {
-                          await marketplaceService.subscribePremium('mtn_money');
-                          setIsPremiumMember(true);
-                          setGdprFeedback('Abonnement Goma Privilège activé.');
-                        } finally {
-                          setPremiumBusy(false);
-                        }
-                      }}
-                      className="min-h-[40px] rounded-[10px] bg-primary px-4 py-2 text-xs font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
-                    >
-                      {premiumBusy ? 'Activation…' : 'Activer'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={premiumBusy}
-                      onClick={async () => {
-                        setPremiumBusy(true);
-                        try {
-                          await marketplaceService.cancelPremium();
-                          setIsPremiumMember(false);
-                          setGdprFeedback('Abonnement Goma Privilège résilié.');
-                        } finally {
-                          setPremiumBusy(false);
-                        }
-                      }}
-                      className="min-h-[40px] rounded-[10px] border border-border px-4 py-2 text-xs font-display font-semibold text-text-high hover:border-error cursor-pointer"
-                    >
-                      {premiumBusy ? 'Mise à jour…' : 'Résilier'}
-                    </button>
-                  )}
-                </div>
-              </div>
+                </>
+              )}
             </div>
           </section>
 
-          {/* Groupe 2 (Rôle Vendeur) : Paramètres Boutique */}
-          {isVendorOrAdmin && (
+          {/* Groupe 2 (Rôle Vendeur uniquement) : Paramètres Boutique */}
+          {isVendor && (
             <section aria-labelledby="grouped-vendor-heading" className="space-y-2">
               <h2
                 id="grouped-vendor-heading"
@@ -1506,14 +1620,19 @@ export function MarketAccountView({
                     <span className="w-8 h-8 rounded-lg bg-[#1A120D] text-[#D4A574] flex items-center justify-center shrink-0">
                       <Store className="w-4 h-4" aria-hidden="true" />
                     </span>
-                    <span className="font-display text-sm font-bold text-text-high truncate">
-                      Console Boutique &amp; Catalogue
+                    <span className="min-w-0">
+                      <span className="block font-display text-sm font-bold text-text-high">
+                        Console Boutique &amp; Catalogue
+                      </span>
+                      <span
+                        translate="no"
+                        className="block font-body text-xs text-text-medium truncate"
+                      >
+                        {userShop?.name || 'Ma boutique'}
+                      </span>
                     </span>
                   </span>
-                  <span className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-semibold text-secondary dark:text-primary shrink-0">
-                    <span translate="no">{userShop?.name || 'Ma boutique'}</span>
-                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                  </span>
+                  <ChevronRight className="w-4 h-4 text-text-medium shrink-0" aria-hidden="true" />
                 </button>
 
                 <button
@@ -2134,145 +2253,219 @@ export function MarketAccountView({
         </section>
       )}
 
-      {/* Catalogue & Seller Shortcuts (Zero AI in V1) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <button
-          type="button"
-          onClick={onGoCatalogue}
-          className="text-left rounded-2xl border border-border bg-bg-surface-2 p-5 space-y-1.5 hover:border-primary transition-colors cursor-pointer"
-        >
-          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
-            <MapPin className="w-4 h-4 text-primary" aria-hidden="true" />
-            <span>Catalogue &amp; Proximité</span>
-          </div>
-          <p className="font-display text-base font-bold text-text-high">
-            Explorer avec mes tailles
-          </p>
-          <p className="font-body text-xs text-text-medium">
-            Filtrez par taille, couleur, budget FCFA et distance réelle autour de vous.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => (isVendorOrAdmin ? onGoVendor() : setActiveTab('become_vendor'))}
-          className="text-left rounded-2xl border border-border bg-bg-surface-2 p-5 space-y-1.5 hover:border-primary transition-colors cursor-pointer"
-        >
-          <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
-            <Store className="w-4 h-4 text-primary" aria-hidden="true" />
-            <span>Espace Vendeur</span>
-          </div>
-          <p className="font-display text-base font-bold text-text-high">
-            {isVendorOrAdmin
-              ? 'Gérer ma boutique & mon stock'
-              : 'Mettre en vente une pièce'}
-          </p>
-          <p className="font-body text-xs text-text-medium">
-            {isVendorOrAdmin
-              ? 'Publiez vos photos WebP, suivez vos commandes et demandez vos retraits.'
-              : 'Réservé aux vendeurs vérifiés Goma (demande activable ci-dessus).'}
-          </p>
-        </button>
-      </div>
-
-      {/* Bloc groupé Préférences & Application (Mobile_compte.jpg) */}
-      <div className="space-y-2">
-        <h2 className="px-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.14em] text-text-medium">
-          Préférences
-        </h2>
-        <div className="rounded-2xl border border-border bg-bg-surface-1 divide-y divide-border overflow-hidden">
-          <section
-            aria-labelledby="account-theme-heading"
-            className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-          >
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
-              <Palette className="w-4 h-4 text-primary" aria-hidden="true" />
-              <span>Apparence de l’interface</span>
-            </div>
-            <h2 id="account-theme-heading" className="font-display text-base font-bold text-text-high">
-              Mode d’affichage (Clair / Sombre)
+      {/* Admin Dev Accounts Switcher (dev only, jamais actif en production) */}
+      {isAdmin && activeTab === 'dev_accounts' && onDevTestLogin && (
+        <section className="space-y-3" aria-labelledby="dev-accounts-heading">
+          <div className="px-1 space-y-0.5">
+            <h2
+              id="dev-accounts-heading"
+              className="font-display text-base font-bold text-text-high"
+            >
+              Comptes de test (prévisualisation des rôles)
             </h2>
             <p className="font-body text-xs text-text-medium">
-              Palette Argile &amp; Moutarde adaptée au plein soleil ou à la lecture nocturne.
+              Basculez instantanément vers un autre rôle pour vérifier l’interface dédiée (environnement de développement uniquement).
             </p>
           </div>
-
-          <div
-            role="group"
-            aria-label="Choisir le thème d’affichage"
-            className="inline-flex items-center rounded-[12px] border border-border bg-bg-surface-2 p-1 self-start sm:self-center shrink-0"
-          >
-            {(
-              [
-                { id: 'system', label: 'Système', Icon: Monitor },
-                { id: 'light', label: 'Clair', Icon: Sun },
-                { id: 'dark', label: 'Sombre', Icon: Moon },
-              ] as const
-            ).map(({ id, label, Icon }) => {
-              const active = themePreference === id;
+          {devSwitchError && (
+            <p role="alert" className="text-xs text-error px-1">
+              {devSwitchError}
+            </p>
+          )}
+          <div className="rounded-2xl border border-border bg-bg-surface-1 divide-y divide-border overflow-hidden">
+            {devAccounts.map((acc) => {
+              const isCurrent = session?.email === acc.email;
+              const isBusy = devSwitchingId === acc.id;
               return (
                 <button
-                  key={id}
+                  key={acc.id}
                   type="button"
-                  data-testid={`account-theme-${id}`}
-                  aria-pressed={active}
-                  onClick={() => setThemePreference(id)}
-                  className={`inline-flex items-center gap-1.5 rounded-[9px] px-3 py-2 min-h-[40px] sm:min-h-0 text-xs font-display font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-primary text-[#2B211B] shadow-sm'
-                      : 'text-text-medium hover:text-text-high'
-                  }`}
+                  disabled={devSwitchingId !== null || isCurrent}
+                  onClick={async () => {
+                    setDevSwitchError(null);
+                    setDevSwitchingId(acc.id);
+                    try {
+                      await onDevTestLogin(acc.id);
+                    } catch (err) {
+                      setDevSwitchError(
+                        err instanceof Error
+                          ? err.message
+                          : 'Impossible de basculer vers ce compte test.',
+                      );
+                    } finally {
+                      setDevSwitchingId(null);
+                    }
+                  }}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-bg-surface-2/60 disabled:opacity-65 cursor-pointer"
                 >
-                  <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{label}</span>
+                  <div className="min-w-0">
+                    <p className="font-display text-sm font-bold text-text-high flex items-center gap-2">
+                      <span>{acc.roleLabel}</span>
+                      <span className="font-mono-tabular text-[11px] font-normal text-text-medium truncate">
+                        {acc.fullName}
+                      </span>
+                    </p>
+                    <p className="font-body text-xs text-text-medium truncate">
+                      {acc.description}
+                    </p>
+                  </div>
+                  <span className="text-xs font-display font-semibold text-secondary dark:text-primary shrink-0">
+                    {isCurrent
+                      ? 'Actif'
+                      : isBusy
+                        ? 'Connexion…'
+                        : 'Tester'}
+                  </span>
                 </button>
               );
             })}
           </div>
         </section>
+      )}
 
-        {onReplayIntro && (
+      {/* Catalogue & Seller Shortcuts — réservés au parcours client / invité */}
+      {isBuyerOrGuest && activeTab === 'favorites' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
           <button
             type="button"
-            onClick={onReplayIntro}
-            className="w-full p-5 flex items-center justify-between gap-4 text-left hover:bg-bg-surface-2/70 transition-colors cursor-pointer"
+            onClick={onGoCatalogue}
+            className="text-left rounded-2xl border border-border bg-bg-surface-2 p-4 space-y-1 hover:border-primary transition-colors cursor-pointer"
           >
-            <div className="space-y-0.5">
-              <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
-                <Compass className="w-4 h-4 text-primary" aria-hidden="true" />
-                <span>Découverte éditoriale</span>
-              </div>
-              <p className="font-display text-base font-bold text-text-high">
-                Revoir l’introduction Studio Cotonou
-              </p>
+            <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
+              <MapPin className="w-4 h-4 text-primary" aria-hidden="true" />
+              <span>Catalogue &amp; Proximité</span>
             </div>
-            <span className="inline-flex items-center gap-1 font-mono-tabular text-xs font-semibold text-secondary dark:text-primary shrink-0">
-              <span>Lancer</span>
-              <ChevronRight className="w-4 h-4" aria-hidden="true" />
-            </span>
+            <p className="font-display text-sm font-bold text-text-high">
+              Explorer avec mes tailles
+            </p>
+            <p className="font-body text-xs text-text-medium">
+              Filtrez par taille, couleur, budget FCFA et distance réelle autour de vous.
+            </p>
           </button>
-        )}
 
-        {!isInstalled && (
-          <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
+          {session && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('become_vendor')}
+              className="text-left rounded-2xl border border-border bg-bg-surface-2 p-4 space-y-1 hover:border-primary transition-colors cursor-pointer"
+            >
               <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
-                <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
-                <span>Accès direct &amp; Écran d’accueil</span>
+                <Store className="w-4 h-4 text-primary" aria-hidden="true" />
+                <span>Devenir vendeur</span>
               </div>
-              <p className="font-display text-base font-bold text-text-high">
-                Ajouter à votre écran d’accueil
+              <p className="font-display text-sm font-bold text-text-high">
+                Ouvrir ma boutique Goma
               </p>
               <p className="font-body text-xs text-text-medium">
-                Accès rapide d’un simple geste, catalogue consultable hors ligne et navigation fluide.
+                Soumettez votre atelier ou friperie 1er choix à validation.
               </p>
-            </div>
-            <div className="w-full sm:w-auto shrink-0">
-              <PWAInstallButton variant="account" />
-            </div>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Bloc Préférences & Application */}
+      {activeTab === 'preferences' && (
+        <div className="space-y-1.5">
+          <h2 className="px-1 text-xs font-display font-medium text-text-medium">
+            Préférences
+          </h2>
+          <div className="rounded-2xl border border-border bg-bg-surface-1 divide-y divide-border overflow-hidden">
+            <section
+              aria-labelledby="account-theme-heading"
+              className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
+                  <Palette className="w-4 h-4 text-primary" aria-hidden="true" />
+                  <span>Apparence de l’interface</span>
+                </div>
+                <h3 id="account-theme-heading" className="font-display text-base font-bold text-text-high">
+                  Mode d’affichage (Clair / Sombre)
+                </h3>
+                <p className="font-body text-xs text-text-medium">
+                  Palette Argile &amp; Moutarde adaptée au plein soleil ou à la lecture nocturne.
+                </p>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Choisir le thème d’affichage"
+                className="inline-flex items-center rounded-[12px] border border-border bg-bg-surface-2 p-1 self-start sm:self-center shrink-0"
+              >
+                {(
+                  [
+                    { id: 'system', label: 'Système', Icon: Monitor },
+                    { id: 'light', label: 'Clair', Icon: Sun },
+                    { id: 'dark', label: 'Sombre', Icon: Moon },
+                  ] as const
+                ).map(({ id, label, Icon }) => {
+                  const active = themePreference === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      data-testid={`account-theme-${id}`}
+                      aria-pressed={active}
+                      onClick={() => setThemePreference(id)}
+                      className={`inline-flex items-center gap-1.5 rounded-[9px] px-3 py-2 min-h-[40px] sm:min-h-0 text-xs font-display font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-primary text-[#2B211B] shadow-sm'
+                          : 'text-text-medium hover:text-text-high'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {onReplayIntro && (
+              <button
+                type="button"
+                onClick={onReplayIntro}
+                className="w-full p-5 flex items-center justify-between gap-4 text-left hover:bg-bg-surface-2/70 transition-colors cursor-pointer"
+              >
+                <div className="space-y-0.5">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
+                    <Compass className="w-4 h-4 text-primary" aria-hidden="true" />
+                    <span>Découverte éditoriale</span>
+                  </div>
+                  <p className="font-display text-base font-bold text-text-high">
+                    Revoir l’introduction Studio Cotonou
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 font-mono-tabular text-xs font-semibold text-secondary dark:text-primary shrink-0">
+                  <span>Lancer</span>
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </span>
+              </button>
+            )}
+
+            {!isInstalled && (
+              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-secondary">
+                    <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
+                    <span>Accès direct &amp; Écran d’accueil</span>
+                  </div>
+                  <p className="font-display text-base font-bold text-text-high">
+                    Ajouter à votre écran d’accueil
+                  </p>
+                  <p className="font-body text-xs text-text-medium">
+                    Accès rapide d’un simple geste, catalogue consultable hors ligne et navigation fluide.
+                  </p>
+                </div>
+                <div className="w-full sm:w-auto shrink-0">
+                  <PWAInstallButton variant="account" />
+                </div>
+              </div>
+            )}
           </div>
-        )}
+        </div>
+      )}
         </div>
       </div>
     </div>

@@ -102,10 +102,6 @@ export function resolveOgMeta(options: {
     title = 'Goma | Mode Neuf & Friperie au Bénin';
     description =
       'Achetez et vendez des pièces neuves d’atelier et friperie 1er choix sur Goma au Bénin avec paiement Mobile Money et retrait point relais.';
-  } else if (pathname === '/vitrine' || pathname === '/maison') {
-    title = 'Goma — Vitrine éditoriale · Par Delano Collection';
-    description =
-      'Découvrez la plateforme Goma (propulsée par Delano Collection), ses boutiques partenaires et la marketplace au Bénin.';
   } else if (pathname === '/market' || pathname === '/market/') {
     const etat = search.get('etat');
     title =

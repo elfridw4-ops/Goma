@@ -39,7 +39,7 @@ interface MarketCatalogueViewProps {
   shops: Shop[];
   conditionFilter: ProductCondition | 'all';
   filterMode: 'all' | 'nouveautes';
-  selectedSegment: MarketSegment;
+  selectedSegment: string;
   searchQuery: string;
   selectedSizeFilter: string;
   useMySizes: boolean;
@@ -59,7 +59,7 @@ interface MarketCatalogueViewProps {
   onToggleWishlist: (productId: string) => void;
   onChangeConditionFilter: (c: ProductCondition | 'all') => void;
   onChangeFilterMode: (f: 'all' | 'nouveautes') => void;
-  onSelectSegment: (segment: MarketSegment) => void;
+  onSelectSegment: (segment: string) => void;
   onSearchChange: (q: string) => void;
   onSelectSizeFilter: (size: string) => void;
   onToggleUseMySizes: () => void;
@@ -286,10 +286,18 @@ export function MarketCatalogueView({
       <div className="space-y-4 border-b border-border pb-5">
         <div
           role="group"
-          aria-label="Filtrer par segment"
+          aria-label="Filtrer par catégorie"
           className="flex items-center gap-5 overflow-x-auto pb-1"
         >
-          {SEGMENTS.map((segment) => {
+          {Array.from(
+            new Set([
+              ...SEGMENTS,
+              ...products
+                .map((p) => p.segment?.trim())
+                .filter((s): s is string => Boolean(s)),
+              ...(selectedSegment && selectedSegment !== 'Tous' ? [selectedSegment] : []),
+            ]),
+          ).map((segment) => {
             const active = selectedSegment === segment;
             return (
               <button

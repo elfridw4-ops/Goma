@@ -1,4 +1,4 @@
-import { MapPin, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { MapPin, Moon, Sun } from 'lucide-react';
 import { PAYMENT_METHOD_LABELS } from '../../utils/marketplaceLogic';
 import { useTheme } from '../../utils/useTheme';
 import { GomaMarkIcon, PaymentMethodIcon } from '../icons/BrandIcons';
@@ -9,7 +9,6 @@ interface MarketFooterProps {
   onGoCatalogue: () => void;
   onGoBestSellers: () => void;
   onGoAccount: () => void;
-  onGoVitrine: () => void;
 }
 
 export function MarketFooter({
@@ -17,7 +16,6 @@ export function MarketFooter({
   onGoCatalogue,
   onGoBestSellers,
   onGoAccount,
-  onGoVitrine,
 }: MarketFooterProps) {
   const { resolvedTheme, toggleTheme } = useTheme();
 
@@ -87,15 +85,6 @@ export function MarketFooter({
                   className="hover:text-[#FBF7EF] transition-colors cursor-pointer"
                 >
                   Mon Dressing &amp; Commandes
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={onGoVitrine}
-                  className="text-[#D4A574] hover:text-[#FBF7EF] transition-colors cursor-pointer"
-                >
-                  À propos · Goma &amp; Delano Collection
                 </button>
               </li>
             </ul>

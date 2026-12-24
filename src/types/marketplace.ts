@@ -1,12 +1,12 @@
 export type AppRoute =
-  | { view: 'vitrine' }
   | { view: 'market-home' }
   | {
       view: 'market-catalogue';
-      segment?: MarketSegment;
+      segment?: 'Tous' | ProductCategory;
       shopId?: string;
       filter?: 'all' | 'nouveautes';
     }
+  | { view: 'market-shop'; shopId: string }
   | { view: 'market-bestsellers' }
   | { view: 'market-product'; productId: string }
   | { view: 'market-cart' }
@@ -29,6 +29,8 @@ export type MarketSegment =
   | 'Bijoux'
   | 'Enfant'
   | 'Accessoires';
+
+export type ProductCategory = Exclude<MarketSegment, 'Tous'> | (string & {});
 
 export type ProductColor =
   | 'Noir'
@@ -191,7 +193,7 @@ export interface Product {
   shopName: string;
   ownerUid?: string;
   condition: ProductCondition;
-  segment: Exclude<MarketSegment, 'Tous'>;
+  segment: ProductCategory;
   color?: ProductColor;
   priceFcfa: number;
   material: string;
@@ -401,7 +403,7 @@ export interface SellerDraft {
   id?: string;
   name: string;
   condition: ProductCondition;
-  segment: Exclude<MarketSegment, 'Tous'>;
+  segment: ProductCategory;
   color: ProductColor;
   priceFcfa: string;
   stockCount: string;

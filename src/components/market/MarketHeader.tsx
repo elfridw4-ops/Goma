@@ -19,7 +19,6 @@ interface MarketHeaderProps {
   activeView: string;
   showInfoBanner?: boolean;
   onChangeCondition: (condition: ProductCondition) => void;
-  onGoVitrine: () => void;
   onGoMarketHome: () => void;
   onGoCatalogue: () => void;
   onGoBestSellers: () => void;
@@ -59,7 +58,11 @@ export function MarketHeader({
     session && (session.role === 'admin' || session.role === 'super_admin');
 
   return (
-    <div className={isProductView ? 'relative z-[100]' : 'sticky top-0 z-[100]'}>
+    <div
+      className={`${isProductView ? 'relative z-[100]' : 'sticky top-0 z-[100]'} pt-[env(safe-area-inset-top)] ${
+        showInfoBanner ? 'bg-[#1A120D] dark:bg-bg-surface-2' : 'glass-surface-light'
+      }`}
+    >
       {showInfoBanner && (
         <div className="bg-[#1A120D] dark:bg-bg-surface-2 border-b border-[#D4A574]/20 py-1.5 px-3 sm:px-4 text-center">
           <p className="font-body text-[11px] sm:text-xs leading-snug text-[#F2E9DA]">

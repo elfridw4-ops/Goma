@@ -4,9 +4,9 @@ import type {
   DeliveryCheckResult,
   DeliveryMode,
   GeoCoordinates,
-  MarketSegment,
   PaymentMethod,
   Product,
+  ProductCategory,
   ProductColor,
   ProductCondition,
   SellerDraft,
@@ -151,7 +151,7 @@ export function checkDeliveryByCity(
 
 export interface ExtendedCatalogFilterOptions {
   condition?: ProductCondition | 'all';
-  segment: MarketSegment;
+  segment: 'Tous' | ProductCategory;
   query: string;
   shopId?: string;
   filter?: 'all' | 'nouveautes';
@@ -507,6 +507,10 @@ export function validateSellerDraft(
     errors.material = 'Précisez la matière (ex. Coton, Denim, Cuir).';
   }
 
+  if (!draft.segment || draft.segment.trim().length < 2) {
+    errors.segment = 'Choisissez ou saisissez une catégorie (min. 2 caractères).';
+  }
+
   const parsedSizes = draft.sizesInput
     .split(',')
     .map((s) => s.trim())
@@ -568,7 +572,7 @@ export function createProductFromDraft(
     shopName,
     ownerUid: options?.ownerUid ?? 'vendor-local',
     condition: draft.condition,
-    segment: draft.segment,
+    segment: draft.segment.trim(),
     color,
     priceFcfa: Math.round(Number(draft.priceFcfa)),
     material: draft.material.trim(),
@@ -638,7 +642,7 @@ export function mergeWishlistOnAuth(
 
 export interface UrlSearchState {
   etat?: ProductCondition | 'all';
-  segment?: MarketSegment;
+  segment?: 'Tous' | ProductCategory;
   filter?: 'all' | 'nouveautes';
   q?: string;
   sort?: SortOption;
@@ -651,7 +655,7 @@ export interface UrlSearchState {
   dist?: number;
 }
 
-const VALID_SEGMENTS: MarketSegment[] = [
+const VALID_SEGMENTS: readonly string[] = [
   'Tous',
   'Homme',
   'Femme',
@@ -679,7 +683,7 @@ export function parseUrlSearchState(search: string): UrlSearchState {
     result.etat = etat;
   }
 
-  const segment = params.get('segment') as MarketSegment | null;
+  const segment = params.get('segment')?.trim();
   if (segment && VALID_SEGMENTS.includes(segment)) {
     result.segment = segment;
   }

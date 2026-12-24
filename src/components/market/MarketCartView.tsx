@@ -147,6 +147,12 @@ export function MarketCartView({
     setForm((prev) => ({
       ...prev,
       deliveryMode: mode,
+      paymentMethod:
+        mode === 'pickup'
+          ? 'cod'
+          : prev.paymentMethod === 'cod'
+            ? 'mtn_money'
+            : prev.paymentMethod,
       address:
         mode === 'pickup'
           ? PICKUP_POINTS.includes(prev.address as (typeof PICKUP_POINTS)[number])
@@ -236,7 +242,9 @@ export function MarketCartView({
             {lastOrder
               ? 'Commande confirmée'
               : checkoutOpen
-                ? 'Paiement Mobile Money'
+                ? form.deliveryMode === 'pickup'
+                  ? 'Validation du retrait'
+                  : 'Livraison & paiement'
                 : 'Votre panier'}
           </h1>
         </div>
@@ -249,7 +257,11 @@ export function MarketCartView({
           >
             {[
               { step: 1, label: '1. Panier', sub: 'Vérification' },
-              { step: 2, label: '2. Mobile Money', sub: 'Livraison & règlement' },
+              {
+                step: 2,
+                label: form.deliveryMode === 'pickup' ? '2. Point relais' : '2. Paiement',
+                sub: form.deliveryMode === 'pickup' ? 'Retrait 0 F' : 'Livraison & règlement',
+              },
               { step: 3, label: '3. SMS + QR Code', sub: 'Reçu & suivi' },
             ].map((item) => {
               const isCurrent = activeStep === item.step;
@@ -588,7 +600,11 @@ export function MarketCartView({
                 />
                 <div className="relative z-10 flex items-center justify-between gap-2">
                   <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D4A574]">
-                    {checkoutOpen ? 'Étape 2 · Règlement' : 'Récapitulatif Goma'}
+                    {checkoutOpen
+                      ? form.deliveryMode === 'pickup'
+                        ? 'Étape 2 · Retrait'
+                        : 'Étape 2 · Règlement'
+                      : 'Récapitulatif Goma'}
                   </span>
                   <span className="font-mono-tabular text-[11px] font-semibold text-[#FBF7EF]/90">
                     {totals.itemCount} {totals.itemCount > 1 ? 'pièces' : 'pièce'}
@@ -730,11 +746,15 @@ export function MarketCartView({
                       onClick={handleCheckoutTrigger}
                       className="w-full rounded-2xl bg-[#14100C] dark:bg-primary px-5 py-4 min-h-[50px] text-sm font-display font-bold text-[#FBF7EF] dark:text-[#1A120D] hover:opacity-92 active:scale-[0.98] transition-[opacity,transform] duration-150 cursor-pointer shadow-md"
                     >
-                      Payer {formatPriceFcfa(totals.totalFcfa)} →
+                      {form.deliveryMode === 'pickup'
+                        ? `Réserver en retrait · ${formatPriceFcfa(totals.totalFcfa)} →`
+                        : `Payer ${formatPriceFcfa(totals.totalFcfa)} →`}
                     </button>
                     <p className="text-center font-body text-[11px] text-text-medium">
                       {session
-                        ? 'Validation instantanée Mobile Money (MTN, Moov), carte ou espèces à la remise.'
+                        ? form.deliveryMode === 'pickup'
+                          ? 'Retrait gratuit (0 F) : règlement sur place au point relais.'
+                          : 'Validation instantanée Mobile Money (MTN, Moov), carte ou espèces à la remise.'
                         : 'Connectez-vous pour finaliser votre commande en 3 taps.'}
                     </p>
                   </div>
@@ -746,41 +766,6 @@ export function MarketCartView({
                   noValidate
                   className="space-y-3.5 pt-3 border-t border-border"
                 >
-                  {/* Mode de remise */}
-                  <div>
-                    <p className="block text-xs font-display font-semibold text-text-high mb-1.5">
-                      Mode de remise
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        aria-pressed={form.deliveryMode === 'delivery'}
-                        onClick={() => handleModeChange('delivery')}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-display font-semibold cursor-pointer ${
-                          form.deliveryMode === 'delivery'
-                            ? 'border-primary bg-primary/18 text-text-high'
-                            : 'border-border bg-bg-surface-2 text-text-medium hover:text-text-high'
-                        }`}
-                      >
-                        <Truck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>Livraison</span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={form.deliveryMode === 'pickup'}
-                        onClick={() => handleModeChange('pickup')}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-display font-semibold cursor-pointer ${
-                          form.deliveryMode === 'pickup'
-                            ? 'border-primary bg-primary/18 text-text-high'
-                            : 'border-border bg-bg-surface-2 text-text-medium hover:text-text-high'
-                        }`}
-                      >
-                        <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>Retrait (0 F)</span>
-                      </button>
-                    </div>
-                  </div>
-
                   <div>
                     <label
                       htmlFor="co-name"
@@ -939,7 +924,7 @@ export function MarketCartView({
                               : 'Cotonou',
                           })
                         }
-                        className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
+                        className="w-full rounded-[10px] border border-border bg-bg-surface-2 px-2.5 pr-7 py-2.5 text-sm text-text-high truncate"
                       >
                         {PICKUP_POINTS.map((point) => (
                           <option key={point} value={point}>
@@ -950,87 +935,95 @@ export function MarketCartView({
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="block text-xs font-display font-semibold text-text-high">
-                        Moyen de paiement
+                  {form.deliveryMode === 'pickup' ? (
+                    <div
+                      data-testid="pickup-payment-note"
+                      className="rounded-xl border border-primary/35 bg-primary/10 px-3.5 py-2.5 flex items-start gap-2.5"
+                    >
+                      <MapPin className="w-4 h-4 text-secondary dark:text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                      <p className="font-body text-xs leading-snug text-text-high">
+                        Règlement sur place au point relais (espèces ou Mobile Money lors de la remise).
                       </p>
-                      <span className="font-mono-tabular text-[10px] uppercase tracking-wider text-secondary dark:text-primary">
-                        Chiffré · FedaPay
-                      </span>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {PAYMENT_OPTIONS.map((method) => {
-                        const selected = form.paymentMethod === method;
-                        const subtitle =
-                          method === 'mtn_money'
-                            ? 'Validation USSD instantanée'
-                            : method === 'moov_money'
-                              ? 'Portefeuille Mobile Bénin'
-                              : method === 'cod'
-                                ? 'Espèces / Mobile au retrait'
-                                : 'Visa, Mastercard sécurisée';
-                        return (
-                          <button
-                            key={method}
-                            type="button"
-                            aria-pressed={selected}
-                            onClick={() =>
-                              setForm({ ...form, paymentMethod: method })
-                            }
-                            className={`relative overflow-hidden text-left rounded-xl border p-3.5 min-h-[68px] flex flex-col justify-between gap-2 active:scale-[0.98] transition-all cursor-pointer ${
-                              selected
-                                ? 'border-[#C08A2E] bg-gradient-to-br from-[#2B211B] via-[#1A120D] to-[#3A2718] text-[#FBF7EF] shadow-md'
-                                : 'border-border bg-bg-surface-2 text-text-high hover:border-secondary/60'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2 w-full">
+                  ) : (
+                    <div className="space-y-2" data-testid="delivery-payment-section">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="block text-xs font-display font-semibold text-text-high">
+                          Moyen de paiement
+                        </p>
+                        <span className="font-mono-tabular text-[10px] uppercase tracking-wider text-secondary dark:text-primary">
+                          Chiffré · FedaPay
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {PAYMENT_OPTIONS.map((method) => {
+                          const selected = form.paymentMethod === method;
+                          const shortSub =
+                            method === 'mtn_money'
+                              ? 'USSD direct'
+                              : method === 'moov_money'
+                                ? 'Mobile Bénin'
+                                : method === 'cod'
+                                  ? 'À la remise'
+                                  : 'Visa / Master';
+                          return (
+                            <button
+                              key={method}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() =>
+                                setForm({ ...form, paymentMethod: method })
+                              }
+                              className={`relative overflow-hidden text-left rounded-xl border px-2.5 py-2.5 min-h-[54px] flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer ${
+                                selected
+                                  ? 'border-[#C08A2E] bg-[#1A120D] text-[#FBF7EF] shadow-sm'
+                                  : 'border-border bg-bg-surface-2 text-text-high hover:border-secondary/60'
+                              }`}
+                            >
                               <span
-                                className={`inline-flex items-center justify-center w-8 h-8 rounded-lg shrink-0 ${
+                                className={`inline-flex items-center justify-center w-7 h-7 rounded-lg shrink-0 ${
                                   selected
                                     ? 'bg-[#D4A574]/20 text-[#D4A574]'
                                     : 'bg-bg-surface-1 text-text-high border border-border'
                                 }`}
                               >
-                                <PaymentMethodIcon method={method} className="w-4 h-4 shrink-0" />
+                                <PaymentMethodIcon method={method} className="w-3.5 h-3.5 shrink-0" />
                               </span>
-                              <span
-                                aria-hidden="true"
-                                className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
-                                  selected
-                                    ? 'border-[#D4A574] bg-[#C08A2E] text-[#1A120D]'
-                                    : 'border-border bg-bg-surface-1'
-                                }`}
-                              >
-                                {selected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                              </span>
-                            </div>
-                            <div className="min-w-0">
-                              <p
-                                translate={
-                                  method === 'mtn_money' || method === 'moov_money'
-                                    ? 'no'
-                                    : undefined
-                                }
-                                className={`font-display text-xs font-bold truncate ${
-                                  selected ? 'text-[#FBF7EF]' : 'text-text-high'
-                                }`}
-                              >
-                                {PAYMENT_METHOD_LABELS[method]}
-                              </p>
-                              <p
-                                className={`font-body text-[11px] truncate ${
-                                  selected ? 'text-[#F2E9DA]/75' : 'text-text-medium'
-                                }`}
-                              >
-                                {subtitle}
-                              </p>
-                            </div>
-                          </button>
-                        );
-                      })}
+                              <div className="min-w-0 flex-1">
+                                <p
+                                  translate={
+                                    method === 'mtn_money' || method === 'moov_money'
+                                      ? 'no'
+                                      : undefined
+                                  }
+                                  className={`font-display text-[11px] font-bold leading-tight truncate ${
+                                    selected ? 'text-[#FBF7EF]' : 'text-text-high'
+                                  }`}
+                                >
+                                  {PAYMENT_METHOD_LABELS[method]}
+                                </p>
+                                <p
+                                  className={`font-body text-[10px] leading-tight truncate ${
+                                    selected ? 'text-[#F2E9DA]/75' : 'text-text-medium'
+                                  }`}
+                                >
+                                  {shortSub}
+                                </p>
+                              </div>
+                              {selected && (
+                                <span
+                                  aria-hidden="true"
+                                  className="w-4 h-4 rounded-full bg-[#C08A2E] text-[#1A120D] flex items-center justify-center shrink-0"
+                                >
+                                  <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {typeof navigator !== 'undefined' && !navigator.onLine && (
                     <div

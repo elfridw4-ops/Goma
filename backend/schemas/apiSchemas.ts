@@ -63,7 +63,7 @@ export const UpdateProfileSchema = z.object({
 
 export const ProductFilterQuerySchema = z.object({
   condition: z.enum(['neuf', 'frip', 'all']).optional(),
-  segment: z.enum(['Tous', ...PRODUCT_SEGMENTS_ZOD]).optional(),
+  segment: z.string().trim().max(48).optional(),
   filter: z.enum(['all', 'nouveautes']).optional(),
   q: z.string().trim().max(120).optional(),
   shopId: z.string().trim().max(80).optional(),
@@ -108,7 +108,7 @@ export const SaveProductSchema = z.object({
   shopId: z.string().trim().min(2).max(90),
   shopName: z.string().trim().min(2).max(120),
   condition: z.enum(['neuf', 'frip']),
-  segment: z.enum(PRODUCT_SEGMENTS_ZOD),
+  segment: z.string().trim().min(2, 'Catégorie requise (min. 2 caractères).').max(48),
   color: z.enum(PRODUCT_COLORS_ZOD).optional(),
   priceFcfa: z.coerce.number().int().min(100, 'Prix minimum 100 FCFA.').max(50_000_000),
   material: z.string().trim().min(1).max(120),
