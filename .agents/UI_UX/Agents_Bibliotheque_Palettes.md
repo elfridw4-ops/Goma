@@ -912,6 +912,15 @@ Penser à cette palette quand : startup éducation/civic tech qui veut un bleu v
 
 ### 4.6 NEUTRES & MINIMALES
 
+#### Dune & Papier
+Fond      : #F8F8F7 — blanc papier pâle (variante : #F8F8F8)
+Texte     : #34322D — noir dune chaud
+Accent 1  : #34322D — noir dune (aplats, logo & CTA)
+Support   : #FFFFFF — blanc pur (surfaces/cartes)
+Tonalité  : minimaliste, éditorial et chaleureux — un noir chaud plutôt que numérique, pensé pour la lecture longue sans fatigue oculaire.
+Penser à cette palette quand : produit IA/agent autonome ou éditorial, qui veut du neutre habité et intemporel ; page éditorial, journal qui sera lue par des personnes agées; brief cherche un duo noir/blanc adouci sans recourir à un accent coloré dominant ; alternative plus chaude à Brume & Noir (#EDEDEC / #17181A).
+Note d'origine : dérivée des fondations publiques de Manus AI (manus.im).
+
 #### Brume & Noir
 Fond : #EDEDEC — gris brume
 Texte : #17181A — noir

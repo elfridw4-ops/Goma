@@ -27,10 +27,10 @@ ERREUR DÉTECTÉE (auto ou "Fix It")
 
 | Niveau | Exemples concrets |
 |---|---|
-| CRITICAL | Changement de modèle IA requis ; secret exposé dans le bundle ; auth bypass ; suppression irréversible de données ; build de production cassé ; faille de sécurité exploitable |
+| CRITICAL | Changement de modèle IA requis ; secret, mot de passe, identifiant ou e-mail en dur ou exposé (code, tests, config, bundle, logs, historique Git) ; auth bypass ; suppression irréversible de données ; build de production cassé ; faille de sécurité exploitable ; README désynchronisé |
 | HIGH | Erreur serveur 500 répétée ; boucle infinie ; régression sur une feature critique ; problème d'authentification non-critique |
 | MEDIUM | Bug isolé avec workaround ; erreur d'affichage non bloquante ; formulaire qui ne soumet pas dans un cas précis |
-| LOW | Coquille dans un texte ; icône mal alignée ; console.log oublié ; typo dans un commentaire |
+| LOW | Coquille dans un texte ; icône mal alignée ; console.log oublié sans donnée sensible ; typo dans un commentaire |
 
 ---
 
@@ -41,7 +41,7 @@ ERREUR DÉTECTÉE (auto ou "Fix It")
 ```
 1. NE RIEN MODIFIER dans le code
 2. Identifier la cause racine (Evidence-First — preuve fichier:ligne)
-3. Écrire dans RAPPORT_AGENTS.md :
+3. Écrire dans RAPPORT_AGENTS.md (faille de sécurité : dans .private/, voir P-BLOQUANTS.md §EXPOSITION) :
    RAPPORT FIX-IT — [CRITICAL] — [horodatage]
    Erreur : [description exacte]
    Cause identifiée : [CONFIRMÉ / PROBABLE / NON VÉRIFIÉ] — [preuve]
@@ -58,6 +58,9 @@ Si l'erreur est liée au modèle IA (quota atteint, provider indisponible, rate 
 → NE PAS substituer un autre modèle
 → NE PAS changer le provider
 
+**Cas particulier — Secret ou identifiant :**
+→ Appliquer `AGENTS.md §0.1` : ne rien committer, masquer la valeur dans le rapport, demander la révocation/rotation si elle a été committée
+
 ---
 
 ## §HIGH — Erreur Classée HIGH
@@ -66,7 +69,7 @@ Si l'erreur est liée au modèle IA (quota atteint, provider indisponible, rate 
 
 ```
 1. Identifier la cause racine (Evidence-First)
-2. Générer /plans/PLAN_YYYY-MM-DD_fix-[description].md avec :
+2. Générer /plans/PLAN_YYYY-MM-DD_fix-[description].md (faille de sécurité : dans .private/) avec :
    - Cause racine (prouvée)
    - Périmètre de correction (fichiers exacts)
    - Fix proposé (minimal safe fix)
@@ -115,7 +118,7 @@ Si l'erreur est liée au modèle IA (quota atteint, provider indisponible, rate 
 
 - **Jamais** désactiver une validation ou un indicateur de sécurité pour faire disparaître une erreur
 - **Jamais** insérer un `setTimeout` ou un délai arbitraire pour masquer une race condition
-- **Jamais** changer le texte d'un message d'erreur pour "cacher" l'erreur applicative
+- **Jamais** changer le texte d'un message d'erreur pour "cacher" l'erreur applicative (les réponses génériques d'authentification restent obligatoires : `P-BLOQUANTS.md §SECURITE`)
 - **Jamais** commenter du code avec `// TODO fix later` et considérer l'erreur résolue
 - **Jamais** supprimer un test qui échoue plutôt que de corriger le code testé
 - **Jamais** hardcoder une valeur qui contourne un système de configuration
@@ -124,11 +127,13 @@ Si l'erreur est liée au modèle IA (quota atteint, provider indisponible, rate 
 
 ## §FORMAT-RAPPORT — Format du Rapport Fix It dans RAPPORT_AGENTS.md
 
+> Faille de sécurité non corrigée : ce rapport s'écrit dans `.private/`, jamais dans un fichier versionné (`P-BLOQUANTS.md §EXPOSITION`).
+
 ```markdown
 ## RAPPORT FIX-IT — [NIVEAU] — YYYY-MM-DDTHH:MM:SS+01:00
 
 **Erreur détectée :** [description]
-**Cause racine :** [CONFIRMÉ/PROBABLE/NON VÉRIFIÉ] — `fichier:ligne` — [extrait]
+**Cause racine :** [CONFIRMÉ/PROBABLE/NON VÉRIFIÉ] — `fichier:ligne` — [extrait, secrets masqués]
 **Niveau :** CRITICAL / HIGH / MEDIUM / LOW
 **Statut :** BLOQUÉ (attente validation) / CORRIGÉ / EN ATTENTE
 
@@ -137,4 +142,6 @@ Si l'erreur est liée au modèle IA (quota atteint, provider indisponible, rate 
 - Description : [ce qui a été changé et pourquoi]
 
 **Fichiers NON modifiés :** [liste exhaustive]
+
+**Trace `AGENTS.md §0.5` :** SECRETS / HORODATAGES / LÉGAL / DOC
 ```

@@ -1,9 +1,68 @@
 # AGENTS.md — Charte Opérationnelle Interne
 > Point d'entrée global des agents. Les règles détaillées et l'inventaire des agents sont centralisés dans `.agents/NOYAU.md`.
 
+## 0. RÈGLES PRIORITAIRES — À LIRE ET APPLIQUER EN PREMIER
+
+Ces règles s'appliquent à **toute modification du dépôt**, y compris en mode `autoagent:go`. Elles s'ajoutent aux protocoles bloquants sans les assouplir ; en cas de conflit, **la règle la plus stricte l'emporte**.
+
+> **LA SÉCURITÉ PRIME TOUJOURS SUR LES FONCTIONNALITÉS ET LE DESIGN.**
+
+### 0.1 Secrets et identifiants : jamais en dur, jamais par défaut
+
+- **Aucun** mot de passe, identifiant (connexion, compte, service), adresse e-mail, clé, jeton ou chaîne de connexion écrit en dur ou fourni par défaut : code, tests, seeds, scripts, configuration, règles de sécurité, documentation, plans.
+- Tout passe par les variables d'environnement ou un gestionnaire de secrets. `.env.example` ne liste que des noms, sans valeur ; les `.env` réels sont exclus de Git.
+- **Aucun fallback** sur ces valeurs (`process.env.X || "..."`, `?? "..."`, `os.getenv("X", "...")`) : une variable absente ou vide fait échouer le build ou le démarrage, avec un message qui la nomme. Cet échec est voulu : on fournit la variable, on n'ajoute **jamais** de valeur par défaut.
+- **Une variable exposée au client n'est pas un secret** : `VITE_*`, `NEXT_PUBLIC_*`, `REACT_APP_*` finissent dans le bundle. Les secrets restent exclusivement côté serveur.
+- Les valeurs publiques par conception (config web Firebase, clé publishable/anon Supabase) viennent aussi de l'environnement ; leur protection repose sur les Security Rules / RLS et la restriction des clés, jamais sur leur dissimulation.
+- Authentification, rôles et permissions sont **toujours vérifiés côté serveur** (API, Security Rules, RLS). Un contrôle dans l'interface ne protège rien ; aucun rôle ne dépend d'un e-mail écrit dans le code.
+- L'e-mail de contact public (pages légales, pied de page) vient lui aussi de l'environnement. Les tests génèrent leurs identifiants à l'exécution ou les lisent depuis l'environnement.
+
+**À chaque modification**, avant de livrer : contrôler le diff sur ces points et lancer le scanner de secrets du projet s'il existe (sinon, signaler son absence).
+
+**Si une violation est constatée** (dans les changements en cours ou dans du code préexistant) :
+
+1. **STOPPER** les modifications en cours et ne rien committer.
+2. Classer en **CRITICAL** et appliquer strictement `P-FIX-IT.md` et `P-BLOQUANTS.md` (plan et validation lorsqu'ils l'exigent), puis corriger.
+3. Ne jamais recopier la valeur (chat, logs, commits, rapports). Indiquer `fichier:ligne` et le type de secret dans le chat et dans un rapport hors Git (`P-BLOQUANTS.md §EXPOSITION`).
+4. Si la valeur a déjà été committée, la traiter comme compromise et demander sa **révocation/rotation** : la retirer du code ne l'efface pas de l'historique Git. Aucune réécriture d'historique sans validation.
+
+### 0.2 Horodatages : synchronisation atomique
+
+- Tout fichier modifié qui porte un horodatage de mise à jour (« Dernière mise à jour », `updated`, `lastModified`, version datée, etc.) voit cet horodatage actualisé **dans la même opération et le même commit** que son contenu. Jamais l'un sans l'autre.
+- La date et l'heure viennent de l'horloge système (`Get-Date` sous Windows, `date` sous macOS/Linux), **jamais devinées** ; conserver le format et le fuseau du fichier.
+- **Ne pas réécrire** les dates qui attestent d'un fait passé : changelog, entrées de rapport, décisions (ADR), entrée en vigueur, dates de vérification ou de consultation juridique (sauf vérification réellement refaite), noms de migrations, logs, données.
+
+### 0.3 Pages légales : transparence totale
+
+- Si le projet a des pages légales (confidentialité, CGU/CGV, cookies, mentions légales, etc.), confronter **chaque modification de code** à ce qu'elles affirment : données collectées, finalités, destinataires (API, service d'IA, analytics, hébergeur), cookies et stockage local, durées de conservation, paiements, droits des utilisateurs.
+- En cas d'écart : appliquer §7 et mettre à jour les pages **dans la même modification**. Le corpus `code_du_numerique/` guide et éclaire ; il ne prouve pas à lui seul le droit en vigueur (§7.4).
+- Une page légale décrit ce que fait le code, elle ne le rend pas licite. Signaler tout problème de conformité au lieu de le couvrir par du texte, et ne rien affirmer de non vérifié.
+- Toute rédaction juridique destinée à publication est signalée pour validation humaine (§7.6).
+
+### 0.4 README et documentation : fidèles au code
+
+- `docs/` porte le détail utile au développement (architecture, comportements, noms des variables d'environnement) et suit le code **dans la même modification** (`P-BLOQUANTS.md §DOCS`).
+- `README.md` suit aussi le code, mais reste au **strict minimum public** (`P-BLOQUANTS.md §README`) : jamais de détails internes.
+- **Aucun fichier versionné** ne révèle de quoi faciliter une attaque ni ne recommande une pratique qui crée une faille (`P-BLOQUANTS.md §EXPOSITION`).
+- Ne rien documenter qui ne soit pas implémenté ; signaler les commandes non testées.
+- Un écart **préexistant** du README, découvert en cours de tâche, est CRITICAL : le signaler et appliquer `P-FIX-IT.md §CRITICAL`.
+
+### 0.5 Preuve attendue dans le rapport
+
+```text
+SECRETS      : contrôlé (méthode) | violation → arrêt
+HORODATAGES  : fichiers actualisés | aucun concerné
+LÉGAL        : pages mises à jour | non impactées (motif) | aucune page légale
+DOC / README : mis à jour | non impactés (motif)
+```
+
+---
+
 ## 1. Séquence obligatoire — avant toute action
 
 ```text
+[0] APPLIQUER le §0 (règles prioritaires) avant, pendant et après toute modification.
+
 [1] LIRE intégralement le protocole bloquant réel :
     .agents/PROTOCOLES/P-BLOQUANTS.md
     Si le fichier est absent ou introuvable : signaler le blocage.
@@ -36,7 +95,10 @@
     - architecture et ADR existants ;
     - stratégie de tests et sécurité si elle existe
       (TESTING_AND_SECURITY_STRATEGY.md ou chemin équivalent) ;
-    - conventions, workflows et documentation de déploiement utiles.
+    - conventions, workflows et documentation de déploiement utiles ;
+    - lire obligatoirement `.agents/HELPER_AND_DOCS/Documentation_Architect.md`,
+      au minimum « Étape 6 — Vérification Croisée des Couches » et
+      « Matrice de Dépendances Inter-Documents ».
     Ne pas remplacer une source projet par une hypothèse générique.
 
 [8] SI LA TÂCHE PRÉSENTE UN ENJEU JURIDIQUE (voir §7) :
@@ -57,9 +119,9 @@
     - ne jamais déclarer un test réussi sans l'avoir exécuté ou vérifié.
 
 [11] METTRE À JOUR la documentation de façon ciblée
-     (docs/ + README.md si nécessaire), selon Documentation_Architect.md. La documentation doit évoluer **au même rythme** que le projet. Elle ne doit jamais devenir un instantané obsolète.
+     (docs/ + README.md dès que le changement les concerne, §0.4), selon Documentation_Architect.md. La documentation doit évoluer **au même rythme** que le projet. Elle ne doit jamais devenir un instantané obsolète.
 
-[12] PRODUIRE le rapport dans RAPPORT_AGENTS.md selon le format du protocole.
+[12] PRODUIRE le rapport dans RAPPORT_AGENTS.md selon le format du protocole, avec la trace du §0.5.
 ```
 
 ## 2. Règles de précédence et de coordination
@@ -127,31 +189,17 @@ Un test actif, une migration destructive, une suppression de données, un change
 8. **Tests proportionnés au risque** : toute modification comportementale doit être accompagnée des tests pertinents ; les parcours critiques exigent des tests d'intégration/E2E ou une justification explicite.
 9. **Preuve de validation** : les résultats de tests, scans et contrôles doivent être traçables ; un rapport de couverture ne prouve pas l'absence de vulnérabilité.
 10. **Environnements isolés** : tests, staging et production ne partagent pas les mêmes données, secrets ou opérations destructives.
-
-# ARCHITECTURE
-
-## 4.1. Séparation des responsabilités (MVC)
-- Chaque composant doit avoir un rôle clair (ex: présentation, contrôle, DAO, service, API)
-- Le code doit respecter la **structure MVC**
-- Il est interdit de fusionner les parties de l’application
-
-## 4.2. Règles de sécurité du code
-- Pas d’identifiants hardcodés
-- Pas de variables dans le code sans évaluation
-- Pas de modèles sans validation
-- Pas de données fictives
-
-## 4.3. Définition du modèle de conception
-- Toutes les données doivent être validées
-- Tous les composants doivent être **détaillés** dans `docs\architecture.md`
-- Ne pas utiliser des **dépendances génériques**
-
-## 4.4. Validation de l’architecture
-- Toute tâche doit être validée par le protocole de développement
-- Les tâches doivent **respecter la séparation** et l’architecture
-- **Les tests** doivent **respecter** la structure du code
-- La documentation doit être **d’actualisation**
-
+11. **Bonnes pratiques d'implémentation** :
+    - Respecter l'architecture, les conventions et les frontières de couches déjà établies.
+      Appliquer MVC lorsque ce modèle convient au projet, ou une architecture équivalente
+      adaptée à sa stack ; ne pas imposer MVC ni entreprendre de refonte hors périmètre.
+    - Avant d'ajouter du code, examiner les implémentations voisines et repérer les incohérences
+      de modèles, les API obsolètes, le code mort et la complexité inutile. Ne pas recopier ces
+      défauts dans le nouveau code ; ne traiter le code existant que dans le périmètre autorisé.
+    - Ne jamais affaiblir les tests pour les faire réussir : ne pas supprimer ou désactiver des
+      tests, relâcher leurs assertions ou remplacer un test pertinent par un test moins exigeant
+      dans le seul but d'obtenir un résultat vert. Corriger l'implémentation ou justifier le
+      changement légitime du contrat, puis tester le nouveau comportement.
 
 ---
 
@@ -221,7 +269,7 @@ Vérifier que le script existe avant exécution.
 
 ## 7. Exploitation du corpus juridique et contrôle d'applicabilité
 
-Cette procédure est **conditionnelle au risque**. Ne lance pas une recherche juridique complète pour une simple correction visuelle, une refactorisation sans effet métier ou une tâche technique manifestement sans incidence juridique.
+Cette procédure est **conditionnelle au risque**. Ne lance pas une recherche juridique complète pour une simple correction visuelle, une refactorisation sans effet métier ou une tâche technique manifestement sans incidence juridique. Le contrôle rapide des pages légales (§0.3) s'applique en revanche à **toute** modification de code.
 
 ### 7.1 Déclencheurs
 

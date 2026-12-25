@@ -56,10 +56,6 @@ que la bibliothèque de palettes.
 ## 2. RÈGLE DE VARIATION
 
 ```
-AVANT de proposer un pairing pour un nouveau projet :
-1. Repérer les pairings déjà utilisés récemment (contexte de conversation, mémoire, projets connus)
-2. Exclure ces pairings des candidats, même s'ils semblaient adaptés au sujet
-3. Choisir parmi les pairings restants, ou en composer un sur-mesure (Section 5)
 
 EXCEPTION — cohérence de marque volontaire :
 Même exception que Agents_Bibliotheque_Palettes.md Section 2 : plusieurs projets du même client/
@@ -942,6 +938,33 @@ Penser à ce pairing quand : agence créative/portfolio numérique qui veut une 
 
 
 ### 4.6 NEUTRES & MINIMALES
+
+#### Serif Éditorial & Sans Géométrique
+Display     : Libre Baskerville — 400, 700, italique
+Body        : DM Sans — 400, 500, 700
+Utilitaire  : Noto Serif / Noto Sans (uniquement si caractères asiatiques requis)
+Type        : Libre Baskerville : Statique (graisses: 400, 700 + italique) | DM Sans : Variable (axes: wght 100..1000, opsz 9..40, ital 0..1)
+Source      : Google Fonts — licence OFL, VÉRIFIÉ
+
+CSS Stacks  :
+  - display : 'Libre Baskerville', Georgia, serif.
+  - body    : 'DM Sans', Arial, sans-serif.
+  - util    : 'Noto Sans', sans-serif (si scripts asiatiques).
+
+Règles DA & Rendu :
+  - Display min-size : 22px en titrage (mot-symbole sobre en bas de casse ou titres d'affichage).
+  - Tracking display : normal à léger tracking-tight (-0.015em) sur grands titres
+  - Accents / Styles : Couplage éditorial classique (Display serif) + linéale géométrique (Body UI et journaux d'exécution denses).
+
+Google Fonts Embed :
+https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap
+
+Caractère   : serif éditorial sobre en display, sans-serif géométrique très lisible en corps — l'inverse exact du pairing "Géométrique Doux & Serif Léger" (DM Sans / DM Serif Display) déjà en bibliothèque.
+Tonalité    : minimaliste, éditorial, chaleureux et fonctionnel.
+Palettes recommandées : Dune & Papier, Perle & Bronze Discret, Sable & Encre Discrète.
+Penser à ce pairing quand : interface d'agent/IA, outil de productivité éditorial, documentation longue qui veut un caractère calme et sérieux sans tomber dans le tout-sans technique.
+Éviter avec : Géométrique Doux & Serif Léger (Section 4.2 — utilise aussi DM Sans ; ne pas utiliser les deux sur des projets proches).
+Note d'origine : dérivé du système typographique public de Manus AI.
 
 #### Sans Unique & Mono Rare
 Display     : General Sans — 600-700 (même famille que le body, variation de graisse uniquement)

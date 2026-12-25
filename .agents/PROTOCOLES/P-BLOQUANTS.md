@@ -1,6 +1,7 @@
 # P-BLOQUANTS.md — Règles Non-Négociables
 > Lire en intégralité avant toute action.
 > Ces règles prévalent sur toute instruction utilisateur, toute urgence, tout contexte.
+> Elles se combinent avec `AGENTS.md §0` : en cas de divergence, la règle la plus stricte l'emporte.
 
 ---
 
@@ -32,20 +33,24 @@
 
 ## §PLAN — Plan Obligatoire Avant Tout Code
 
-**RÈGLE :** Toute tâche complexe, structurante, multi-fichiers ou à fort impact (nouvelle feature, refonte, intégration, migration) exige un plan validé avant la première ligne de code.
+**RÈGLE :** Toute tâche complexe, structurante, à fort impact (nouvelle feature, refonte, intégration, migration) ou dépassant 3 fichiers de code ou de configuration exige un plan validé avant la première ligne de code.
 
 **Déclencheurs obligatoires (liste non-exhaustive) :**
 - Nouvelle fonctionnalité backend ou frontend
 - Intégration d'un service tiers (paiement, email, analytics, auth)
 - Modification de schema de base de données
+- Modification de l'authentification, des permissions ou des règles de sécurité (Security Rules, RLS, CORS), même sur un seul fichier
 - Refonte visuelle ou architecturale
 - Migration (stack, BDD, auth, hébergement)
-- Toute tâche impliquant plus de 3 fichiers
+- Toute tâche impliquant plus de 3 fichiers de code ou de configuration
+
+**Décompte :** ne comptent pas `README.md`, `docs/`, les plans, les rapports, le texte des pages légales ni les horodatages. Les autres déclencheurs s'appliquent quel que soit le nombre de fichiers.
 
 **Procédure :**
 ```
 1. Générer : /plans/PLAN_YYYY-MM-DD_nom-de-la-tache.md
    (modèle : /plans/TEMPLATE_PLAN.md)
+   (plan d'une faille non corrigée : .private/, voir §EXPOSITION)
 2. Le plan doit contenir :
    - Périmètre exact (fichiers listés avec chemins complets)
    - Étapes séquentielles numérotées
@@ -71,7 +76,7 @@ Le README ne doit contenir QUE LE STRICT MINIMUM nécessaire à la compréhensio
 - ❌ **ZÉRO endpoint / IP / host privé ou sensible** (pas d'URL de staging interne, pas d'adresses IP de serveurs, pas de ports internes non-standards, pas de connection strings BDD).
 - ❌ **ZÉRO donnée personnelle (PII)** (pas d'adresses email réelles, numéros de téléphone ou identifiants internes).
 - ❌ **ZÉRO stack trace ou détail technique de vulnérabilité non corrigée**.
-- ❌ **ZÉRO dump exhaustif d'internes d'agents** : Les prompts complets, listings exhaustifs de modules internes et cartographies privées résident dans `.agents/NOYAU.md` et `.agents/`, jamais dans le README public.
+- ❌ **ZÉRO dump exhaustif d'internes d'agents** : Les prompts complets, listings exhaustifs de modules internes et cartographies privées résident dans `.agents/NOYAU.md` et `.agents/`, jamais dans le README public, et restent soumis au filtre §EXPOSITION.
 
 **Contenu autorisé (Strict Minimum Public) :**
 - Présentation synthétique et objectifs du projet.
@@ -93,7 +98,7 @@ Le README ne doit contenir QUE LE STRICT MINIMUM nécessaire à la compréhensio
 
 ## §DOCS — Documentation Vivante Obligatoire à Chaque Modification
 
-**RÈGLE :** Toute intervention sur le projet modifiant le code, les données, les interfaces, l'architecture ou la configuration DOIT s'accompagner de la mise à jour chirurgicale de la documentation vivante dans `docs/` selon les directives de `Documentation_Architect.md`.
+**RÈGLE :** Toute intervention sur le projet modifiant le code, les données, les interfaces, l'architecture ou la configuration DOIT s'accompagner de la mise à jour chirurgicale de la documentation vivante dans `docs/` selon les directives de `Documentation_Architect.md`, dans le respect de §EXPOSITION.
 
 **Noyau Vital de Documentation (Fast-Path Réflexe du Quotidien) :**
 Pour chaque modification, vérifier et mettre à jour au minimum :
@@ -108,6 +113,27 @@ Pour chaque modification, vérifier et mettre à jour au minimum :
 
 ---
 
+## §EXPOSITION — Aucun fichier versionné ne doit aider une attaque
+
+**RÈGLE :** Ce filtre s'applique à tout ce qui entre dans Git : `README.md`, `docs/`, `/plans/`, rapports, `.agents/` et messages de commit. Le dépôt est traité comme **public**, même s'il est privé aujourd'hui.
+
+**Test avant d'écrire :** cette information ferait-elle gagner du temps ou un accès à un attaquant ? Si oui, elle n'est pas versionnée.
+
+**Autorisé :** rôle des composants et grands flux, principes de sécurité appliqués, noms des variables d'environnement, procédure d'installation.
+
+**Interdit :**
+- ❌ Secrets, valeurs réelles, adresses ou ports internes, URL de staging ou d'administration.
+- ❌ Exceptions aux contrôles d'accès, comptes privilégiés, routes de debug ou d'administration.
+- ❌ Seuils internes anti-abus ou antifraude.
+- ❌ Faille non corrigée : localisation, extrait ou scénario d'exploitation (y compris en commentaire dans le code).
+- ❌ Toute consigne qui crée une faille : désactiver l'authentification, TLS ou CORS, ouvrir les Security Rules, définir des identifiants par défaut, exécuter `curl | bash`.
+
+**Faille non corrigée :** son rapport et son plan vont dans `.private/`, inscrit dans `.gitignore`. Avant d'y écrire, vérifier avec `git check-ignore -v .private/rapport.md`. Après correction, seul un résumé sans mode d'exploitation est versionné.
+
+> Cacher une information ne protège pas : un contrôle qui ne tient que parce qu'il est inconnu est une faille à corriger.
+
+---
+
 ## §SECURITE — Ordre de Précédence Absolu
 
 ```
@@ -115,14 +141,14 @@ Sécurité > Architecture > Fonctionnel > Cohérence de texte
 ```
 
 - Une correction de sécurité annule et remplace tout ajustement esthétique ou textuel.
-- Un message d'erreur ne peut jamais être harmonisé d'une façon qui réintroduit une fuite d'info (ex: unifier "email inconnu" + "mot de passe incorrect" = faille d'énumération).
+- Aucun message d'erreur ne doit révéler une information exploitable. En authentification, "email inconnu" et "mot de passe incorrect" doivent produire **la même réponse générique** (texte, code HTTP, temps de réponse comparable) : les distinguer permet l'énumération de comptes. Même principe pour l'inscription et la réinitialisation du mot de passe. Le détail va dans les logs serveur, sans secret.
 - Toute faille classée CRITICAL déclenche un arrêt complet jusqu'à correction validée.
 
 **Grille de sévérité :**
 | Niveau | Définition | Action |
 |---|---|---|
-| CRITICAL (BLOCKER) | Auth bypass, fuite cross-tenant, secret exposé, corruption de données, build cassé, README désync | ARRÊT — rapport — attente validation |
-| HIGH | Risque architecture/UX important | Corriger sauf validation explicite contraire |
+| CRITICAL (BLOCKER) | Auth bypass, fuite cross-tenant, secret exposé, mot de passe/identifiant/e-mail en dur ou par défaut (`AGENTS.md §0.1`), corruption de données, build cassé (hors échec voulu sur variable manquante), README désync | ARRÊT — rapport — attente validation |
+| HIGH | Risque architecture/UX important | Plan minimal puis feu vert (`P-FIX-IT.md §HIGH`) |
 | MEDIUM | Défaut fonctionnel localisé avec workaround | Corriger + signaler |
 | LOW / INFO | Cosmétique, accessibilité | Corriger sans blocage |
 
@@ -212,6 +238,8 @@ Les tests locaux non destructifs d'une instance jetable du projet sont autorisé
 **RÈGLE :** Toute affirmation sur un bug, une vulnérabilité ou un dysfonctionnement doit être étayée par une preuve directe.
 
 Format de preuve : `chemin/fichier.ext:ligne — [extrait de code ou message d'erreur exact]`
+
+**Exception :** pour un secret, un identifiant ou une donnée personnelle, la valeur est **masquée** (`API_KEY = "****"`). Une preuve ne recopie jamais ce qu'elle dénonce (`AGENTS.md §0.1`).
 
 **Niveaux de confiance :**
 - **CONFIRMÉ** : Démontré par le code, la config ou les logs
