@@ -29,7 +29,10 @@ import {
   computeAuditEntryHash,
   resolvePermissionLevel,
 } from './rbac';
-import { DEV_TEST_ACCOUNT_SEEDS } from '../../src/utils/devTestAccounts';
+import {
+  DEV_TEST_ACCOUNT_SEEDS,
+  isAiStudioPreviewHost,
+} from '../../src/utils/devTestAccounts';
 
 export interface StoredUserRecord {
   id: string;
@@ -115,7 +118,11 @@ class InMemoryPreviewStore {
       });
     }
 
-    if (process.env.NODE_ENV !== 'production') {
+    if (
+      !process.env.DATABASE_URL?.trim() &&
+      (process.env.NODE_ENV !== 'production' ||
+        isAiStudioPreviewHost(process.env.APP_URL))
+    ) {
       for (const devAcc of DEV_TEST_ACCOUNT_SEEDS) {
         if (!this.users.has(devAcc.id)) {
           this.users.set(devAcc.id, {

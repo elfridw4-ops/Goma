@@ -8,17 +8,18 @@
   - Catalogue public multi-segments (`Tous`, `Homme`, `Femme`, `Chaussure`, `Sacs`, `Bijoux`, `Enfant`, `Accessoires`) avec bascule `Neuf / Frip`, recherche, filtrage multi-critères (taille, **23 couleurs produit**, budget FCFA, proximité quartier/GPS Bénin via PostGIS `ST_DWithin` / `ST_Distance`) et tri.
   - Authentification hybride réelle (**Supabase Auth Google OAuth + JWT HS256 autonome**) + contrôle d'accès par rôles (`visitor`, `buyer`, `vendor`, `admin`, `super_admin`).
   - Panier et tunnel de commande avec décrémentation atomique des stocks en transaction SQL PostgreSQL (`SELECT ... FOR UPDATE`).
-  - Livraison Bénin (`1 000 F` Cotonou/Calavi `< 25 000 F`, offerte `>= 25 000 F`) et Retrait en boutique / point relais gratuit (`0 F`).
-  - Paiements FedaPay (`mtn_money`, `moov_money`, `card`) avec webhook HMAC-SHA256 + idempotence Redis et paiement à la remise (`cod`).
-  - Espace Client « Mon Dressing » (`/market/account`), Espace Vendeur (`/market/vendor`), Console Admin/Super Admin (`/admin`).
+  - Livraison Bénin **paramétrable par vendeur** (`deliveryFeeFcfa` et seuil `freeShippingThresholdFcfa` optionnel configurés par chaque boutique dans `/market/vendor` onglet « Livraison », sans bandeau d'annonce global figé) et Retrait en boutique / point relais gratuit (`0 F`).
+  - Paiements FedaPay (`mtn_money`, `moov_money`, `card`) avec grille compacte 2×2 (masquée dès que le Retrait est sélectionné) + webhook HMAC-SHA256 + idempotence Redis et paiement à la remise (`cod`).
+  - Espace Client « Mon Dressing » (`/market/account`, navigation adaptée au rôle + galerie Favoris visuelle à 2 colonnes avec ajout panier rapide et dock flottant + aperçu de commande + support/règles/lois), Profil Public Boutique (`/market/shop/:shopId`), Page Devenir Vendeur (`/market/become-seller`), Espace Vendeur (`/market/vendor`), Console Admin/Super Admin (`/admin`).
 - **Priorité moyenne** :
   - `[Ajout — 23/11/2026]` Classement dynamique **Meilleures ventes** (`/market/meilleures-ventes`) calculé sur les commandes payées/confirmées (9 filtres de périodes, bascule quantité / CA FCFA, Top 50, delta N-1, état vide propre sans fausses données).
   - `[Ajout — 23/11/2026]` Filtrage strict **Nouveautés** basé sur `status === 'published'` et `publishedAt < 14 jours` (indépendant de `updatedAt`).
   - `[Ajout — 23/11/2026]` Écran 404 explicite sur référence produit inexistante et `sitemap.xml` dynamique.
   - `[Ajout — 02/12/2026]` Découplage strict entre charte graphique UI (*Argile & Moutarde*) et nuancier produit multicolore (23 teintes + `Multicolore`) avec suggestion pixel `<canvas>` à l'import photo vendeur et surcharge manuelle.
   - `[Ajout — 07/12/2026]` Restriction stricte du suivi de disponibilité aux comptes connectés et panneau de filtres catalogue replié par défaut.
+  - `[Ajout — 24/12/2026]` Publication produit vendeur ouverte aux catégories personnalisées au-delà des 7 segments initiaux et affichage PWA `fullscreen` sans barre de navigation inférieure sur panier, favoris, profil et connexion.
 - **Priorité basse** :
-  - Expérience PWA installable avec cache hors-ligne complet (précache assets + images `StaleWhileRevalidate` + repli cache local résilient) et notification e-mail/SMS de confirmation de commande via Resend / Africa's Talking.
+  - Expérience PWA `fullscreen` installable à mise à jour instantanée (`skipWaiting`, `clientsClaim`, en-têtes HTTP `no-cache`/`no-store` sur HTML/API/SW, rechargement contrôlé sur `controllerchange`) + notification e-mail/SMS de confirmation de commande via Resend / Africa's Talking.
 
 ## Exigences Non-Fonctionnelles
 - **Performance** : Images locales optimisées en responsive WebP (`400/800/1200px`) + LQIP 20px + skeleton shimmer, compression client stricte des photos vendeur (`<= 110 Ko` WebP), cache lecture catalogue Upstash Redis (`TTL 60s`).

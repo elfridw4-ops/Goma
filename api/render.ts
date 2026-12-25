@@ -63,7 +63,7 @@ export default function handler(req: ServerlessRequest, res: ServerlessResponse)
 
   if (pathname === '/index.html') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=0, must-revalidate');
     res.status(200).send(template);
     return;
   }
@@ -72,6 +72,6 @@ export default function handler(req: ServerlessRequest, res: ServerlessResponse)
   const html = injectOgIntoHtml(template, meta, baseUrl);
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=0, must-revalidate');
   res.status(200).send(html);
 }

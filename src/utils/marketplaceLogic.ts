@@ -3,10 +3,11 @@ import type {
   CheckoutFormValues,
   DeliveryCheckResult,
   DeliveryMode,
+  DeliveryRuleConfig,
   GeoCoordinates,
-  MarketSegment,
   PaymentMethod,
   Product,
+  ProductCategory,
   ProductColor,
   ProductCondition,
   SellerDraft,
@@ -60,10 +61,49 @@ export function formatPriceFcfa(amount: number): string {
   return `${formatted} F`;
 }
 
+export function resolveDeliveryRuleForShop(
+  rule?: DeliveryRuleConfig | null,
+): {
+  baseFeeFcfa: number;
+  freeThresholdFcfa: number | null;
+} {
+  const rawFee = rule?.deliveryFeeFcfa;
+  const baseFeeFcfa =
+    typeof rawFee === 'number' && Number.isFinite(rawFee) && rawFee >= 0
+      ? Math.round(rawFee)
+      : STANDARD_SHIPPING_NOKOUE_FCFA;
+
+  const rawThreshold = rule?.freeShippingThresholdFcfa;
+  const freeThresholdFcfa =
+    rawThreshold === null || rawThreshold === 0
+      ? null
+      : typeof rawThreshold === 'number' &&
+          Number.isFinite(rawThreshold) &&
+          rawThreshold > 0
+        ? Math.round(rawThreshold)
+        : FREE_SHIPPING_THRESHOLD_FCFA;
+
+  return { baseFeeFcfa, freeThresholdFcfa };
+}
+
+export function formatShopDeliverySummary(
+  rule?: DeliveryRuleConfig | null,
+): string {
+  const { baseFeeFcfa, freeThresholdFcfa } = resolveDeliveryRuleForShop(rule);
+  if (baseFeeFcfa === 0) {
+    return 'Livraison offerte par la boutique (0 F) · Retrait point relais 0 F.';
+  }
+  if (freeThresholdFcfa !== null) {
+    return `Livraison ${formatPriceFcfa(baseFeeFcfa)} (offerte dès ${formatPriceFcfa(freeThresholdFcfa)}) · Retrait boutique 0 F.`;
+  }
+  return `Livraison ${formatPriceFcfa(baseFeeFcfa)} · Retrait boutique 0 F.`;
+}
+
 export function checkDeliveryByCity(
   city: string,
   subtotalFcfa = 0,
   deliveryMode: DeliveryMode = 'delivery',
+  rule?: DeliveryRuleConfig | null,
 ): DeliveryCheckResult {
   if (deliveryMode === 'pickup') {
     return {
@@ -90,9 +130,13 @@ export function checkDeliveryByCity(
     };
   }
 
+  const { baseFeeFcfa, freeThresholdFcfa } = resolveDeliveryRuleForShop(rule);
+
   if (normalized === 'cotonou' || normalized === 'abomey-calavi') {
-    const isFree = subtotalFcfa >= FREE_SHIPPING_THRESHOLD_FCFA;
-    const fee = isFree ? 0 : STANDARD_SHIPPING_NOKOUE_FCFA;
+    const isFree =
+      baseFeeFcfa === 0 ||
+      (freeThresholdFcfa !== null && subtotalFcfa >= freeThresholdFcfa);
+    const fee = isFree ? 0 : baseFeeFcfa;
     return {
       deliverable: true,
       city,
@@ -100,8 +144,12 @@ export function checkDeliveryByCity(
       feeFcfa: fee,
       payOnDelivery: true,
       message: isFree
-        ? `Livraison offerte en 48h à ${city} (dès ${formatPriceFcfa(FREE_SHIPPING_THRESHOLD_FCFA)}) · Paiement à la livraison disponible.`
-        : `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}, offerte dès ${formatPriceFcfa(FREE_SHIPPING_THRESHOLD_FCFA)}) · Retrait gratuit en point relais disponible.`,
+        ? freeThresholdFcfa !== null && baseFeeFcfa > 0
+          ? `Livraison offerte en 48h à ${city} (dès ${formatPriceFcfa(freeThresholdFcfa)}) · Paiement à la livraison disponible.`
+          : `Livraison offerte en 48h à ${city} · Paiement à la livraison disponible.`
+        : freeThresholdFcfa !== null
+          ? `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}, offerte dès ${formatPriceFcfa(freeThresholdFcfa)}) · Retrait gratuit en point relais disponible.`
+          : `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}) · Retrait gratuit en point relais disponible.`,
     };
   }
 
@@ -111,8 +159,10 @@ export function checkDeliveryByCity(
     normalized === 'ouidah' ||
     normalized === 'porto-novo'
   ) {
-    const isFree = subtotalFcfa >= FREE_SHIPPING_THRESHOLD_FCFA;
-    const fee = isFree ? 0 : STANDARD_SHIPPING_NOKOUE_FCFA;
+    const isFree =
+      baseFeeFcfa === 0 ||
+      (freeThresholdFcfa !== null && subtotalFcfa >= freeThresholdFcfa);
+    const fee = isFree ? 0 : baseFeeFcfa;
     return {
       deliverable: true,
       city,
@@ -121,13 +171,23 @@ export function checkDeliveryByCity(
       payOnDelivery: true,
       message: isFree
         ? `Livraison offerte en 48h à ${city} · Paiement à la livraison disponible.`
-        : `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}, offerte dès ${formatPriceFcfa(FREE_SHIPPING_THRESHOLD_FCFA)}) · Paiement à la livraison disponible.`,
+        : freeThresholdFcfa !== null
+          ? `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}, offerte dès ${formatPriceFcfa(freeThresholdFcfa)}) · Paiement à la livraison disponible.`
+          : `Livraison en 48h à ${city} (${formatPriceFcfa(fee)}) · Paiement à la livraison disponible.`,
     };
   }
 
   if (normalized === 'parakou') {
-    const isFree = subtotalFcfa >= FREE_SHIPPING_THRESHOLD_FCFA * 2;
-    const fee = isFree ? 0 : STANDARD_SHIPPING_NATIONAL_FCFA;
+    const parakouBaseFee =
+      baseFeeFcfa === 0
+        ? 0
+        : Math.max(STANDARD_SHIPPING_NATIONAL_FCFA, baseFeeFcfa + 1000);
+    const parakouThreshold =
+      freeThresholdFcfa !== null ? freeThresholdFcfa * 2 : null;
+    const isFree =
+      parakouBaseFee === 0 ||
+      (parakouThreshold !== null && subtotalFcfa >= parakouThreshold);
+    const fee = isFree ? 0 : parakouBaseFee;
     return {
       deliverable: true,
       city,
@@ -151,7 +211,7 @@ export function checkDeliveryByCity(
 
 export interface ExtendedCatalogFilterOptions {
   condition?: ProductCondition | 'all';
-  segment: MarketSegment;
+  segment: 'Tous' | ProductCategory;
   query: string;
   shopId?: string;
   filter?: 'all' | 'nouveautes';
@@ -167,11 +227,96 @@ export interface ExtendedCatalogFilterOptions {
   referenceNowMs?: number;
 }
 
+const FRENCH_STOP_WORDS = new Set([
+  'de',
+  'du',
+  'des',
+  'd',
+  'le',
+  'la',
+  'les',
+  'l',
+  'un',
+  'une',
+  'et',
+  'en',
+  'pour',
+  'au',
+  'aux',
+  'a',
+]);
+
+const FASHION_SYNONYMS: Record<string, string[]> = {
+  chaussure: ['chaussure', 'basket', 'sneaker', 'mocassin', 'sandale', 'mule', 'derby', 'derbies', 'soulier', 'escarpin', 'talon', 'botte'],
+  basket: ['basket', 'sneaker', 'chaussure'],
+  sneaker: ['sneaker', 'basket', 'chaussure'],
+  soulier: ['soulier', 'chaussure', 'derby', 'mocassin'],
+  frip: ['frip', 'friperie', 'occasion', 'vintage', 'seconde'],
+  friperie: ['frip', 'friperie', 'occasion', 'vintage', 'seconde'],
+  bijou: ['bijou', 'collier', 'bracelet', 'jonc', 'bague', 'creole', 'laiton', 'perle'],
+  sac: ['sac', 'cabas', 'besace', 'pochette', 'panier', 'sacoche'],
+  tshirt: ['tshirt', 'tee', 'haut', 'polo'],
+  tee: ['tshirt', 'tee', 'haut', 'polo'],
+  jean: ['jean', 'denim', 'selvedge', 'pantalon'],
+  pant: ['pantalon', 'jean', 'palazzo'],
+};
+
+function normalizeSearchText(raw: string): string {
+  return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/['’\-_/.,;:()&]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stemFrenchToken(token: string): string {
+  if (token.length <= 3) return token;
+  if (token.endsWith('aux') && token.length > 4) return `${token.slice(0, -3)}al`;
+  if (token.endsWith('ies') && token.length > 4) return `${token.slice(0, -3)}y`;
+  if (token.endsWith('es') && token.length > 4) return token.slice(0, -2);
+  if (token.endsWith('s') || token.endsWith('x')) return token.slice(0, -1);
+  if (token.endsWith('e') && token.length > 4) return token.slice(0, -1);
+  return token;
+}
+
+function matchesSearchQuery(haystackRaw: string, queryRaw: string): boolean {
+  const normalizedQuery = normalizeSearchText(queryRaw);
+  if (!normalizedQuery) return true;
+
+  const haystack = normalizeSearchText(haystackRaw);
+  if (haystack.includes(normalizedQuery)) return true;
+
+  const tokens = normalizedQuery
+    .split(' ')
+    .filter((t) => t.length > 0 && !FRENCH_STOP_WORDS.has(t));
+  if (tokens.length === 0) return true;
+
+  const haystackTokens = haystack.split(' ').filter(Boolean);
+  const haystackStems = haystackTokens.map(stemFrenchToken);
+
+  return tokens.every((token) => {
+    const stem = stemFrenchToken(token);
+    if (haystack.includes(token) || haystack.includes(stem)) return true;
+    if (haystackStems.some((hs) => hs.startsWith(stem) || stem.startsWith(hs) && hs.length >= 3)) {
+      return true;
+    }
+    const aliases = FASHION_SYNONYMS[token] ?? FASHION_SYNONYMS[stem];
+    if (aliases) {
+      return aliases.some((alias) => {
+        const aliasStem = stemFrenchToken(alias);
+        return haystack.includes(alias) || haystack.includes(aliasStem);
+      });
+    }
+    return false;
+  });
+}
+
 export function filterAndSortProducts(
   products: Product[],
   options: ExtendedCatalogFilterOptions,
 ): Product[] {
-  const normalizedQuery = options.query.trim().toLowerCase();
   const nowMs = options.referenceNowMs ?? Date.now();
   const normalizedSizes = (options.sizes ?? [])
     .map((s) => s.trim().toLowerCase())
@@ -264,7 +409,7 @@ export function filterAndSortProducts(
         }
       }
 
-      if (!normalizedQuery) {
+      if (!options.query.trim()) {
         return true;
       }
 
@@ -272,17 +417,15 @@ export function filterAndSortProducts(
         product.name,
         product.reference,
         product.segment,
-        product.condition,
+        product.condition === 'frip' ? 'frip friperie occasion' : 'neuf atelier',
         product.color ?? '',
         product.material,
         product.shopName,
         product.geoCity,
         product.description,
-      ]
-        .join(' ')
-        .toLowerCase();
+      ].join(' ');
 
-      return haystack.includes(normalizedQuery);
+      return matchesSearchQuery(haystack, options.query);
     });
 
   if (options.sortBy === 'price-asc') {
@@ -388,11 +531,13 @@ export function calculateCartTotals(
   cart: CartItem[],
   city = 'Cotonou',
   deliveryMode: DeliveryMode = 'delivery',
+  shops?: Shop[],
 ): {
   itemCount: number;
   subtotalFcfa: number;
   shippingFcfa: number;
   freeShippingRemainingFcfa: number;
+  appliedFreeShippingThresholdFcfa: number | null;
   totalFcfa: number;
 } {
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -406,8 +551,72 @@ export function calculateCartTotals(
       itemCount: 0,
       subtotalFcfa: 0,
       shippingFcfa: 0,
-      freeShippingRemainingFcfa: FREE_SHIPPING_THRESHOLD_FCFA,
+      freeShippingRemainingFcfa: 0,
+      appliedFreeShippingThresholdFcfa: null,
       totalFcfa: 0,
+    };
+  }
+
+  if (deliveryMode === 'pickup') {
+    return {
+      itemCount,
+      subtotalFcfa,
+      shippingFcfa: 0,
+      freeShippingRemainingFcfa: 0,
+      appliedFreeShippingThresholdFcfa: null,
+      totalFcfa: subtotalFcfa,
+    };
+  }
+
+  if (shops && shops.length > 0) {
+    const shopGroups = new Map<string, number>();
+    for (const item of cart) {
+      const key = item.shopId || item.shopName || 'default';
+      shopGroups.set(
+        key,
+        (shopGroups.get(key) ?? 0) + item.priceFcfa * item.quantity,
+      );
+    }
+
+    let totalShipping = 0;
+    let minRemaining: number | null = null;
+    let singleThreshold: number | null = null;
+    const isSingleShop = shopGroups.size === 1;
+
+    for (const [shopKey, groupSubtotal] of shopGroups.entries()) {
+      const matchedShop = shops.find(
+        (s) => s.id === shopKey || s.name === shopKey,
+      );
+      const { baseFeeFcfa, freeThresholdFcfa } = resolveDeliveryRuleForShop(
+        matchedShop,
+      );
+      const delivery = checkDeliveryByCity(
+        city,
+        groupSubtotal,
+        deliveryMode,
+        matchedShop,
+      );
+      totalShipping += delivery.deliverable ? delivery.feeFcfa : baseFeeFcfa;
+
+      if (isSingleShop) {
+        singleThreshold = freeThresholdFcfa;
+      }
+
+      if (baseFeeFcfa > 0 && freeThresholdFcfa !== null && delivery.feeFcfa > 0) {
+        const remaining = Math.max(0, freeThresholdFcfa - groupSubtotal);
+        if (remaining > 0 && (minRemaining === null || remaining < minRemaining)) {
+          minRemaining = remaining;
+        }
+      }
+    }
+
+    return {
+      itemCount,
+      subtotalFcfa,
+      shippingFcfa: totalShipping,
+      freeShippingRemainingFcfa: minRemaining ?? 0,
+      appliedFreeShippingThresholdFcfa: singleThreshold,
+      totalFcfa: subtotalFcfa + totalShipping,
     };
   }
 
@@ -425,6 +634,7 @@ export function calculateCartTotals(
     subtotalFcfa,
     shippingFcfa,
     freeShippingRemainingFcfa,
+    appliedFreeShippingThresholdFcfa: FREE_SHIPPING_THRESHOLD_FCFA,
     totalFcfa: subtotalFcfa + shippingFcfa,
   };
 }
@@ -507,6 +717,10 @@ export function validateSellerDraft(
     errors.material = 'Précisez la matière (ex. Coton, Denim, Cuir).';
   }
 
+  if (!draft.segment || draft.segment.trim().length < 2) {
+    errors.segment = 'Choisissez ou saisissez une catégorie (min. 2 caractères).';
+  }
+
   const parsedSizes = draft.sizesInput
     .split(',')
     .map((s) => s.trim())
@@ -568,7 +782,7 @@ export function createProductFromDraft(
     shopName,
     ownerUid: options?.ownerUid ?? 'vendor-local',
     condition: draft.condition,
-    segment: draft.segment,
+    segment: draft.segment.trim(),
     color,
     priceFcfa: Math.round(Number(draft.priceFcfa)),
     material: draft.material.trim(),
@@ -638,7 +852,7 @@ export function mergeWishlistOnAuth(
 
 export interface UrlSearchState {
   etat?: ProductCondition | 'all';
-  segment?: MarketSegment;
+  segment?: 'Tous' | ProductCategory;
   filter?: 'all' | 'nouveautes';
   q?: string;
   sort?: SortOption;
@@ -651,7 +865,7 @@ export interface UrlSearchState {
   dist?: number;
 }
 
-const VALID_SEGMENTS: MarketSegment[] = [
+const VALID_SEGMENTS: readonly string[] = [
   'Tous',
   'Homme',
   'Femme',
@@ -679,7 +893,7 @@ export function parseUrlSearchState(search: string): UrlSearchState {
     result.etat = etat;
   }
 
-  const segment = params.get('segment') as MarketSegment | null;
+  const segment = params.get('segment')?.trim();
   if (segment && VALID_SEGMENTS.includes(segment)) {
     result.segment = segment;
   }

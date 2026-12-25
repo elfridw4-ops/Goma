@@ -67,7 +67,7 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-13942bd7'], (function (workbox) { 'use strict';
+define(['./workbox-bbbdf4d3'], (function (workbox) { 'use strict';
 
   self.skipWaiting();
   workbox.clientsClaim();
@@ -78,34 +78,22 @@ define(['./workbox-13942bd7'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "/index.html",
-    "revision": "0.17c9m8ntgfo"
+    "revision": "0.bp69mfa2k6g"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("/index.html"), {
     allowlist: [/^\/(?!api\/|@).*/],
-    denylist: [/^\/api\//, /^\/@/]
+    denylist: [/^\/api\//, /^\/@/, /^\/src\//, /^\/node_modules\//]
   }));
-  workbox.registerRoute(/\/(?:@[^/?#]+|src|node_modules)(?:\/.*|$)|[?&]import\b|\/firebase-applet-config\.json/i, new workbox.NetworkFirst({
-    "cacheName": "goma-vite-dev-modules",
-    "networkTimeoutSeconds": 2,
-    "matchOptions": {
-      "ignoreVary": true
-    },
-    plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 500,
-      maxAgeSeconds: 604800
-    }), new workbox.CacheableResponsePlugin({
-      statuses: [0, 200]
-    })]
-  }), 'GET');
-  workbox.registerRoute(/\/(?:site\.webmanifest|manifest\.json|robots\.txt)$/i, new workbox.StaleWhileRevalidate({
+  workbox.registerRoute(/\/(?:site\.webmanifest|manifest\.json|robots\.txt)$/i, new workbox.NetworkFirst({
     "cacheName": "goma-pwa-manifest-cache",
+    "networkTimeoutSeconds": 3,
     "matchOptions": {
       "ignoreVary": true
     },
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 10,
-      maxAgeSeconds: 604800
+      maxAgeSeconds: 86400
     }), new workbox.CacheableResponsePlugin({
       statuses: [0, 200]
     })]

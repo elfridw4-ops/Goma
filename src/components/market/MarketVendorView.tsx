@@ -1,7 +1,9 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Archive,
+  ArrowLeft,
   CheckCircle2,
   Edit3,
   ImagePlus,
@@ -13,7 +15,9 @@ import {
   Star,
   Store,
   Trash2,
+  Truck,
   Wallet,
+  X,
 } from 'lucide-react';
 import { computeVendorProductPerformance } from '../../utils/dashboardMetrics';
 import { marketplaceService } from '../../services/marketplaceService';
@@ -40,6 +44,8 @@ import {
   PAYMENT_METHOD_LABELS,
   createProductFromDraft,
   formatPriceFcfa,
+  formatShopDeliverySummary,
+  resolveDeliveryRuleForShop,
   validateSellerDraft,
 } from '../../utils/marketplaceLogic';
 import { compressAndUploadProductImageWithMeta } from '../../utils/imageUpload';
@@ -47,6 +53,7 @@ import {
   formatSubmitShortcutHint,
   useUnsavedChangesWarning,
 } from '../../utils/uiHelpers';
+import { useModalAccessibility } from '../../utils/useModalAccessibility';
 import { ResilientImage } from '../ResilientImage';
 
 interface MarketVendorViewProps {
@@ -57,6 +64,7 @@ interface MarketVendorViewProps {
   payouts: PayoutRequest[];
   onGoLogin: () => void;
   onGoAccount: () => void;
+  onGoHome?: () => void;
   onSaveProduct: (product: Product, isUpdate: boolean) => Promise<void>;
   onArchiveProduct: (productId: string) => Promise<void>;
   onUpdateOrderFulfillment: (
@@ -69,6 +77,13 @@ interface MarketVendorViewProps {
     mobileMoneyNumber: string;
     provider: 'mtn_money' | 'moov_money';
   }) => Promise<void>;
+  onUpdateShopSettings?: (params: {
+    shopId: string;
+    deliveryFeeFcfa: number;
+    freeShippingThresholdFcfa: number | null;
+    pickupAddress?: string;
+    pickupHours?: string;
+  }) => Promise<Shop>;
 }
 
 const SEGMENTS: Exclude<MarketSegment, 'Tous'>[] = [
@@ -158,10 +173,12 @@ export function MarketVendorView({
   payouts,
   onGoLogin,
   onGoAccount,
+  onGoHome,
   onSaveProduct,
   onArchiveProduct,
   onUpdateOrderFulfillment,
   onRequestPayout,
+  onUpdateShopSettings,
 }: MarketVendorViewProps) {
   const canAccess =
     session &&
@@ -169,7 +186,7 @@ export function MarketVendorView({
       session.role === 'admin' ||
       session.role === 'super_admin');
 
-  const [tab, setTab] = useState<'catalog' | 'orders' | 'payouts' | 'reports'>('catalog');
+  const [tab, setTab] = useState<'catalog' | 'orders' | 'payouts' | 'reports' | 'settings'>('catalog');
   const [vendorStats, setVendorStats] = useState<VendorStatsSummary | null>(null);
   const [vendorReports, setVendorReports] = useState<ConfusionReport[]>([]);
   const [replyDraftMap, setReplyDraftMap] = useState<Record<string, string>>({});
@@ -195,6 +212,32 @@ export function MarketVendorView({
   const [confirmArchiveId, setConfirmArchiveId] = useState<string | null>(null);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [customCategoryMode, setCustomCategoryMode] = useState(false);
+  const [deliveryFeeInput, setDeliveryFeeInput] = useState('1000');
+  const [freeShippingEnabled, setFreeShippingEnabled] = useState(true);
+  const [freeThresholdInput, setFreeThresholdInput] = useState('25000');
+  const [pickupAddressInput, setPickupAddressInput] = useState('');
+  const [pickupHoursInput, setPickupHoursInput] = useState('');
+  const [savingShopSettings, setSavingShopSettings] = useState(false);
+  const [shopSettingsMsg, setShopSettingsMsg] = useState<string | null>(null);
+  const drawerCloseBtnRef = useRef<HTMLButtonElement>(null);
+
+  const closeDrawer = useCallback(() => {
+    setDrawerOpen(false);
+  }, []);
+
+  useModalAccessibility(drawerOpen, closeDrawer, drawerCloseBtnRef);
+
+  const openCreateDrawer = () => {
+    setEditingProductId(null);
+    setColorManuallyEdited(false);
+    setCustomCategoryMode(false);
+    setErrors({});
+    setFeedback(null);
+    setDraft(EMPTY_DRAFT);
+    setDrawerOpen(true);
+  };
 
   useEffect(() => {
     if (!canAccess) return;
@@ -207,6 +250,24 @@ export function MarketVendorView({
       .then(setVendorReports)
       .catch(() => {});
   }, [canAccess, sellerOrders.length, payouts.length]);
+
+  useEffect(() => {
+    if (!session) return;
+    const matched =
+      shops.find((s) => s.ownerUid === session.id || s.id === session.shopId) ??
+      shops[0];
+    if (!matched) return;
+    const rule = resolveDeliveryRuleForShop(matched);
+    setDeliveryFeeInput(String(rule.baseFeeFcfa));
+    setFreeShippingEnabled(rule.freeThresholdFcfa !== null);
+    setFreeThresholdInput(String(rule.freeThresholdFcfa ?? 25000));
+    setPickupAddressInput(matched.pickupAddress || '');
+    setPickupHoursInput(matched.pickupHours || '');
+  }, [
+    session?.id,
+    session?.shopId,
+    shops,
+  ]);
 
   const isCatalogDraftDirty =
     Boolean(canAccess) &&
@@ -232,13 +293,24 @@ export function MarketVendorView({
           <p className="font-body text-sm text-text-medium">
             Connectez-vous avec votre compte Google pour accéder à votre boutique, gérer vos stocks et suivre vos commandes.
           </p>
-          <button
-            type="button"
-            onClick={onGoLogin}
-            className="rounded-button bg-primary px-5 py-3 text-sm font-display font-bold text-[#2B211B] hover:bg-accent cursor-pointer"
-          >
-            Se connecter
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={onGoLogin}
+              className="rounded-xl bg-primary px-5 py-3 text-sm font-display font-bold text-[#1A120D] hover:bg-accent cursor-pointer"
+            >
+              Se connecter
+            </button>
+            {onGoHome && (
+              <button
+                type="button"
+                onClick={onGoHome}
+                className="rounded-xl border border-border bg-bg-surface-2 px-5 py-3 text-sm font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
+              >
+                Retour à la boutique
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -419,6 +491,9 @@ export function MarketVendorView({
   const handleEditProduct = (p: Product) => {
     setEditingProductId(p.id);
     setColorManuallyEdited(true);
+    setCustomCategoryMode(
+      !SEGMENTS.includes(p.segment as Exclude<MarketSegment, 'Tous'>),
+    );
     setDraft({
       id: p.id,
       name: p.name,
@@ -436,7 +511,8 @@ export function MarketVendorView({
       isUniquePiece: p.isUniquePiece,
     });
     setFeedback(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setErrors({});
+    setDrawerOpen(true);
   };
 
   const submitProductDraft = async () => {
@@ -472,7 +548,9 @@ export function MarketVendorView({
       );
       setEditingProductId(null);
       setColorManuallyEdited(false);
+      setCustomCategoryMode(false);
       setDraft(EMPTY_DRAFT);
+      setDrawerOpen(false);
     } catch (err) {
       setFeedback(
         err instanceof Error
@@ -533,37 +611,43 @@ export function MarketVendorView({
     { id: 'orders', label: 'Commandes', count: sellerOrders.length, icon: Store },
     { id: 'payouts', label: 'Versements', count: payouts.length, icon: Wallet },
     { id: 'reports', label: 'Signalements', count: vendorReports.length, icon: AlertTriangle },
+    { id: 'settings', label: 'Livraison', count: 1, icon: Truck },
   ] as const;
 
+  const activeTabLabel =
+    vendorTabs.find((t) => t.id === tab)?.label ?? 'Catalogue';
+
   return (
-    <div className="mx-auto max-w-[1280px] px-4 sm:px-6 py-6 sm:py-10 pb-24 md:pb-14">
-      <div className="lg:flex lg:items-start lg:gap-7">
-        {/* Dark Obsidian Executive Sidebar (Revendeur.jpg / Revendeur_all.jpg) */}
-        <aside
-          aria-label="Navigation espace vendeur"
-          className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 rounded-2xl border border-[#3B2B22] bg-[#120D09] text-[#FBF7EF] p-4 space-y-5 shadow-lg lg:sticky lg:top-24"
-        >
-          <div className="border-b border-[#F2E9DA]/12 pb-4 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D4A574]">
-                Boutique vendeur
-              </p>
-              <span className="font-mono-tabular text-[10px] text-[#F2E9DA]/75">
-                {vendorShop?.verified ? 'Vérifiée' : 'En attente'}
+    <div className="min-h-screen bg-bg-canvas lg:flex">
+      {/* Rail latéral exécutif plein hauteur (Revendeur_all.jpg dans la palette Warm Obsidian / Moutarde de Goma) */}
+      <aside
+        aria-label="Navigation espace vendeur"
+        className="hidden lg:flex lg:flex-col lg:w-64 xl:w-[272px] lg:min-h-screen lg:sticky lg:top-0 lg:self-start shrink-0 bg-[#1A120D] text-[#FBF7EF] border-r border-[#3B2B22] justify-between"
+      >
+        <div className="p-4 space-y-6 overflow-y-auto">
+          <div className="px-2 pt-1 pb-4 border-b border-[#F2E9DA]/12 space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-xl bg-[#C08A2E] text-[#1A120D] font-display text-sm font-black flex items-center justify-center shrink-0">
+                G
               </span>
+              <div className="min-w-0">
+                <p
+                  translate="no"
+                  className="font-display text-sm font-bold text-[#FBF7EF] truncate"
+                >
+                  {vendorShop?.name || session.fullName}
+                </p>
+                <p className="text-[11px] text-[#D4A574] truncate">
+                  {vendorShop?.verified ? 'Boutique vérifiée' : 'En attente'} · {vendorShop?.city || 'Bénin'}
+                </p>
+              </div>
             </div>
-            <p
-              translate="no"
-              className="font-display text-base font-bold text-[#FBF7EF] truncate"
-            >
-              {vendorShop?.name || session.fullName}
-            </p>
-            <p className="font-mono-tabular text-[11px] text-[#F2E9DA]/70">
-              {totalStockUnits} unité{totalStockUnits > 1 ? 's' : ''} · {vendorShop?.city || 'Bénin'}
-            </p>
           </div>
 
           <nav role="tablist" aria-label="Sections vendeur" className="space-y-1">
+            <p className="px-3 text-[11px] font-display font-semibold text-[#F2E9DA]/45 mb-1.5">
+              Gestion boutique
+            </p>
             {vendorTabs.map((t) => {
               const Icon = t.icon;
               const isActive = tab === t.id;
@@ -574,24 +658,24 @@ export function MarketVendorView({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setTab(t.id)}
-                  className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-display font-semibold transition-colors cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-display font-semibold transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#C08A2E] text-[#1A120D]'
-                      : 'text-[#F2E9DA]/80 hover:bg-[#1E1611] hover:text-[#FBF7EF]'
+                      ? 'bg-[#C08A2E] text-[#1A120D] shadow-sm'
+                      : 'text-[#F2E9DA]/80 hover:bg-[#2B211B] hover:text-[#FBF7EF]'
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
+                  <span className="flex items-center gap-2.5 min-w-0">
                     <Icon
-                      className={`w-4 h-4 ${isActive ? 'text-[#1A120D]' : 'text-[#D4A574]'}`}
+                      className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#1A120D]' : 'text-[#D4A574]'}`}
                       aria-hidden="true"
                     />
-                    <span>{t.label}</span>
+                    <span className="truncate">{t.label}</span>
                   </span>
                   <span
-                    className={`font-mono-tabular text-[11px] px-1.5 py-0.5 rounded ${
+                    className={`font-mono-tabular text-[11px] px-1.5 py-0.5 rounded-md shrink-0 ${
                       isActive
-                        ? 'bg-[#1A120D]/20 text-[#1A120D] font-bold'
-                        : 'bg-[#1E1611] text-[#D4A574]'
+                        ? 'bg-[#1A120D]/18 text-[#1A120D] font-bold'
+                        : 'bg-[#2B211B] text-[#D4A574]'
                     }`}
                   >
                     {t.count}
@@ -601,64 +685,118 @@ export function MarketVendorView({
             })}
           </nav>
 
-          {/* Résumé rapide boutiques actives */}
-          <div className="pt-3 border-t border-[#F2E9DA]/12 space-y-1.5 text-[11px]">
-            <p className="font-mono-tabular uppercase tracking-wider text-[#F2E9DA]/55 text-[10px]">
-              Performance
+          <div className="pt-4 mx-1 border-t border-[#F2E9DA]/12 space-y-2 text-xs">
+            <p className="px-2 text-[11px] font-display font-semibold text-[#F2E9DA]/45">
+              Santé stock
             </p>
-            <div className="flex items-center justify-between text-[#F2E9DA]/85">
+            <div className="px-2 flex items-center justify-between text-[#F2E9DA]/85">
               <span>Disponibilité</span>
               <span className="font-mono-tabular font-bold text-[#D4A574]">
                 {stockAvailabilityPct}%
               </span>
             </div>
-            <div className="flex items-center justify-between text-[#F2E9DA]/85">
-              <span>Alerte stock</span>
+            <div className="px-2 flex items-center justify-between text-[#F2E9DA]/85">
+              <span>Alertes stock</span>
               <span className="font-mono-tabular font-bold">
-                {lowOrOutProductsCount} pièce(s)
+                {lowOrOutProductsCount} pièce{lowOrOutProductsCount > 1 ? 's' : ''}
               </span>
             </div>
           </div>
-        </aside>
+        </div>
 
-        <div className="flex-1 min-w-0 space-y-7">
-          {/* Header & Executive KPI Bento */}
-          <div className="space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div>
-                <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary dark:text-primary mb-1">
-                  Boutique · <span translate="no">{vendorShop?.name || session.fullName}</span>
-                </p>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high">
-                  Espace Vendeur
-                </h1>
-              </div>
+        <div className="p-4 border-t border-[#F2E9DA]/12 space-y-2">
+          <button
+            type="button"
+            onClick={onGoHome ?? onGoAccount}
+            className="w-full inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[#F2E9DA]/15 bg-[#2B211B]/70 text-xs font-display font-semibold text-[#F2E9DA] hover:border-[#D4A574]/60 hover:text-[#FBF7EF] transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 text-[#D4A574]" aria-hidden="true" />
+            <span>{onGoHome ? 'Retour à la boutique' : 'Mon compte'}</span>
+          </button>
+        </div>
+      </aside>
 
-              <div
-                role="tablist"
-                aria-label="Onglets vendeur mobile"
-                className="inline-flex lg:hidden overflow-x-auto rounded-xl border border-border bg-bg-surface-2 p-1 self-start sm:self-auto max-w-full"
-              >
-                {vendorTabs.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === t.id}
-                    onClick={() => setTab(t.id)}
-                    className={`px-3 py-2 rounded-lg text-xs font-display font-semibold whitespace-nowrap cursor-pointer ${
-                      tab === t.id
-                        ? 'bg-text-high text-bg-surface-1'
-                        : 'text-text-medium hover:text-text-high'
-                    }`}
-                  >
-                    {t.label} ({t.count})
-                  </button>
-                ))}
-              </div>
+      {/* Colonne principale */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Barre supérieure fine bord à bord avec recherche et + Nouvelle pièce */}
+        <header className="sticky top-0 z-20 h-16 bg-bg-surface-1 border-b border-border px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onGoHome ?? onGoAccount}
+              aria-label={onGoHome ? 'Retour à la boutique' : 'Mon compte'}
+              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl border border-border bg-bg-surface-2 text-text-high hover:border-secondary shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="font-display text-base sm:text-lg font-bold text-text-high truncate">
+                {activeTabLabel}
+              </h1>
+              <p className="hidden sm:block text-xs text-text-medium truncate">
+                <span translate="no">{vendorShop?.name || session.fullName}</span> · {totalStockUnits} unité{totalStockUnits > 1 ? 's' : ''} en stock
+              </p>
             </div>
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="vendor-new-product-btn"
+              onClick={openCreateDrawer}
+              className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl bg-[#1A120D] text-[#FBF7EF] dark:bg-primary dark:text-[#1A120D] px-3.5 sm:px-4 py-2 text-xs sm:text-[13px] font-display font-semibold hover:opacity-92 active:scale-[0.98] transition-all cursor-pointer shadow-sm"
+            >
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Nouvelle pièce</span>
+            </button>
+          </div>
+        </header>
+
+        <div className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-16 space-y-6 max-w-[1440px] w-full">
+          {/* Onglets mobiles / tablettes */}
+          <div
+            role="tablist"
+            aria-label="Onglets vendeur mobile"
+            className="flex lg:hidden overflow-x-auto gap-2 pb-1"
+          >
+            {vendorTabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-display font-semibold whitespace-nowrap cursor-pointer ${
+                  tab === t.id
+                    ? 'bg-[#1A120D] text-[#FBF7EF] dark:bg-primary dark:text-[#1A120D]'
+                    : 'bg-bg-surface-1 border border-border text-text-medium hover:text-text-high'
+                }`}
+              >
+                {t.label} ({t.count})
+              </button>
+            ))}
+          </div>
+
+          {feedback && !drawerOpen && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border border-primary/40 bg-primary/12 px-4 py-3 text-xs font-display font-semibold text-text-high flex items-center justify-between gap-2"
+            >
+              <span>{feedback}</span>
+              <button
+                type="button"
+                onClick={() => setFeedback(null)}
+                aria-label="Fermer la notification"
+                className="p-1 text-text-medium hover:text-text-high cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {/* KPI Bento exécutif */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
               {/* 1. Highlight Obsidian Payout Balance Card */}
               <div className="rounded-xl bg-[#1A120D] text-[#FBF7EF] border border-[#3B2B22] p-4 shadow-sm flex flex-col justify-between gap-3">
                 <div>
@@ -785,422 +923,12 @@ export function MarketVendorView({
                   label={`Disponibilité du catalogue : ${stockAvailabilityPct}%`}
                 />
               </div>
-            </div>
           </div>
 
-      {/* Tab 1: Catalog + Creation / Edit Form */}
+      {/* Tab 1: Full-width Catalog Table (Revendeur_all.jpg) — formulaire déplacé dans un tiroir latéral */}
       {tab === 'catalog' && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          <form
-            onSubmit={handleProductSubmit}
-            className="xl:col-span-4 rounded-card border border-border bg-bg-surface-1 p-5 space-y-4 shadow-sm"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-text-high">
-                {editingProductId ? 'Modifier la pièce' : 'Publier une pièce'}
-              </h2>
-              {editingProductId && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingProductId(null);
-                    setColorManuallyEdited(false);
-                    setDraft(EMPTY_DRAFT);
-                  }}
-                  className="text-xs font-display font-semibold text-secondary underline cursor-pointer"
-                >
-                  Annuler l’édition
-                </button>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="v-name"
-                className="block text-xs font-display font-semibold text-text-high mb-1"
-              >
-                Nom de l’article
-              </label>
-              <input
-                id="v-name"
-                name="name"
-                type="text"
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
-              />
-              {errors.name && (
-                <p aria-live="polite" className="mt-1 text-xs text-error">
-                  {errors.name}
-                </p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="v-cond"
-                  className="block text-xs font-display font-semibold text-text-high mb-1"
-                >
-                  Univers
-                </label>
-                <select
-                  id="v-cond"
-                  name="condition"
-                  value={draft.condition}
-                  onChange={(e) => {
-                    const next = e.target.value as ProductCondition;
-                    setDraft({
-                      ...draft,
-                      condition: next,
-                      isUniquePiece: next === 'frip',
-                      stockCount: next === 'frip' ? '1' : draft.stockCount,
-                    });
-                  }}
-                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
-                >
-                  <option value="frip">Friperie (1 pièce)</option>
-                  <option value="neuf">Neuf</option>
-                </select>
-              </div>
-              <div>
-                <label
-                  htmlFor="v-seg"
-                  className="block text-xs font-display font-semibold text-text-high mb-1"
-                >
-                  Segment
-                </label>
-                <select
-                  id="v-seg"
-                  name="segment"
-                  value={draft.segment}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      segment: e.target.value as Exclude<MarketSegment, 'Tous'>,
-                    })
-                  }
-                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
-                >
-                  {SEGMENTS.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="v-price"
-                  className="block text-xs font-display font-semibold text-text-high mb-1"
-                >
-                  Prix (FCFA)
-                </label>
-                <input
-                  id="v-price"
-                  name="priceFcfa"
-                  type="number"
-                  inputMode="numeric"
-                  spellCheck={false}
-                  min={100}
-                  value={draft.priceFcfa}
-                  onChange={(e) =>
-                    setDraft({ ...draft, priceFcfa: e.target.value })
-                  }
-                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high"
-                />
-                {errors.priceFcfa && (
-                  <p aria-live="polite" className="mt-1 text-xs text-error">
-                    {errors.priceFcfa}
-                  </p>
-                )}
-              </div>
-              <div>
-                <label
-                  htmlFor="v-stock"
-                  className="block text-xs font-display font-semibold text-text-high mb-1"
-                >
-                  Stock réel
-                </label>
-                <input
-                  id="v-stock"
-                  name="stockCount"
-                  type="number"
-                  inputMode="numeric"
-                  spellCheck={false}
-                  min={0}
-                  max={10000}
-                  disabled={draft.isUniquePiece}
-                  value={draft.isUniquePiece ? '1' : draft.stockCount}
-                  onChange={(e) =>
-                    setDraft({ ...draft, stockCount: e.target.value })
-                  }
-                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high disabled:opacity-60"
-                />
-                {errors.stockCount && (
-                  <p aria-live="polite" className="mt-1 text-xs text-error">
-                    {errors.stockCount}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="v-material"
-                  className="block text-xs font-display font-semibold text-text-high mb-1"
-                >
-                  Matière
-                </label>
-                <input
-                  id="v-material"
-                  name="material"
-                  type="text"
-                  value={draft.material}
-                  onChange={(e) =>
-                    setDraft({ ...draft, material: e.target.value })
-                  }
-                  placeholder="Lin, Coton, Cuir…"
-                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
-                />
-                {errors.material && (
-                  <p aria-live="polite" className="mt-1 text-xs text-error">
-                    {errors.material}
-                  </p>
-                )}
-              </div>
-              <div>
-                <label
-                  htmlFor="v-sizes"
-                  className="block text-xs font-display font-semibold text-text-high mb-1"
-                >
-                  Tailles
-                </label>
-                <input
-                  id="v-sizes"
-                  name="sizesInput"
-                  type="text"
-                  spellCheck={false}
-                  value={draft.sizesInput}
-                  onChange={(e) =>
-                    setDraft({ ...draft, sizesInput: e.target.value })
-                  }
-                  placeholder="S, M, L ou 41"
-                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high placeholder:text-text-muted"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="v-color"
-                  className="block text-xs font-display font-semibold text-text-high mb-1"
-                >
-                  Couleur dominante
-                </label>
-                <div className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="w-7 h-7 rounded-lg border border-text-high/25 shrink-0"
-                    style={getColorSwatchStyle(draft.color)}
-                  />
-                  <select
-                    id="v-color"
-                    name="color"
-                    value={draft.color}
-                    onChange={(e) => {
-                      setColorManuallyEdited(true);
-                      setDraft({
-                        ...draft,
-                        color: e.target.value as ProductColor,
-                      });
-                    }}
-                    className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
-                  >
-                    {PRODUCT_COLORS.map((color) => (
-                      <option key={color} value={color}>
-                        {color}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label
-                  htmlFor="v-city"
-                  className="block text-xs font-display font-semibold text-text-high mb-1"
-                >
-                  Ville / Quartier
-                </label>
-                <input
-                  id="v-city"
-                  name="geoCity"
-                  type="text"
-                  value={draft.geoCity}
-                  onChange={(e) =>
-                    setDraft({ ...draft, geoCity: e.target.value })
-                  }
-                  placeholder="Cotonou, Calavi…"
-                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
-                />
-              </div>
-            </div>
-
-            {/* Image Upload & Preview */}
-            <div className="space-y-2">
-              <p className="block text-xs font-display font-semibold text-text-high">
-                Photos réelles ({draft.images.length}/6)
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <label className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer">
-                  {uploadingImage ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <ImagePlus className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
-                  )}
-                  <span>Importer photo…</span>
-                  <input
-                    name="productImageFile"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="sr-only"
-                    onChange={(e) => void handleFileChange(e)}
-                  />
-                </label>
-
-                <div className="flex-1 flex gap-1.5 min-w-0 w-full sm:w-auto">
-                  <label htmlFor="v-img-url" className="sr-only">
-                    URL d’image externe
-                  </label>
-                  <input
-                    id="v-img-url"
-                    name="imageUrlInput"
-                    type="url"
-                    spellCheck={false}
-                    value={imageUrlInput}
-                    onChange={(e) => setImageUrlInput(e.target.value)}
-                    placeholder="ou https://…"
-                    className="flex-1 min-w-0 w-0 rounded-input border border-border bg-bg-surface-2 px-2.5 py-1.5 text-base sm:text-xs text-text-high placeholder:text-text-muted"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddImageUrl}
-                    aria-label="Ajouter URL image"
-                    className="shrink-0 min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-input border border-border bg-bg-surface-2 px-2.5 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary inline-flex items-center justify-center cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-
-              {draft.images.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {draft.images.map((url, idx) => (
-                    <div
-                      key={`${url.slice(0, 24)}-${idx}`}
-                      className="relative w-20 h-20 sm:w-16 sm:h-16 rounded-lg overflow-hidden border border-border bg-bg-surface-2"
-                    >
-                      <ResilientImage
-                        src={url}
-                        lqip={draft.imageBlurMap?.[url]}
-                        sizes="80px"
-                        alt={`Aperçu ${idx + 1}`}
-                        className="w-full h-full object-cover"
-                      />
-                      <button
-                        type="button"
-                        aria-label={`Supprimer photo ${idx + 1}`}
-                        onClick={() =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            images: prev.images.filter((_, i) => i !== idx),
-                          }))
-                        }
-                        className="absolute top-0.5 right-0.5 w-8 h-8 sm:w-5 sm:h-5 rounded-full bg-[#2B211B]/85 text-[#FBF7EF] flex items-center justify-center cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 sm:w-3 sm:h-3" aria-hidden="true" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {errors.images && (
-                <p aria-live="polite" className="text-xs text-error">
-                  {errors.images}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="v-desc"
-                className="block text-xs font-display font-semibold text-text-high mb-1"
-              >
-                Description
-              </label>
-              <textarea
-                id="v-desc"
-                name="description"
-                rows={3}
-                value={draft.description}
-                onChange={(e) =>
-                  setDraft({ ...draft, description: e.target.value })
-                }
-                onKeyDown={handleDescriptionKeyDown}
-                aria-describedby="v-desc-hint"
-                className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
-              />
-              <p
-                id="v-desc-hint"
-                className="mt-1 text-[11px] font-mono-tabular text-text-medium"
-              >
-                {formatSubmitShortcutHint(
-                  editingProductId ? 'pour enregistrer' : 'pour publier',
-                )}
-              </p>
-              {errors.description && (
-                <p aria-live="polite" className="mt-1 text-xs text-error">
-                  {errors.description}
-                </p>
-              )}
-            </div>
-
-            {feedback && (
-              <p
-                role="status"
-                aria-live="polite"
-                className="rounded-lg border border-primary/35 bg-primary/15 px-3 py-2 text-xs text-text-high"
-              >
-                {feedback}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={savingProduct}
-              aria-busy={savingProduct}
-              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-button bg-primary px-5 py-3 text-sm font-display font-bold text-[#2B211B] hover:bg-accent disabled:opacity-60 cursor-pointer"
-            >
-              {savingProduct && (
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              )}
-              <span>
-                {savingProduct
-                  ? 'Enregistrement…'
-                  : editingProductId
-                    ? 'Enregistrer les modifications'
-                    : 'Publier l’article'}
-              </span>
-            </button>
-          </form>
-
-          {/* Vendor Products Table ("Catalogue Boutique" Revendeur_all.jpg) */}
-          <div className="xl:col-span-8 space-y-3">
+        <div className="space-y-4">
+          <div className="space-y-4">
             {/* Compact Product Statistic Ribbon (Revendeur_all.jpg) */}
             <div className="rounded-2xl border border-border bg-bg-surface-1 p-4 shadow-sm grid grid-cols-2 sm:grid-cols-12 gap-3 divide-y sm:divide-y-0 sm:divide-x divide-border">
               <div className="sm:col-span-2 pt-1 sm:pt-0 sm:pr-3">
@@ -1331,7 +1059,7 @@ export function MarketVendorView({
                   Aucun article actif dans votre boutique
                 </p>
                 <p className="font-body text-xs text-text-medium mt-1">
-                  Publiez votre première pièce via le formulaire ci-contre.
+                  Cliquez sur « Nouvelle pièce » en haut à droite pour publier votre premier article.
                 </p>
               </div>
             ) : filteredVendorProducts.length === 0 ? (
@@ -1352,10 +1080,10 @@ export function MarketVendorView({
               </div>
             ) : (
               <div className="rounded-2xl border border-border bg-bg-surface-1 overflow-hidden shadow-sm">
-                {/* Desktop Tabular Header */}
-                <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_88px_82px_80px_70px] gap-2.5 px-4 py-2.5 bg-bg-surface-2/80 border-b border-border font-mono-tabular text-[10px] font-semibold uppercase tracking-wider text-text-medium">
+                {/* Desktop Tabular Header (pleine largeur, colonnes aérées) */}
+                <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_130px_120px_110px_84px] gap-4 px-5 py-3 bg-bg-surface-2/70 border-b border-border text-xs font-display font-semibold text-text-medium">
                   <div>Article</div>
-                  <div className="text-center">Dispo.</div>
+                  <div className="text-center">Disponibilité</div>
                   <div className="text-right">Ventes / Avis</div>
                   <div className="text-right">Prix</div>
                   <div className="text-right">Actions</div>
@@ -1382,7 +1110,7 @@ export function MarketVendorView({
                     return (
                       <div
                         key={item.id}
-                        className="p-3.5 sm:px-4 sm:py-3 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_88px_82px_80px_70px] items-center gap-2.5 hover:bg-bg-surface-2/40 transition-colors"
+                        className="p-4 sm:px-5 sm:py-3.5 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_130px_120px_110px_84px] items-center gap-4 hover:bg-bg-surface-2/40 transition-colors"
                       >
                         {/* Article + Photo + Rating & Stock text */}
                         <div className="flex items-center gap-3 min-w-0">
@@ -1792,8 +1520,716 @@ export function MarketVendorView({
           )}
         </div>
       )}
+      {/* Tab 5: Shop Delivery Rules & Pickup Settings */}
+      {tab === 'settings' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            data-testid="vendor-delivery-settings-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!vendorShop || savingShopSettings) return;
+              const feeParsed = Number.parseInt(deliveryFeeInput, 10);
+              const thresholdParsed = Number.parseInt(freeThresholdInput, 10);
+              if (!Number.isFinite(feeParsed) || feeParsed < 0 || feeParsed > 50000) {
+                setShopSettingsMsg('Saisissez des frais valides entre 0 et 50 000 FCFA.');
+                return;
+              }
+              if (
+                freeShippingEnabled &&
+                (!Number.isFinite(thresholdParsed) || thresholdParsed < 0)
+              ) {
+                setShopSettingsMsg('Saisissez un seuil de gratuité valide en FCFA.');
+                return;
+              }
+              setSavingShopSettings(true);
+              setShopSettingsMsg(null);
+              try {
+                const payload = {
+                  shopId: vendorShop.id,
+                  deliveryFeeFcfa: feeParsed,
+                  freeShippingThresholdFcfa: freeShippingEnabled ? thresholdParsed : null,
+                  pickupAddress: pickupAddressInput.trim(),
+                  pickupHours: pickupHoursInput.trim(),
+                };
+                if (onUpdateShopSettings) {
+                  await onUpdateShopSettings(payload);
+                } else {
+                  await marketplaceService.updateVendorShopSettings(payload);
+                }
+                setShopSettingsMsg(
+                  'Paramètres de livraison enregistrés et appliqués en direct à votre boutique.',
+                );
+              } catch (err) {
+                setShopSettingsMsg(
+                  err instanceof Error
+                    ? err.message
+                    : 'Impossible d’enregistrer les paramètres pour le moment.',
+                );
+              } finally {
+                setSavingShopSettings(false);
+              }
+            }}
+            className="lg:col-span-7 rounded-card border border-border bg-bg-surface-1 p-5 sm:p-6 space-y-4 shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Truck className="w-5 h-5 text-secondary dark:text-primary shrink-0" aria-hidden="true" />
+                <div>
+                  <h2 className="font-display text-lg font-bold text-text-high">
+                    Livraison &amp; seuil de gratuité
+                  </h2>
+                  <p className="font-body text-xs text-text-medium">
+                    Définissez les frais appliqués aux acheteurs sur vos fiches produits et au panier.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const rule = resolveDeliveryRuleForShop(vendorShop ?? undefined);
+                  setDeliveryFeeInput(String(rule.baseFeeFcfa));
+                  setFreeShippingEnabled(rule.freeThresholdFcfa !== null);
+                  setFreeThresholdInput(String(rule.freeThresholdFcfa ?? 25000));
+                  setPickupAddressInput(vendorShop?.pickupAddress || '');
+                  setPickupHoursInput(vendorShop?.pickupHours || '');
+                  setShopSettingsMsg(null);
+                }}
+                className="rounded-lg border border-border bg-bg-surface-2 px-3 py-1.5 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer shrink-0"
+              >
+                Charger valeurs actuelles
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="shop-delivery-fee"
+                  className="block text-xs font-display font-semibold text-text-high mb-1"
+                >
+                  Frais de livraison (FCFA)
+                </label>
+                <input
+                  id="shop-delivery-fee"
+                  name="deliveryFeeFcfa"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={50000}
+                  step={100}
+                  value={deliveryFeeInput}
+                  onChange={(e) => setDeliveryFeeInput(e.target.value)}
+                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high"
+                />
+                <p className="mt-1 text-[11px] font-body text-text-medium">
+                  Appliqués sur Cotonou &amp; Abomey-Calavi (0 F pour livraison toujours gratuite).
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="shop-free-threshold"
+                  className="block text-xs font-display font-semibold text-text-high mb-1"
+                >
+                  Seuil livraison offerte (FCFA)
+                </label>
+                <input
+                  id="shop-free-threshold"
+                  name="freeShippingThresholdFcfa"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={500}
+                  disabled={!freeShippingEnabled}
+                  value={freeThresholdInput}
+                  onChange={(e) => setFreeThresholdInput(e.target.value)}
+                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high disabled:opacity-50"
+                />
+                <label className="mt-2 inline-flex items-center gap-2 text-xs font-body text-text-high cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={freeShippingEnabled}
+                    onChange={(e) => setFreeShippingEnabled(e.target.checked)}
+                    className="rounded border-border accent-primary"
+                  />
+                  <span>Offrir la livraison à partir de ce montant</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+              <div>
+                <label
+                  htmlFor="shop-pickup-address"
+                  className="block text-xs font-display font-semibold text-text-high mb-1"
+                >
+                  Adresse de retrait boutique / relais
+                </label>
+                <input
+                  id="shop-pickup-address"
+                  type="text"
+                  value={pickupAddressInput}
+                  onChange={(e) => setPickupAddressInput(e.target.value)}
+                  placeholder={vendorShop?.pickupAddress || 'Ex. Haie Vive, Rue des Ambassades'}
+                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="shop-pickup-hours"
+                  className="block text-xs font-display font-semibold text-text-high mb-1"
+                >
+                  Horaires de remise (retrait 0 F)
+                </label>
+                <input
+                  id="shop-pickup-hours"
+                  type="text"
+                  value={pickupHoursInput}
+                  onChange={(e) => setPickupHoursInput(e.target.value)}
+                  placeholder={vendorShop?.pickupHours || 'Lun–Sam · 09h00 – 19h00'}
+                  className="w-full rounded-input border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
+                />
+              </div>
+            </div>
+
+            {shopSettingsMsg && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="rounded-xl border border-primary/35 bg-primary/12 px-3.5 py-2.5 text-xs font-display font-semibold text-text-high"
+              >
+                {shopSettingsMsg}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={savingShopSettings || !vendorShop}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-[#1A120D] text-[#FBF7EF] dark:bg-primary dark:text-[#1A120D] px-5 py-2.5 text-sm font-display font-bold hover:opacity-92 disabled:opacity-55 cursor-pointer"
+            >
+              {savingShopSettings ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>Enregistrement…</span>
+                </>
+              ) : (
+                <span>Enregistrer les conditions de livraison</span>
+              )}
+            </button>
+          </form>
+
+          <aside className="lg:col-span-5 rounded-card border border-border bg-bg-surface-1 p-5 sm:p-6 space-y-3 shadow-sm">
+            <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-wider text-secondary dark:text-primary">
+              Aperçu acheteur en direct
+            </p>
+            <h3 translate="no" className="font-display text-base font-bold text-text-high">
+              {vendorShop?.name || 'Votre boutique'}
+            </h3>
+            <div className="rounded-xl border border-border bg-bg-surface-2 p-3.5 text-xs text-text-high leading-relaxed">
+              {formatShopDeliverySummary({
+                deliveryFeeFcfa: Number.isFinite(Number.parseInt(deliveryFeeInput, 10))
+                  ? Number.parseInt(deliveryFeeInput, 10)
+                  : 1000,
+                freeShippingThresholdFcfa: freeShippingEnabled
+                  ? Number.isFinite(Number.parseInt(freeThresholdInput, 10))
+                    ? Number.parseInt(freeThresholdInput, 10)
+                    : 25000
+                  : null,
+              })}
+            </div>
+            <p className="font-body text-xs text-text-medium leading-relaxed">
+              Ces conditions s’affichent automatiquement sur vos fiches produits, votre profil boutique et dans le calcul du panier client. Le retrait en point relais reste gratuit (0 F).
+            </p>
+          </aside>
+        </div>
+      )}
         </div>
       </div>
+
+      {/* Tiroir latéral de publication / édition de pièce (portail body pour éviter inert) */}
+      {drawerOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[520] flex justify-end bg-[#1A120D]/55 backdrop-blur-[2px]"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeDrawer();
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="vendor-drawer-title"
+              data-testid="vendor-product-drawer"
+              className="relative w-full max-w-[480px] h-full bg-bg-surface-1 border-l border-border shadow-2xl flex flex-col"
+            >
+              <div className="h-16 px-5 border-b border-border flex items-center justify-between gap-3 shrink-0 bg-bg-surface-1">
+                <div>
+                  <h2
+                    id="vendor-drawer-title"
+                    className="font-display text-lg font-bold text-text-high"
+                  >
+                    {editingProductId ? 'Modifier la pièce' : 'Nouvelle pièce'}
+                  </h2>
+                </div>
+                <button
+                  ref={drawerCloseBtnRef}
+                  type="button"
+                  onClick={closeDrawer}
+                  aria-label="Fermer le formulaire"
+                  className="w-9 h-9 rounded-xl border border-border bg-bg-surface-2 text-text-high hover:border-secondary inline-flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <form
+                onSubmit={handleProductSubmit}
+                className="flex-1 overflow-y-auto p-5 space-y-4"
+              >
+                <div>
+                  <label
+                    htmlFor="v-name"
+                    className="block text-xs font-display font-semibold text-text-high mb-1"
+                  >
+                    Nom de l’article
+                  </label>
+                  <input
+                    id="v-name"
+                    name="name"
+                    type="text"
+                    value={draft.name}
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                    className="w-full min-h-[42px] rounded-xl border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
+                  />
+                  {errors.name && (
+                    <p aria-live="polite" className="mt-1 text-xs text-error">
+                      {errors.name}
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="v-cond"
+                      className="block text-xs font-display font-semibold text-text-high mb-1"
+                    >
+                      Univers
+                    </label>
+                    <select
+                      id="v-cond"
+                      name="condition"
+                      value={draft.condition}
+                      onChange={(e) => {
+                        const next = e.target.value as ProductCondition;
+                        setDraft({
+                          ...draft,
+                          condition: next,
+                          isUniquePiece: next === 'frip',
+                          stockCount: next === 'frip' ? '1' : draft.stockCount,
+                        });
+                      }}
+                      className="w-full min-h-[42px] rounded-xl border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
+                    >
+                      <option value="frip">Friperie (1 pièce)</option>
+                      <option value="neuf">Neuf</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="v-seg"
+                      className="block text-xs font-display font-semibold text-text-high mb-1"
+                    >
+                      Catégorie
+                    </label>
+                    {(() => {
+                      const availableCategories = Array.from(
+                        new Set([
+                          ...SEGMENTS,
+                          ...vendorProducts
+                            .map((p) => p.segment?.trim())
+                            .filter((s): s is string => Boolean(s)),
+                        ]),
+                      );
+                      const selectValue = customCategoryMode
+                        ? '__custom__'
+                        : availableCategories.includes(draft.segment)
+                          ? draft.segment
+                          : '__custom__';
+                      return (
+                        <div className="space-y-2">
+                          <select
+                            id="v-seg"
+                            name="segment"
+                            value={selectValue}
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              if (nextVal === '__custom__') {
+                                setCustomCategoryMode(true);
+                                setDraft({ ...draft, segment: '' });
+                              } else {
+                                setCustomCategoryMode(false);
+                                setDraft({ ...draft, segment: nextVal });
+                                setErrors((prev) => ({ ...prev, segment: undefined }));
+                              }
+                            }}
+                            className="w-full min-h-[42px] rounded-xl border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
+                          >
+                            {availableCategories.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                            <option value="__custom__">+ Autre catégorie…</option>
+                          </select>
+                          {(customCategoryMode || selectValue === '__custom__') && (
+                            <input
+                              id="v-custom-segment"
+                              name="customSegment"
+                              type="text"
+                              data-testid="vendor-custom-category-input"
+                              value={draft.segment}
+                              onChange={(e) => {
+                                setDraft({ ...draft, segment: e.target.value });
+                                setErrors((prev) => ({ ...prev, segment: undefined }));
+                              }}
+                              placeholder="Ex. Wax, Streetwear, Traditionnel…"
+                              maxLength={48}
+                              className="w-full min-h-[40px] rounded-xl border border-primary/60 bg-bg-surface-1 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
+                            />
+                          )}
+                          {errors.segment && (
+                            <p aria-live="polite" className="text-xs text-error">
+                              {errors.segment}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="v-price"
+                      className="block text-xs font-display font-semibold text-text-high mb-1"
+                    >
+                      Prix (FCFA)
+                    </label>
+                    <input
+                      id="v-price"
+                      name="priceFcfa"
+                      type="number"
+                      inputMode="numeric"
+                      spellCheck={false}
+                      min={100}
+                      value={draft.priceFcfa}
+                      onChange={(e) =>
+                        setDraft({ ...draft, priceFcfa: e.target.value })
+                      }
+                      className="w-full min-h-[42px] rounded-xl border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high"
+                    />
+                    {errors.priceFcfa && (
+                      <p aria-live="polite" className="mt-1 text-xs text-error">
+                        {errors.priceFcfa}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="v-stock"
+                      className="block text-xs font-display font-semibold text-text-high mb-1"
+                    >
+                      Stock réel
+                    </label>
+                    <input
+                      id="v-stock"
+                      name="stockCount"
+                      type="number"
+                      inputMode="numeric"
+                      spellCheck={false}
+                      min={0}
+                      max={10000}
+                      disabled={draft.isUniquePiece}
+                      value={draft.isUniquePiece ? '1' : draft.stockCount}
+                      onChange={(e) =>
+                        setDraft({ ...draft, stockCount: e.target.value })
+                      }
+                      className="w-full min-h-[42px] rounded-xl border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high disabled:opacity-60"
+                    />
+                    {errors.stockCount && (
+                      <p aria-live="polite" className="mt-1 text-xs text-error">
+                        {errors.stockCount}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="v-material"
+                      className="block text-xs font-display font-semibold text-text-high mb-1"
+                    >
+                      Matière
+                    </label>
+                    <input
+                      id="v-material"
+                      name="material"
+                      type="text"
+                      value={draft.material}
+                      onChange={(e) =>
+                        setDraft({ ...draft, material: e.target.value })
+                      }
+                      placeholder="Lin, Coton, Cuir…"
+                      className="w-full min-h-[42px] rounded-xl border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
+                    />
+                    {errors.material && (
+                      <p aria-live="polite" className="mt-1 text-xs text-error">
+                        {errors.material}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="v-sizes"
+                      className="block text-xs font-display font-semibold text-text-high mb-1"
+                    >
+                      Tailles
+                    </label>
+                    <input
+                      id="v-sizes"
+                      name="sizesInput"
+                      type="text"
+                      spellCheck={false}
+                      value={draft.sizesInput}
+                      onChange={(e) =>
+                        setDraft({ ...draft, sizesInput: e.target.value })
+                      }
+                      placeholder="S, M, L ou 41"
+                      className="w-full min-h-[42px] rounded-xl border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm font-mono-tabular text-text-high placeholder:text-text-muted"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="v-color"
+                      className="block text-xs font-display font-semibold text-text-high mb-1"
+                    >
+                      Couleur dominante
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="w-7 h-7 rounded-lg border border-text-high/25 shrink-0"
+                        style={getColorSwatchStyle(draft.color)}
+                      />
+                      <select
+                        id="v-color"
+                        name="color"
+                        value={draft.color}
+                        onChange={(e) => {
+                          setColorManuallyEdited(true);
+                          setDraft({
+                            ...draft,
+                            color: e.target.value as ProductColor,
+                          });
+                        }}
+                        className="w-full min-h-[42px] rounded-xl border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high"
+                      >
+                        {PRODUCT_COLORS.map((color) => (
+                          <option key={color} value={color}>
+                            {color}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="v-city"
+                      className="block text-xs font-display font-semibold text-text-high mb-1"
+                    >
+                      Ville / Quartier
+                    </label>
+                    <input
+                      id="v-city"
+                      name="geoCity"
+                      type="text"
+                      value={draft.geoCity}
+                      onChange={(e) =>
+                        setDraft({ ...draft, geoCity: e.target.value })
+                      }
+                      placeholder="Cotonou, Calavi…"
+                      className="w-full min-h-[42px] rounded-xl border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
+                    />
+                  </div>
+                </div>
+
+                {/* Image Upload & Preview */}
+                <div className="space-y-2">
+                  <p className="block text-xs font-display font-semibold text-text-high">
+                    Photos réelles ({draft.images.length}/6)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <label className="inline-flex items-center gap-1.5 min-h-[42px] rounded-xl border border-border bg-bg-surface-2 px-3 py-2 text-xs font-display font-semibold text-text-high hover:border-secondary cursor-pointer">
+                      {uploadingImage ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <ImagePlus className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
+                      )}
+                      <span>Importer…</span>
+                      <input
+                        name="productImageFile"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="sr-only"
+                        onChange={(e) => void handleFileChange(e)}
+                      />
+                    </label>
+
+                    <div className="flex-1 flex gap-1.5 min-w-0">
+                      <label htmlFor="v-img-url" className="sr-only">
+                        URL d’image externe
+                      </label>
+                      <input
+                        id="v-img-url"
+                        name="imageUrlInput"
+                        type="url"
+                        spellCheck={false}
+                        value={imageUrlInput}
+                        onChange={(e) => setImageUrlInput(e.target.value)}
+                        placeholder="ou https://…"
+                        className="flex-1 min-w-0 rounded-xl border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-xs text-text-high placeholder:text-text-muted"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddImageUrl}
+                        aria-label="Ajouter URL image"
+                        className="shrink-0 w-[42px] h-[42px] rounded-xl border border-border bg-bg-surface-2 text-text-high hover:border-secondary inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {draft.images.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {draft.images.map((url, idx) => (
+                        <div
+                          key={`${url.slice(0, 24)}-${idx}`}
+                          className="relative w-16 h-16 rounded-xl overflow-hidden border border-border bg-bg-surface-2"
+                        >
+                          <ResilientImage
+                            src={url}
+                            lqip={draft.imageBlurMap?.[url]}
+                            sizes="64px"
+                            alt={`Aperçu ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Supprimer photo ${idx + 1}`}
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                images: prev.images.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="absolute top-0.5 right-0.5 w-6 h-6 rounded-full bg-[#1A120D]/85 text-[#FBF7EF] flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {errors.images && (
+                    <p aria-live="polite" className="text-xs text-error">
+                      {errors.images}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="v-desc"
+                    className="block text-xs font-display font-semibold text-text-high mb-1"
+                  >
+                    Description
+                  </label>
+                  <textarea
+                    id="v-desc"
+                    name="description"
+                    rows={3}
+                    value={draft.description}
+                    onChange={(e) =>
+                      setDraft({ ...draft, description: e.target.value })
+                    }
+                    onKeyDown={handleDescriptionKeyDown}
+                    aria-describedby="v-desc-hint"
+                    className="w-full rounded-xl border border-border bg-bg-surface-2 px-3 py-2 text-base sm:text-sm text-text-high placeholder:text-text-muted"
+                  />
+                  <p
+                    id="v-desc-hint"
+                    className="mt-1 text-[11px] font-mono-tabular text-text-medium"
+                  >
+                    {formatSubmitShortcutHint(
+                      editingProductId ? 'pour enregistrer' : 'pour publier',
+                    )}
+                  </p>
+                  {errors.description && (
+                    <p aria-live="polite" className="mt-1 text-xs text-error">
+                      {errors.description}
+                    </p>
+                  )}
+                </div>
+
+                {feedback && (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className="rounded-xl border border-primary/35 bg-primary/15 px-3 py-2 text-xs text-text-high"
+                  >
+                    {feedback}
+                  </p>
+                )}
+
+                <div className="pt-2 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={closeDrawer}
+                    className="min-h-[46px] rounded-xl border border-border bg-bg-surface-2 px-4 py-2.5 text-sm font-display font-semibold text-text-high hover:border-secondary cursor-pointer"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingProduct}
+                    aria-busy={savingProduct}
+                    className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-display font-bold text-[#1A120D] hover:bg-accent disabled:opacity-60 cursor-pointer"
+                  >
+                    {savingProduct && (
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    )}
+                    <span>
+                      {savingProduct
+                        ? 'Enregistrement…'
+                        : editingProductId
+                          ? 'Enregistrer'
+                          : 'Publier l’article'}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

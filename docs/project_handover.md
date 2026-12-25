@@ -1,29 +1,29 @@
 # Transfert de Projet — Goma — Delano Collection
 
-**Dernière mise à jour :** 19/12/2026
+**Dernière mise à jour :** 24/12/2026
 
 ---
 
 ## Résumé Exécutif
 
-**Goma — Delano Collection** est une marketplace de mode (pièces neuves d'atelier et friperie 1er choix) conçue pour le Bénin, adossée à une vitrine éditoriale (`/`), une PWA complète hors-ligne et une architecture découplée **React 19 / Vite 8 (Vercel)** + **Node.js >= 22 LTS / Express + Zod conteneurisé Docker (Railway)** + **PostgreSQL 16 + PostGIS (Supabase)** + **Upstash Redis**. L'application gère 5 rôles (`visitor`, `buyer`, `vendor`, `admin`, `super_admin`), l'authentification hybride **Supabase Auth (Google OAuth) & JWT HS256 autonome**, les transactions SQL atomiques anti-survente, le paiement FedaPay Mobile Money / paiement à la livraison, un nuancier produit multicolore à 23 teintes avec détection pixel `<canvas>`, et le partage social Open Graph dynamique.
+**Goma — Delano Collection** est une marketplace de mode (pièces neuves d'atelier et friperie 1er choix) conçue pour le Bénin, adossée à une PWA `fullscreen` à mise à jour instantanée et une architecture découplée **React 19 / Vite 8 (Vercel)** + **Node.js >= 22 LTS / Express + Zod conteneurisé Docker (Railway)** + **PostgreSQL 16 + PostGIS (Supabase)** + **Upstash Redis**. L'application gère 6 rôles (`visitor`, `buyer`, `vendor`, `relay_operator`, `admin`, `super_admin`), l'authentification hybride **Supabase Auth (Google OAuth) & JWT HS256 autonome** (avec comptes de test multi-rôles en prévisualisation staging/dev), les transactions SQL atomiques anti-survente, le paiement FedaPay Mobile Money / paiement à la remise, des règles de livraison configurables par boutique, un nuancier produit multicolore à 23 teintes avec détection pixel `<canvas>`, et le partage social Open Graph dynamique.
 
 ---
 
 ## Fonctionnalités Principales (Production-Ready)
 
-- **Vitrine & Hub Marketplace** (`/`, `/market`, `/market/catalogue`, `/market/shop/:shopId`) : sections vitrine (`#univers`, `#parcours`, `#boutiques`), bascule Neuf/Frip, recherche instantanée (`#market-search`), filtres repliés par défaut à l'arrivée sur le catalogue, 32 produits initiaux WebP optimisés (`400/800/1200px` + LQIP), nuancier 23 teintes et proximité géographique Bénin (PostGIS `ST_DWithin`/`ST_Distance` + repli Haversine).
-- **Fiches Produit & Partage Social OG** (`/market/product/:id`) : carrousel multi-images, pastille couleur, `ProductSharePanel`, avis clients, suivi de disponibilité réservé aux utilisateurs connectés et page 404 dédiée.
+- **Catalogue, Vitrine Publique Boutique & Devenir Vendeur** (`/`, `/market`, `/market/catalogue`, `/market/shop/:shopId`, `/market/become-seller`) : page publique dédiée à la présentation de chaque boutique (`/market/shop/:shopId`), page éditoriale *Devenir vendeur* (`/market/become-seller`), bascule Neuf/Frip, recherche instantanée (`#market-search`), filtres repliés par défaut à l'arrivée sur le catalogue, 32 produits initiaux WebP optimisés (`400/800/1200px` + LQIP), nuancier 23 teintes, catégories personnalisables vendeur et proximité géographique Bénin (PostGIS `ST_DWithin`/`ST_Distance` + repli Haversine).
+- **Fiches Produit & Partage Social OG** (`/market/product/:id`) : carrousel multi-images, pastille couleur, conditions de livraison propres à la boutique du produit (`formatShopDeliverySummary`), `ProductSharePanel`, avis clients, suivi de disponibilité réservé aux utilisateurs connectés et page 404 dédiée.
 - **Classement Meilleures Ventes Réel** (`/market/meilleures-ventes`) : agrégation directe sur les commandes valides avec 9 fenêtres temporelles, bascule Quantité / CA FCFA, Top 50, delta N-1 et état vide strict.
-- **Panier & Checkout Atomique SQL** (`/market/cart`) : calcul livraison Bénin (`1 000 F` ou gratuit dès `25 000 F`), Retrait en boutique/point relais (`0 F`), QR code retrait, décrémentation atomique SQL `SELECT ... FOR UPDATE`, hook FedaPay avec idempotence Redis et notifications e-mail/SMS.
-- **Authentification Hybride & RBAC 5 Niveaux** (`visitor`, `buyer`, `vendor`, `admin`, `super_admin`) : inscription/connexion Email + Mot de passe (`scryptSync` + `timingSafeEqual` + JWT HS256 en mémoire JS) + Google OAuth optionnel via Supabase Auth, journalisation `audit_logs`.
-- **Espaces Client, Vendeur & Admin** (`/market/account`, `/market/vendor`, `/admin`) : Mon Dressing (favoris invité/connecté, tailles préférées, alertes réappro pour comptes connectés, mode Clair par défaut + sélecteur thème dans Mon Dressing), suivi/annulation/litige commande, gestion catalogue/stock/upload WebP + retraits vendeur et console admin.
+- **Panier & Checkout Atomique SQL** (`/market/cart`) : calcul des frais de livraison et seuils de gratuité par boutique (`calculateCartTotals` + `0003_shop_delivery_rules.sql`), Retrait en boutique/point relais (`0 F`) masquant l'étape paiement en ligne, grille paiement compacte 2×2, QR code retrait, décrémentation atomique SQL `SELECT ... FOR UPDATE`, hook FedaPay avec idempotence Redis et notifications e-mail/SMS.
+- **Authentification Hybride & RBAC 6 Rôles** (`visitor`, `buyer`, `vendor`, `relay_operator`, `admin`, `super_admin`) : inscription/connexion sans scroll vertical (`/market/login`, Email + Mot de passe `scryptSync` + `timingSafeEqual` + JWT HS256 en mémoire JS + accès rapide aux comptes de test en staging/dev) + Google OAuth optionnel via Supabase Auth, journalisation `audit_logs` chaînée SHA-256.
+- **Espaces Client, Vendeur & Admin** (`/market/account`, `/market/vendor`, `/admin`) : Mon Dressing filtré selon le rôle (galerie Favoris 2 colonnes avec ajout panier rapide et dock flottant, aperçu détaillé de commande `OrderPreviewModal`, support & règles légales `SupportLegalSheet`), studio vendeur complet (paramètres livraison `PATCH /api/vendor/shop`, catégories personnalisées, upload WebP + retraits) et console admin.
 
 ---
 
 ## Fonctionnalités Secondaires & Retraits V1
 
-- **PWA Installable & Accès Hors-Ligne Complet** : Service Worker Workbox (`vite-plugin-pwa`, précache `<= 6 MiB`, cache images `StaleWhileRevalidate` 300 entrées / 30j), `site.webmanifest`, icônes multi-tailles, modale portalisée non-inerte, repli catalogue/session hors ligne et indicateur réseau (`OfflineIndicator`, `PWABanner`, `PWAInstallButton`).
+- **PWA Fullscreen & Mises à Jour Instantanées** : Service Worker Workbox (`vite-plugin-pwa`, `skipWaiting: true`, `clientsClaim: true`, précache `<= 6 MiB`, cache images `StaleWhileRevalidate` 300 entrées / 30j), en-têtes zéro-cache (`no-cache, no-store, must-revalidate`) sur HTML/SW/API dans `server.ts`, `api/render.ts` et `vercel.json`, purge des anciens caches dev `goma-vite-dev-modules` et rechargement sécurisé sur `controllerchange` (`src/utils/swUpdateLogic.ts`), plus `OfflineIndicator`, `PWABanner` et `PWAInstallButton`.
 - **Upload d'Images Authentifié** (`/api/uploads/product-image`) : compression WebP stricte client (`<= 110 Ko`), suggestion automatique de couleur dominante via `colorDetection.ts` et stockage `/uploads/products/`.
 - **Assistant IA retiré en V1** : `/market/assistant` redirige vers `/market` et `POST /api/assistant` retourne HTTP `410`.
 

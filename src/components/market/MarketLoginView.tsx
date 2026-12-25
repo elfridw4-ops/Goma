@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   Heart,
   Loader2,
   Lock,
   Mail,
   ShieldCheck,
-  Sparkles,
   Truck,
   User,
 } from 'lucide-react';
@@ -169,47 +169,58 @@ export function MarketLoginView({
   };
 
   return (
-    <div className="relative min-h-[calc(100dvh-64px)] lg:min-h-0 flex flex-col justify-end lg:block overflow-hidden lg:overflow-visible">
-      {/* Mobile-only fullscreen background photography with measured contrast scrim */}
+    <div className="relative min-h-[100dvh] flex flex-col lg:justify-center bg-[#1A120D] lg:bg-bg-canvas overflow-x-hidden">
+      {/* Fond photo plein cadre sur la moitié haute mobile (couvre sous les coins arrondis du tiroir) */}
       <div
         aria-hidden="true"
-        className="lg:hidden absolute inset-0 z-0 bg-[#1A120D]"
+        className="lg:hidden absolute inset-x-0 top-0 h-[62dvh] min-h-[360px] max-h-[540px] z-0 bg-[#1A120D] overflow-hidden"
       >
         <ResilientImage
           src={AUTH_LOOKBOOK_IMAGE}
           decorative
           priority
           sizes="100vw"
-          className="w-full h-full object-cover object-center"
+          className="w-full h-full object-cover object-[50%_22%]"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#1A120D]/55 via-[#1A120D]/68 to-[#1A120D]/95" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#1A120D]/45 via-[#1A120D]/25 to-[#1A120D]/82" />
       </div>
 
-      {/* Mobile editorial top banner over fullscreen image */}
-      <div className="lg:hidden relative z-10 px-5 pt-7 pb-5 text-[#FBF7EF] space-y-3">
-        <div className="inline-flex items-center gap-2 rounded-xl bg-[#1A120D]/65 backdrop-blur-md border border-[#F2E9DA]/15 px-3 py-1.5">
+      {/* En-tête minimal mobile au-dessus du lookbook */}
+      <div className="lg:hidden relative z-10 flex items-center justify-between gap-3 px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-2">
+        <div className="inline-flex items-center gap-2 text-[#FBF7EF]">
           <GomaMarkIcon className="w-5 h-5 shrink-0" />
           <span
             translate="no"
-            className="font-display text-sm font-bold tracking-tight text-[#FBF7EF]"
+            className="font-display text-base font-bold tracking-tight"
           >
-            Goma · Marketplace Bénin
+            Goma
           </span>
         </div>
-        <div className="space-y-1">
-          <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#D4A574]">
-            Espace Membre Bénin
-          </p>
-          <p className="font-display text-xl font-bold leading-snug text-[#FBF7EF] [text-wrap:balance]">
-            Vos pièces favorites, tailles et commandes en 48 h.
-          </p>
-        </div>
+        <button
+          type="button"
+          onClick={onContinueWithoutAccount}
+          className="inline-flex items-center gap-1.5 min-h-[34px] rounded-full bg-[#1A120D]/55 backdrop-blur-md border border-[#FBF7EF]/20 px-3 py-1 text-xs font-display font-semibold text-[#FBF7EF] hover:bg-[#1A120D]/75 cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Boutique</span>
+        </button>
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-[1120px] px-3 sm:px-6 pb-28 pt-1 lg:py-10 md:pb-14">
-        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden border border-border/90 lg:border-border bg-bg-surface-1/96 lg:bg-bg-surface-1 backdrop-blur-xl lg:backdrop-blur-none shadow-2xl lg:shadow-md items-stretch">
-          {/* Desktop Left Editorial Lookbook Panel (masqué sur mobile car remplacé par le fond plein écran) */}
-          <div className="hidden lg:flex lg:col-span-5 relative lg:min-h-[620px] bg-[#2B211B] overflow-hidden flex-col justify-between p-8 text-[#FBF7EF]">
+      {/* Accroche mobile ancrée au bas de la zone photo visible, juste au-dessus du tiroir */}
+      <div className="lg:hidden relative z-10 flex-1 flex flex-col justify-end px-4 pt-4 pb-5 text-[#FBF7EF] space-y-1">
+        <h1 className="font-display text-[1.5rem] font-bold leading-[1.12] tracking-[-0.01em] [text-wrap:balance] drop-shadow-xs">
+          Retrouvez votre dressing <span translate="no">Goma</span>
+        </h1>
+        <p className="font-body text-[13px] leading-snug text-[#F2E9DA]/92 drop-shadow-xs">
+          Favoris, tailles enregistrées et suivi de commandes.
+        </p>
+      </div>
+
+      {/* Conteneur principal : tiroir ancré en bas sur mobile / split éditorial centré sur desktop */}
+      <div className="relative z-10 w-full mt-auto lg:mt-0 lg:mx-auto lg:max-w-[1080px] lg:px-6 lg:py-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-t-[28px] lg:rounded-3xl overflow-hidden lg:border lg:border-border bg-bg-surface-1 shadow-[0_-16px_48px_-16px_rgba(26,18,13,0.45)] lg:shadow-lg items-stretch">
+          {/* Panneau éditorial photo desktop */}
+          <div className="hidden lg:flex lg:col-span-5 relative lg:min-h-[640px] bg-[#1A120D] overflow-hidden flex-col justify-between p-9 text-[#FBF7EF]">
             <ResilientImage
               src={AUTH_LOOKBOOK_IMAGE}
               priority
@@ -219,7 +230,7 @@ export function MarketLoginView({
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[#1A120D] via-[#2B211B]/60 to-[#2B211B]/40"
+              className="absolute inset-0 bg-gradient-to-t from-[#1A120D] via-[#1A120D]/55 to-[#1A120D]/35"
             />
 
             <div className="relative z-10 flex items-center gap-2.5">
@@ -228,24 +239,19 @@ export function MarketLoginView({
                 translate="no"
                 className="font-display text-lg font-bold tracking-tight text-[#FBF7EF]"
               >
-                Goma · Marketplace Bénin
+                Goma
               </span>
             </div>
 
-            <div className="relative z-10 space-y-5 mt-8">
-              <div className="space-y-2">
-                <p className="font-mono-tabular text-[11px] uppercase tracking-[0.08em] text-[#D4A574]">
-                  Espace Membre Bénin
-                </p>
-                <h2 className="font-display text-3xl font-bold leading-tight [text-wrap:balance]">
-                  Retrouvez vos pièces, vos favoris et vos commandes en 48 h.
-                </h2>
-              </div>
+            <div className="relative z-10 space-y-5">
+              <h2 className="font-display text-3xl font-bold leading-[1.14] [text-wrap:balance]">
+                Vos pièces, vos favoris et vos commandes en 48 h.
+              </h2>
 
-              <ul className="space-y-2.5 text-sm text-[#F2E9DA] font-body">
+              <ul className="space-y-2.5 text-sm text-[#F2E9DA]/92 font-body">
                 <li className="flex items-center gap-2.5">
                   <Heart className="w-4 h-4 text-[#D4A574] shrink-0" aria-hidden="true" />
-                  <span>Synchronisation sécurisée de vos favoris et tailles</span>
+                  <span>Favoris et tailles synchronisés</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <Truck className="w-4 h-4 text-[#D4A574] shrink-0" aria-hidden="true" />
@@ -254,343 +260,338 @@ export function MarketLoginView({
                 <li className="flex items-center gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-[#D4A574] shrink-0" aria-hidden="true" />
                   <span>
-                    Paiement sécurisé <span translate="no">FedaPay</span> (
-                    <span translate="no">MTN Money</span>,{' '}
-                    <span translate="no">Moov Money</span>, Carte)
+                    Paiement <span translate="no">MTN</span>,{' '}
+                    <span translate="no">Moov</span>, Carte ou livraison
                   </span>
                 </li>
               </ul>
+
+              <p className="text-xs text-[#F2E9DA]/65 font-body pt-2 border-t border-[#F2E9DA]/15">
+                Propulsé par Delano Collection
+              </p>
             </div>
           </div>
 
-          {/* Right Auth Card (Supabase Auth + JWT Autonome) */}
-          <div className="lg:col-span-7 p-5 sm:p-10 lg:p-12 flex flex-col justify-center bg-transparent lg:bg-bg-surface-1">
-            <div className="mx-auto w-full max-w-md space-y-5">
-              <div>
-                <p className="font-mono-tabular text-xs font-semibold uppercase tracking-wide text-secondary mb-1">
-                  Authentification sécurisée
-                </p>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-high">
-                  Connexion à votre espace <span translate="no">Goma</span>
+          {/* Panneau formulaire */}
+          <div className="lg:col-span-7 px-5 pt-5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-9 lg:p-11 flex flex-col justify-center bg-bg-surface-1">
+            <div className="mx-auto w-full max-w-md space-y-3 lg:space-y-4">
+              {/* Retour desktop */}
+              <div className="hidden lg:flex items-center justify-between gap-2 pb-1">
+                <button
+                  type="button"
+                  onClick={onContinueWithoutAccount}
+                  className="inline-flex items-center gap-1.5 text-xs font-display font-semibold text-text-medium hover:text-text-high cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Retour à la boutique</span>
+                </button>
+              </div>
+
+              {/* Titre desktop */}
+              <div className="hidden lg:block space-y-1">
+                <h1 className="font-display text-3xl font-bold text-text-high leading-tight">
+                  Connexion
                 </h1>
-                <p className="font-body text-sm text-text-medium mt-1.5">
-                  Connectez-vous ou créez votre compte en quelques secondes pour commander, activer le suivi de disponibilité et synchroniser votre dressing.
+                <p className="font-body text-sm text-text-medium">
+                  Accédez à votre dressing, vos commandes et vos alertes de stock.
                 </p>
               </div>
 
-            {pendingGuestFavoritesCount > 0 && (
-              <div
-                data-testid="pending-favorites-sync-notice"
-                className="rounded-xl border border-primary/40 bg-bg-surface-2 px-4 py-3 flex items-start gap-3"
-              >
-                <Sparkles
-                  className="w-4 h-4 text-secondary dark:text-primary shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
-                <p className="font-body text-xs leading-relaxed text-text-high">
+              {pendingGuestFavoritesCount > 0 && (
+                <div
+                  data-testid="pending-favorites-sync-notice"
+                  className="rounded-xl border border-primary/40 bg-bg-surface-2 px-3 py-1.5 text-xs font-body text-text-high"
+                >
                   <strong>
                     {pendingGuestFavoritesCount}{' '}
                     {pendingGuestFavoritesCount > 1
-                      ? 'favoris enregistrés localement'
-                      : 'favori enregistré localement'}
+                      ? 'favoris locaux'
+                      : 'favori local'}
                   </strong>{' '}
-                  : ils seront automatiquement synchronisés sur votre compte Goma dès validation.
-                </p>
-              </div>
-            )}
+                  : synchronisés dès votre connexion.
+                </div>
+              )}
 
-            {/* Mode switcher: Connexion / Création de compte */}
-            <div
-              role="tablist"
-              aria-label="Mode d’authentification"
-              className="grid grid-cols-2 rounded-xl border border-border bg-bg-surface-2 p-1 gap-1"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={authTab === 'login'}
-                onClick={() => {
-                  setAuthTab('login');
-                  setErrorMessage(null);
-                }}
-                className={`min-h-[40px] rounded-lg px-3 py-2 text-xs font-display font-bold transition-[background-color,color] duration-150 cursor-pointer ${
-                  authTab === 'login'
-                    ? 'bg-primary text-[#2B211B] shadow-xs'
-                    : 'text-text-medium hover:text-text-high'
-                }`}
-              >
-                Se connecter
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={authTab === 'register'}
-                onClick={() => {
-                  setAuthTab('register');
-                  setErrorMessage(null);
-                }}
-                className={`min-h-[40px] rounded-lg px-3 py-2 text-xs font-display font-bold transition-[background-color,color] duration-150 cursor-pointer ${
-                  authTab === 'register'
-                    ? 'bg-primary text-[#2B211B] shadow-xs'
-                    : 'text-text-medium hover:text-text-high'
-                }`}
-              >
-                Créer un compte
-              </button>
-            </div>
-
-            {errorMessage && (
+              {/* Sélecteur Connexion / Inscription */}
               <div
-                role="alert"
-                aria-live="polite"
-                className="rounded-xl border border-error/35 bg-error/10 px-4 py-3 flex items-start gap-2.5 text-xs text-error"
+                role="tablist"
+                aria-label="Mode d’authentification"
+                className="grid grid-cols-2 rounded-xl border border-border bg-bg-surface-2 p-1 gap-1"
               >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{errorMessage}</span>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authTab === 'login'}
+                  onClick={() => {
+                    setAuthTab('login');
+                    setErrorMessage(null);
+                  }}
+                  className={`min-h-[38px] lg:min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-display font-bold transition-[background-color,color] duration-150 cursor-pointer ${
+                    authTab === 'login'
+                      ? 'bg-[#1A120D] text-[#FBF7EF] dark:bg-primary dark:text-[#1A120D] shadow-xs'
+                      : 'text-text-medium hover:text-text-high'
+                  }`}
+                >
+                  Se connecter
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authTab === 'register'}
+                  onClick={() => {
+                    setAuthTab('register');
+                    setErrorMessage(null);
+                  }}
+                  className={`min-h-[38px] lg:min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-display font-bold transition-[background-color,color] duration-150 cursor-pointer ${
+                    authTab === 'register'
+                      ? 'bg-[#1A120D] text-[#FBF7EF] dark:bg-primary dark:text-[#1A120D] shadow-xs'
+                      : 'text-text-medium hover:text-text-high'
+                  }`}
+                >
+                  Créer un compte
+                </button>
               </div>
-            )}
 
-            <form onSubmit={handleEmailSubmit} noValidate className="space-y-3.5">
-              {authTab === 'register' && (
-                <div className="space-y-1.5">
+              {errorMessage && (
+                <div
+                  role="alert"
+                  aria-live="polite"
+                  className="rounded-xl border border-error/35 bg-error/10 px-3 py-2 flex items-start gap-2 text-xs text-error"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleEmailSubmit} noValidate className="space-y-2.5 lg:space-y-3">
+                {authTab === 'register' && (
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="login-fullname"
+                      className="block font-display text-xs font-semibold text-text-high"
+                    >
+                      Nom complet
+                    </label>
+                    <div className="relative">
+                      <User
+                        className="w-4 h-4 text-text-medium absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="login-fullname"
+                        name="fullName"
+                        type="text"
+                        autoComplete="name"
+                        placeholder="Ex. Adjoua Kouassi"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        className="w-full min-h-[42px] lg:min-h-[44px] rounded-xl border border-border bg-bg-surface-2 pl-10 pr-3.5 py-2 text-sm font-body text-text-high placeholder:text-text-low focus-visible:outline-none focus-visible:border-primary"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1">
                   <label
-                    htmlFor="login-fullname"
+                    htmlFor="login-email"
                     className="block font-display text-xs font-semibold text-text-high"
                   >
-                    Nom complet
+                    Adresse e-mail
                   </label>
                   <div className="relative">
-                    <User
+                    <Mail
                       className="w-4 h-4 text-text-medium absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                       aria-hidden="true"
                     />
                     <input
-                      id="login-fullname"
-                      name="fullName"
-                      type="text"
-                      autoComplete="name"
-                      placeholder="Ex. Adjoua Kouassi"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl border border-border bg-bg-surface-2 pl-10 pr-3.5 py-2.5 text-base font-body text-text-high placeholder:text-text-low focus-visible:outline-none focus-visible:border-primary"
+                      id="login-email"
+                      name="email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      spellCheck={false}
+                      placeholder="nom@exemple.bj"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full min-h-[42px] lg:min-h-[44px] rounded-xl border border-border bg-bg-surface-2 pl-10 pr-3.5 py-2 text-sm font-body text-text-high placeholder:text-text-low focus-visible:outline-none focus-visible:border-primary"
                     />
                   </div>
                 </div>
-              )}
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="login-email"
-                  className="block font-display text-xs font-semibold text-text-high"
-                >
-                  Adresse e-mail
-                </label>
-                <div className="relative">
-                  <Mail
-                    className="w-4 h-4 text-text-medium absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="login-email"
-                    name="email"
-                    type="email"
-                    inputMode="email"
-                    autoComplete="email"
-                    spellCheck={false}
-                    placeholder="Ex. client@goma.bj"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-border bg-bg-surface-2 pl-10 pr-3.5 py-2.5 text-base font-body text-text-high placeholder:text-text-low focus-visible:outline-none focus-visible:border-primary"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="login-password"
-                  className="block font-display text-xs font-semibold text-text-high"
-                >
-                  Mot de passe
-                </label>
-                <div className="relative">
-                  <Lock
-                    className="w-4 h-4 text-text-medium absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="login-password"
-                    name="password"
-                    type="password"
-                    autoComplete={
-                      authTab === 'login' ? 'current-password' : 'new-password'
-                    }
-                    placeholder={
-                      authTab === 'register'
-                        ? 'Minimum 8 caractères…'
-                        : 'Votre mot de passe…'
-                    }
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-border bg-bg-surface-2 pl-10 pr-3.5 py-2.5 text-base font-body text-text-high placeholder:text-text-low focus-visible:outline-none focus-visible:border-primary"
-                  />
-                </div>
-              </div>
-
-              {authTab === 'register' && (
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   <label
-                    htmlFor="login-city"
+                    htmlFor="login-password"
                     className="block font-display text-xs font-semibold text-text-high"
                   >
-                    Ville au Bénin
+                    Mot de passe
                   </label>
-                  <select
-                    id="login-city"
-                    name="city"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-border bg-bg-surface-2 px-3.5 py-2.5 text-base font-body text-text-high focus-visible:outline-none focus-visible:border-primary"
-                  >
-                    <option value="Cotonou">Cotonou</option>
-                    <option value="Abomey-Calavi">Abomey-Calavi</option>
-                    <option value="Porto-Novo">Porto-Novo</option>
-                    <option value="Ouidah">Ouidah</option>
-                    <option value="Parakou">Parakou</option>
-                    <option value="Sèmè-Kpodji">Sèmè-Kpodji</option>
-                  </select>
+                  <div className="relative">
+                    <Lock
+                      className="w-4 h-4 text-text-medium absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="login-password"
+                      name="password"
+                      type="password"
+                      autoComplete={
+                        authTab === 'login' ? 'current-password' : 'new-password'
+                      }
+                      placeholder={
+                        authTab === 'register'
+                          ? 'Minimum 8 caractères'
+                          : 'Votre mot de passe'
+                      }
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full min-h-[42px] lg:min-h-[44px] rounded-xl border border-border bg-bg-surface-2 pl-10 pr-3.5 py-2 text-sm font-body text-text-high placeholder:text-text-low focus-visible:outline-none focus-visible:border-primary"
+                    />
+                  </div>
                 </div>
-              )}
 
-              <label className="inline-flex items-center gap-2.5 min-h-[44px] py-1 text-xs text-text-medium cursor-pointer">
-                <input
-                  name="rememberMe"
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-5 h-5 accent-primary rounded cursor-pointer"
-                />
-                <span>Maintenir ma session ouverte sur cet appareil</span>
-              </label>
-
-              <button
-                type="submit"
-                disabled={isBusy}
-                aria-busy={loadingMode === 'email'}
-                className="w-full min-h-[46px] rounded-xl bg-primary px-4 py-3 text-sm font-display font-bold text-[#2B211B] hover:bg-accent active:scale-[0.98] disabled:opacity-60 transition-[background-color,transform] duration-150 flex items-center justify-center gap-2.5 shadow-sm cursor-pointer"
-              >
-                {loadingMode === 'email' && (
-                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                {authTab === 'register' && (
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="login-city"
+                      className="block font-display text-xs font-semibold text-text-high"
+                    >
+                      Ville
+                    </label>
+                    <select
+                      id="login-city"
+                      name="city"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      className="w-full min-h-[42px] lg:min-h-[44px] rounded-xl border border-border bg-bg-surface-2 px-3.5 py-2 text-sm font-body text-text-high focus-visible:outline-none focus-visible:border-primary"
+                    >
+                      <option value="Cotonou">Cotonou</option>
+                      <option value="Abomey-Calavi">Abomey-Calavi</option>
+                      <option value="Porto-Novo">Porto-Novo</option>
+                      <option value="Ouidah">Ouidah</option>
+                      <option value="Parakou">Parakou</option>
+                      <option value="Sèmè-Kpodji">Sèmè-Kpodji</option>
+                    </select>
+                  </div>
                 )}
-                <span>
-                  {loadingMode === 'email'
-                    ? authTab === 'login'
-                      ? 'Connexion en cours…'
-                      : 'Création du compte…'
-                    : authTab === 'login'
-                      ? 'Se connecter'
-                      : 'Créer mon compte Goma'}
-                </span>
-              </button>
-            </form>
 
-            {hasGoogleOAuth && (
-              <>
-                <div className="relative flex items-center py-1">
-                  <div className="flex-grow border-t border-border" />
-                  <span className="shrink mx-3 text-[11px] font-mono-tabular uppercase tracking-wide text-text-low">
-                    ou
-                  </span>
-                  <div className="flex-grow border-t border-border" />
-                </div>
+                <label className="inline-flex items-center gap-2 min-h-[28px] lg:min-h-[34px] text-xs text-text-medium cursor-pointer">
+                  <input
+                    name="rememberMe"
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="w-4 h-4 accent-primary rounded cursor-pointer"
+                  />
+                  <span>Rester connecté sur cet appareil</span>
+                </label>
 
                 <button
-                  type="button"
+                  type="submit"
                   disabled={isBusy}
-                  aria-busy={loadingMode === 'google'}
-                  onClick={handleGoogleClick}
-                  className="w-full min-h-[44px] rounded-xl border border-border bg-bg-surface-2 px-4 py-3 text-sm font-display font-bold text-text-high hover:border-primary hover:bg-bg-surface-1 active:scale-[0.98] disabled:opacity-60 transition-[background-color,border-color,transform] duration-150 flex items-center justify-center gap-3 shadow-sm cursor-pointer"
+                  aria-busy={loadingMode === 'email'}
+                  className="w-full min-h-[46px] lg:min-h-[48px] rounded-full bg-primary px-5 py-2.5 lg:py-3 text-sm font-display font-bold text-[#1A120D] hover:bg-accent active:scale-[0.98] disabled:opacity-60 transition-[background-color,transform] duration-150 flex items-center justify-center gap-2 shadow-sm cursor-pointer"
                 >
-                  {loadingMode === 'google' ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-secondary" aria-hidden="true" />
-                  ) : (
-                    <GoogleLogoIcon className="w-[18px] h-[18px] shrink-0" />
+                  {loadingMode === 'email' && (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                   )}
                   <span>
-                    {loadingMode === 'google'
-                      ? 'Ouverture de Google Sign-In…'
-                      : 'Continuer avec Google'}
+                    {loadingMode === 'email'
+                      ? authTab === 'login'
+                        ? 'Connexion…'
+                        : 'Création…'
+                      : authTab === 'login'
+                        ? 'Se connecter'
+                        : 'Créer mon compte'}
                   </span>
                 </button>
-              </>
-            )}
+              </form>
 
-            {devAccounts.length > 0 && onDevTestLogin && (
-              <section
-                aria-label="Comptes de test aperçu développement"
-                className="rounded-xl border border-border bg-bg-surface-2 p-4 space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-display text-xs font-bold text-text-high">
-                    Comptes de test (Aperçu dev · sans impact)
-                  </p>
-                  <span className="font-mono-tabular text-[11px] text-text-low">
-                    RBAC
-                  </span>
-                </div>
-                <p className="font-body text-[11px] text-text-medium">
-                  Basculez en un clic entre chaque rôle pour inspecter les écrans sans base de production.
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {devAccounts.map((acc) => {
-                    const isLoadingThis = loadingMode === `dev:${acc.id}`;
-                    return (
-                      <button
-                        key={acc.id}
-                        type="button"
-                        disabled={isBusy}
-                        aria-busy={isLoadingThis}
-                        onClick={() => void handleDevAccountClick(acc.id)}
-                        className="min-h-[44px] rounded-xl border border-border bg-bg-surface-1 px-3 py-2 text-left hover:border-primary/70 active:scale-[0.98] disabled:opacity-60 transition-[border-color,transform] cursor-pointer flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-display text-xs font-bold text-text-high truncate">
-                            {acc.roleLabel}
-                          </p>
-                          <p className="font-mono-tabular text-[10px] text-text-medium truncate">
-                            {acc.email}
-                          </p>
-                        </div>
-                        {isLoadingThis && (
-                          <Loader2
-                            className="w-3.5 h-3.5 animate-spin text-secondary shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
+              {hasGoogleOAuth && (
+                <>
+                  <div className="relative flex items-center py-0.5">
+                    <div className="flex-grow border-t border-border" />
+                    <span className="shrink mx-3 text-[11px] text-text-low">ou</span>
+                    <div className="flex-grow border-t border-border" />
+                  </div>
 
-            <div className="rounded-xl border border-border bg-bg-surface-2 p-4 space-y-1.5 text-xs text-text-medium">
-              <p className="font-display font-bold text-text-high">
-                Protection de vos données (APDP · Bénin)
-              </p>
-              <p className="font-body leading-relaxed">
-                Votre e-mail et votre numéro de livraison restent chiffrés côté serveur PostgreSQL et ne sont jamais exposés dans le catalogue public.
-              </p>
-            </div>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    aria-busy={loadingMode === 'google'}
+                    onClick={handleGoogleClick}
+                    className="w-full min-h-[40px] lg:min-h-[46px] rounded-full border border-border bg-bg-surface-2 px-4 py-2 text-xs lg:text-sm font-display font-semibold text-text-high hover:border-primary hover:bg-bg-surface-1 active:scale-[0.98] disabled:opacity-60 transition-[background-color,border-color,transform] duration-150 flex items-center justify-center gap-2.5 cursor-pointer"
+                  >
+                    {loadingMode === 'google' ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-secondary" aria-hidden="true" />
+                    ) : (
+                      <GoogleLogoIcon className="w-[18px] h-[18px] shrink-0" />
+                    )}
+                    <span>
+                      {loadingMode === 'google'
+                        ? 'Ouverture Google…'
+                        : 'Continuer avec Google'}
+                    </span>
+                  </button>
+                </>
+              )}
 
-            <div className="text-center pt-1 border-t border-border">
-              <button
-                type="button"
-                onClick={onContinueWithoutAccount}
-                className="min-h-[44px] px-3 font-display text-xs font-semibold text-text-medium underline underline-offset-4 hover:text-text-high cursor-pointer"
-              >
-                Parcourir la marketplace sans compte
-              </button>
-            </div>
+              {authTab === 'login' && devAccounts.length > 0 && onDevTestLogin && (
+                <section
+                  aria-label="Comptes de test aperçu développement"
+                  className="rounded-2xl border border-border bg-bg-surface-2 p-2.5 lg:p-3.5 space-y-1.5 lg:space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-display text-[11px] lg:text-xs font-bold text-text-high">
+                      Comptes de test · Aperçu dev
+                    </p>
+                    <span className="font-mono-tabular text-[10px] lg:text-[11px] text-text-low">
+                      RBAC
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap sm:grid sm:grid-cols-2 gap-1.5">
+                    {devAccounts.map((acc) => {
+                      const isLoadingThis = loadingMode === `dev:${acc.id}`;
+                      return (
+                        <button
+                          key={acc.id}
+                          type="button"
+                          disabled={isBusy}
+                          aria-busy={isLoadingThis}
+                          title={`${acc.roleLabel} — ${acc.email}`}
+                          onClick={() => void handleDevAccountClick(acc.id)}
+                          className="min-h-[32px] sm:min-h-[40px] rounded-lg sm:rounded-xl border border-border bg-bg-surface-1 px-2.5 py-1 sm:py-1.5 text-left hover:border-primary/70 active:scale-[0.98] disabled:opacity-60 transition-[border-color,transform] cursor-pointer inline-flex items-center justify-between gap-1.5"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-display text-[11px] font-bold text-text-high truncate">
+                              {acc.roleLabel}
+                            </p>
+                            <p className="hidden sm:block font-mono-tabular text-[10px] text-text-medium truncate">
+                              {acc.email}
+                            </p>
+                          </div>
+                          {isLoadingThis && (
+                            <Loader2
+                              className="w-3.5 h-3.5 animate-spin text-secondary shrink-0"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-border text-[11px] lg:text-xs text-text-medium">
+                <span>Données protégées (APDP · Bénin)</span>
+                <button
+                  type="button"
+                  onClick={onContinueWithoutAccount}
+                  className="font-display font-semibold text-secondary dark:text-primary hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
+                >
+                  Sans compte
+                </button>
+              </div>
             </div>
           </div>
         </div>

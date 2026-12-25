@@ -86,11 +86,43 @@ export const DEV_TEST_ACCOUNT_SEEDS: readonly DevTestAccountDescriptor[] = [
   },
 ] as const;
 
+export function isAiStudioPreviewHost(hostOrUrl?: string): boolean {
+  if (!hostOrUrl) return false;
+  let hostname = hostOrUrl.trim().toLowerCase();
+  if (!hostname) return false;
+  try {
+    if (hostname.includes('://')) {
+      hostname = new URL(hostname).hostname.toLowerCase();
+    } else {
+      hostname = hostname.split('/')[0].split(':')[0];
+    }
+  } catch {
+    hostname = hostname.split('/')[0].split(':')[0];
+  }
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '::1' ||
+    /^ais-(dev|pre)-[a-z0-9-]+(?:\.[a-z0-9-]+)*\.run\.app$/i.test(hostname)
+  );
+}
+
 export function isDevTestAccessAllowed(params: {
   nodeEnv: string | undefined;
   hasDatabase: boolean;
+  requestHost?: string;
+  appUrl?: string;
 }): boolean {
-  return params.nodeEnv !== 'production' && !params.hasDatabase;
+  if (params.hasDatabase) {
+    return false;
+  }
+  if (params.nodeEnv !== 'production') {
+    return true;
+  }
+  return (
+    isAiStudioPreviewHost(params.requestHost) ||
+    isAiStudioPreviewHost(params.appUrl)
+  );
 }
 
 export function findDevTestAccountById(

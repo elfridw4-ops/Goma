@@ -63,6 +63,7 @@ import {
   UpdateOrderFulfillmentSchema,
   UpdatePermissionLevelSchema,
   UpdateProfileSchema,
+  UpdateVendorShopSettingsSchema,
   VendorApplySchema,
   WishlistSaveSchema,
 } from '../schemas/apiSchemas';
@@ -665,13 +666,24 @@ export function createMarketplaceRouter(): Router {
     });
   });
 
-  // Comptes de test isolés RBAC — strictement limités à l'aperçu dev sans BDD
-  router.get('/auth/dev-accounts', (_req, res) => {
-    const allowed = isDevTestAccessAllowed({
+  // Comptes de test isolés RBAC — strictement limités à l'aperçu dev/staging sans BDD
+  const resolveDevTestAllowed = (req: {
+    get: (name: string) => string | undefined;
+    hostname?: string;
+  }) => {
+    const forwardedHost = (req.get('x-forwarded-host') || req.get('host') || req.hostname || '')
+      .split(',')[0]
+      .trim();
+    return isDevTestAccessAllowed({
       nodeEnv: serverEnv.NODE_ENV,
       hasDatabase: hasPostgresConfigured(),
+      requestHost: forwardedHost,
+      appUrl: serverEnv.APP_URL,
     });
-    if (!allowed) {
+  };
+
+  router.get('/auth/dev-accounts', (req, res) => {
+    if (!resolveDevTestAllowed(req)) {
       res.json({ enabled: false, accounts: [] });
       return;
     }
@@ -691,12 +703,7 @@ export function createMarketplaceRouter(): Router {
   });
 
   router.post('/auth/dev-login', authLimiter, async (req, res) => {
-    if (
-      !isDevTestAccessAllowed({
-        nodeEnv: serverEnv.NODE_ENV,
-        hasDatabase: hasPostgresConfigured(),
-      })
-    ) {
+    if (!resolveDevTestAllowed(req)) {
       res.status(403).json({
         error: 'Les comptes de test dev sont désactivés en production ou avec base active.',
       });
@@ -1208,6 +1215,8 @@ export function createMarketplaceRouter(): Router {
         `SELECT id, owner_uid AS "ownerUid", name, city, rating::float8, review_count AS "reviewCount",
                 specialty, description, phone, verified, status, lat, lng,
                 pickup_address AS "pickupAddress", pickup_hours AS "pickupHours",
+                delivery_fee_fcfa AS "deliveryFeeFcfa",
+                free_shipping_threshold_fcfa AS "freeShippingThresholdFcfa",
                 created_at AS "createdAt", updated_at AS "updatedAt"
          FROM shops WHERE status = 'active' ORDER BY rating DESC, name ASC`,
       );
@@ -1877,13 +1886,23 @@ export function createMarketplaceRouter(): Router {
               });
             }
 
+            const shopIds = Array.from(shopIdsSet);
+            const sellerUids = Array.from(sellerUidsSet);
+            const shopsRes =
+              shopIds.length > 0
+                ? await client.query<Shop>(
+                    `SELECT id, delivery_fee_fcfa AS "deliveryFeeFcfa",
+                            free_shipping_threshold_fcfa AS "freeShippingThresholdFcfa"
+                     FROM shops WHERE id = ANY($1::text[])`,
+                    [shopIds],
+                  )
+                : { rows: [] as Shop[] };
             const totals = calculateCartTotals(
               pricedCart,
               values.city,
               values.deliveryMode,
+              shopsRes.rows,
             );
-            const shopIds = Array.from(shopIdsSet);
-            const sellerUids = Array.from(sellerUidsSet);
 
             await client.query(
               `INSERT INTO orders (
@@ -2055,10 +2074,14 @@ export function createMarketplaceRouter(): Router {
         });
       }
 
+      const involvedShops = Array.from(shopIdsSet)
+        .map((id) => previewStore.shops.get(id))
+        .filter((s): s is Shop => Boolean(s));
       const totals = calculateCartTotals(
         pricedCart,
         values.city,
         values.deliveryMode,
+        involvedShops,
       );
 
       const order: OrderConfirmation = {
@@ -2495,6 +2518,8 @@ export function createMarketplaceRouter(): Router {
         status: 'pending_verification',
         rating: 5.0,
         reviewCount: 0,
+        deliveryFeeFcfa: 1000,
+        freeShippingThresholdFcfa: 25000,
         lat: coords.lat,
         lng: coords.lng,
         createdAt: nowIso,
@@ -2505,11 +2530,13 @@ export function createMarketplaceRouter(): Router {
         await getPgPool().query(
           `INSERT INTO shops (
             id, owner_uid, name, city, specialty, description, phone,
-            verified, status, rating, review_count, lat, lng, location
+            verified, status, rating, review_count, lat, lng, location,
+            delivery_fee_fcfa, free_shipping_threshold_fcfa
           ) VALUES (
             $1, $2, $3, $4, $5, $6, $7,
             FALSE, 'pending_verification', 5.0, 0, $8, $9,
-            ST_SetSRID(ST_MakePoint($9, $8), 4326)::geography
+            ST_SetSRID(ST_MakePoint($9, $8), 4326)::geography,
+            $10, $11
           )
           ON CONFLICT (id) DO UPDATE SET
             name = EXCLUDED.name,
@@ -2528,6 +2555,8 @@ export function createMarketplaceRouter(): Router {
             shop.phone,
             coords.lat,
             coords.lng,
+            shop.deliveryFeeFcfa ?? 1000,
+            shop.freeShippingThresholdFcfa ?? 25000,
           ],
         );
       } else {
@@ -2545,6 +2574,154 @@ export function createMarketplaceRouter(): Router {
       });
 
       res.status(201).json({ shop });
+    },
+  );
+
+  router.patch(
+    '/vendor/shop',
+    requireAuth,
+    requireRole(['vendor', 'admin', 'super_admin']),
+    writeLimiter,
+    async (req: AuthenticatedRequest, res) => {
+      const parsed = UpdateVendorShopSettingsSchema.safeParse(req.body);
+      if (!parsed.success) {
+        sendZodError(res, parsed.error);
+        return;
+      }
+
+      const actor = req.actor!;
+      const isAdmin =
+        actor.role === 'admin' || actor.role === 'super_admin';
+      const nowIso = new Date().toISOString();
+      const requestedShopId = parsed.data.shopId?.trim();
+
+      if (hasPostgresConfigured()) {
+        const pool = getPgPool();
+        const shopRes = requestedShopId
+          ? await pool.query<Shop>(
+              `SELECT id, owner_uid AS "ownerUid", name, city, rating::float8,
+                      review_count AS "reviewCount", specialty, description, phone,
+                      verified, status, lat, lng,
+                      pickup_address AS "pickupAddress", pickup_hours AS "pickupHours",
+                      delivery_fee_fcfa AS "deliveryFeeFcfa",
+                      free_shipping_threshold_fcfa AS "freeShippingThresholdFcfa",
+                      created_at AS "createdAt", updated_at AS "updatedAt"
+               FROM shops WHERE id = $1 LIMIT 1`,
+              [requestedShopId],
+            )
+          : await pool.query<Shop>(
+              `SELECT id, owner_uid AS "ownerUid", name, city, rating::float8,
+                      review_count AS "reviewCount", specialty, description, phone,
+                      verified, status, lat, lng,
+                      pickup_address AS "pickupAddress", pickup_hours AS "pickupHours",
+                      delivery_fee_fcfa AS "deliveryFeeFcfa",
+                      free_shipping_threshold_fcfa AS "freeShippingThresholdFcfa",
+                      created_at AS "createdAt", updated_at AS "updatedAt"
+               FROM shops WHERE owner_uid = $1 ORDER BY created_at ASC LIMIT 1`,
+              [actor.uid],
+            );
+
+        const targetShop = shopRes.rows[0];
+        if (!targetShop) {
+          res.status(404).json({ error: 'Boutique vendeur introuvable.' });
+          return;
+        }
+        if (!isAdmin && targetShop.ownerUid !== actor.uid) {
+          res.status(403).json({
+            error: 'Accès refusé : vous ne pouvez configurer que votre propre boutique.',
+          });
+          return;
+        }
+
+        const nextPickupAddress =
+          parsed.data.pickupAddress !== undefined
+            ? parsed.data.pickupAddress
+            : (targetShop.pickupAddress ?? '');
+        const nextPickupHours =
+          parsed.data.pickupHours !== undefined
+            ? parsed.data.pickupHours
+            : (targetShop.pickupHours ?? '');
+
+        const updRes = await pool.query<Shop>(
+          `UPDATE shops
+           SET delivery_fee_fcfa = $1,
+               free_shipping_threshold_fcfa = $2,
+               pickup_address = $3,
+               pickup_hours = $4,
+               updated_at = NOW()
+           WHERE id = $5
+           RETURNING id, owner_uid AS "ownerUid", name, city, rating::float8,
+                     review_count AS "reviewCount", specialty, description, phone,
+                     verified, status, lat, lng,
+                     pickup_address AS "pickupAddress", pickup_hours AS "pickupHours",
+                     delivery_fee_fcfa AS "deliveryFeeFcfa",
+                     free_shipping_threshold_fcfa AS "freeShippingThresholdFcfa",
+                     created_at AS "createdAt", updated_at AS "updatedAt"`,
+          [
+            parsed.data.deliveryFeeFcfa,
+            parsed.data.freeShippingThresholdFcfa,
+            nextPickupAddress,
+            nextPickupHours,
+            targetShop.id,
+          ],
+        );
+        await invalidateCatalogCaches();
+        await recordAuditLog({
+          actorUid: actor.uid,
+          actorRole: actor.role,
+          actorIp: req.ip,
+          action: 'vendor_shop_delivery_updated',
+          targetCollection: 'shops',
+          targetId: targetShop.id,
+          details: `frais=${parsed.data.deliveryFeeFcfa}F · seuil=${parsed.data.freeShippingThresholdFcfa ?? 'aucun'}`,
+        });
+        res.json({ shop: updRes.rows[0] });
+        return;
+      }
+
+      const allShops = Array.from(previewStore.shops.values());
+      const targetShop = requestedShopId
+        ? previewStore.shops.get(requestedShopId)
+        : allShops.find((s) => s.ownerUid === actor.uid) ??
+          (actor.shopId ? previewStore.shops.get(actor.shopId) : undefined);
+
+      if (!targetShop) {
+        res.status(404).json({ error: 'Boutique vendeur introuvable.' });
+        return;
+      }
+      if (!isAdmin && targetShop.ownerUid !== actor.uid && actor.shopId !== targetShop.id) {
+        res.status(403).json({
+          error: 'Accès refusé : vous ne pouvez configurer que votre propre boutique.',
+        });
+        return;
+      }
+
+      const updatedShop: Shop = {
+        ...targetShop,
+        deliveryFeeFcfa: parsed.data.deliveryFeeFcfa,
+        freeShippingThresholdFcfa: parsed.data.freeShippingThresholdFcfa,
+        pickupAddress:
+          parsed.data.pickupAddress !== undefined
+            ? parsed.data.pickupAddress
+            : targetShop.pickupAddress,
+        pickupHours:
+          parsed.data.pickupHours !== undefined
+            ? parsed.data.pickupHours
+            : targetShop.pickupHours,
+        updatedAt: nowIso,
+      };
+      previewStore.shops.set(targetShop.id, updatedShop);
+      await invalidateCatalogCaches();
+      await recordAuditLog({
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        actorIp: req.ip,
+        action: 'vendor_shop_delivery_updated',
+        targetCollection: 'shops',
+        targetId: targetShop.id,
+        details: `frais=${parsed.data.deliveryFeeFcfa}F · seuil=${parsed.data.freeShippingThresholdFcfa ?? 'aucun'}`,
+      });
+      res.json({ shop: updatedShop });
     },
   );
 
@@ -3448,6 +3625,9 @@ export function createMarketplaceRouter(): Router {
             pool.query(
               `SELECT id, owner_uid AS "ownerUid", name, city, rating::float8, review_count AS "reviewCount",
                       specialty, description, phone, verified, status, lat, lng,
+                      pickup_address AS "pickupAddress", pickup_hours AS "pickupHours",
+                      delivery_fee_fcfa AS "deliveryFeeFcfa",
+                      free_shipping_threshold_fcfa AS "freeShippingThresholdFcfa",
                       created_at AS "createdAt", updated_at AS "updatedAt"
                FROM shops ORDER BY created_at DESC`,
             ),

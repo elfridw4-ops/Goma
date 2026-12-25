@@ -17,9 +17,7 @@ interface MarketHeaderProps {
   wishlistCount: number;
   session: UserSession | null;
   activeView: string;
-  showInfoBanner?: boolean;
   onChangeCondition: (condition: ProductCondition) => void;
-  onGoVitrine: () => void;
   onGoMarketHome: () => void;
   onGoCatalogue: () => void;
   onGoBestSellers: () => void;
@@ -37,7 +35,6 @@ export function MarketHeader({
   wishlistCount,
   session,
   activeView,
-  showInfoBanner = true,
   onChangeCondition,
   onGoMarketHome,
   onGoCatalogue,
@@ -59,16 +56,9 @@ export function MarketHeader({
     session && (session.role === 'admin' || session.role === 'super_admin');
 
   return (
-    <div className={isProductView ? 'relative z-[100]' : 'sticky top-0 z-[100]'}>
-      {showInfoBanner && (
-        <div className="bg-[#1A120D] dark:bg-bg-surface-2 border-b border-[#D4A574]/20 py-1.5 px-3 sm:px-4 text-center">
-          <p className="font-body text-[11px] sm:text-xs leading-snug text-[#F2E9DA]">
-            Livraison offerte dès <span className="font-mono-tabular font-semibold text-[#D4A574]">25{'\u00A0'}000{'\u00A0'}F</span> à Cotonou &amp; Calavi · Retrait 0{'\u00A0'}F ·{' '}
-            <span translate="no">MTN</span>, <span translate="no">Moov</span> ou espèces
-          </p>
-        </div>
-      )}
-
+    <div
+      className={`${isProductView ? 'relative z-[100]' : 'sticky top-0 z-[100]'} pt-[env(safe-area-inset-top)] glass-surface-light`}
+    >
       <header className="glass-surface-light border-b border-border transition-colors">
         <div className="mx-auto max-w-[1280px] px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Zone gauche : Marque + sélecteur Neuf | Frip */}

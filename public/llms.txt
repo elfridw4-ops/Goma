@@ -1,4 +1,4 @@
-# Goma · Marketplace & Vitrine Bénin (propulsée par Delano Collection)
+# Goma · Marketplace Bénin (propulsée par Delano Collection)
 
 > Goma est la marketplace de référence au Bénin (propulsée par la structure Delano Collection) dédiée aux vêtements et accessoires, combinant pièces d’atelier neuves de créateurs et boutiques partenaires, friperie triée au 1er choix (pièces uniques), points relais géolocalisés et paiement Mobile Money en FCFA.
 
@@ -12,8 +12,8 @@
 
 ## Espaces de l'Application
 
-1. [Vitrine Éditoriale Goma](https://goma-nine.vercel.app/) : Présentation de la plateforme (propulsée par Delano Collection), storytelling textile, engagement éco-responsable et sélection de départ.
-2. [Marketplace Hub](https://goma-nine.vercel.app/market) : Accès rapide aux univers Neuf & Frip, catégories phares, nouveautés et boutiques vérifiées.
+1. [Accueil Marketplace Goma](https://goma-nine.vercel.app/) : Accès direct aux univers Neuf & Frip, catégories phares, nouveautés et boutiques vérifiées.
+2. [Marketplace Hub](https://goma-nine.vercel.app/market) : Alias de l'accueil marketplace Neuf & Frip.
 3. [Catalogue Complet](https://goma-nine.vercel.app/market/catalogue) : Moteur de recherche et filtres avancés par catégorie, taille, prix FCFA, couleur, disponibilité en stock et proximité réelle (« Près de chez moi »).
 4. [Mon Dressing](https://goma-nine.vercel.app/market/account) : Espace personnel centralisant favoris, alertes de réapprovisionnement, historique de commandes avec factures PDF et tailles préférées.
 5. [Panier & Commande 3 taps](https://goma-nine.vercel.app/market/cart) : Tunnel d'achat ultra-court avec règlement Mobile Money, confirmation SMS et QR code de retrait.

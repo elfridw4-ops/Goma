@@ -11,7 +11,6 @@ import type {
   DressingProfile,
   FulfillmentStatus,
   GeoCoordinates,
-  MarketSegment,
   OrderConfirmation,
   PayoutRequest,
   Product,
@@ -39,17 +38,12 @@ import { shouldShowFirstVisitIntro } from './utils/dashboardMetrics';
 import { soundFx } from './utils/soundService';
 import { useTheme } from './utils/useTheme';
 import { registerGomaWebMcpTools } from './utils/webMcp';
-import { VitrineHeader } from './components/vitrine/VitrineHeader';
-import { HeroSection } from './components/HeroSection';
-import { VitrineUniversSection } from './components/vitrine/VitrineUniversSection';
-import { ScrollytellingSection } from './components/ScrollytellingSection';
-import { VitrineMaisonsSection } from './components/vitrine/VitrineMaisonsSection';
-import { ConversionFooter } from './components/ConversionFooter';
 import { MarketHeader } from './components/market/MarketHeader';
 import { MarketFooter } from './components/market/MarketFooter';
 import { MarketBottomNav } from './components/market/MarketBottomNav';
 import { MarketHomeView } from './components/market/MarketHomeView';
 import { MarketCatalogueView } from './components/market/MarketCatalogueView';
+import { MarketShopProfileView } from './components/market/MarketShopProfileView';
 import { MarketBestSellersView } from './components/market/MarketBestSellersView';
 import { ProductDetailView } from './components/market/ProductDetailView';
 import {
@@ -61,6 +55,7 @@ import {
   MarketAccountView,
   type DressingTab,
 } from './components/market/MarketAccountView';
+import { MarketBecomeSellerView } from './components/market/MarketBecomeSellerView';
 import { MarketVendorView } from './components/market/MarketVendorView';
 import { MarketAdminView } from './components/market/MarketAdminView';
 import { MarketIntroOverlay } from './components/market/MarketIntroOverlay';
@@ -70,15 +65,14 @@ import { PWABanner } from './components/pwa/PWABanner';
 function parsePathToRoute(pathname: string, search = ''): AppRoute {
   const qState = parseUrlSearchState(search);
 
-  if (pathname === '/vitrine' || pathname === '/maison') {
-    return { view: 'vitrine' };
-  }
   if (
     pathname === '/' ||
     pathname === '' ||
     pathname === '/market' ||
     pathname === '/market/' ||
-    pathname === '/market/assistant'
+    pathname === '/market/assistant' ||
+    pathname === '/vitrine' ||
+    pathname === '/maison'
   ) {
     return { view: 'market-home' };
   }
@@ -91,7 +85,7 @@ function parsePathToRoute(pathname: string, search = ''): AppRoute {
   }
   if (pathname.startsWith('/market/shop/')) {
     const shopId = decodeURIComponent(pathname.slice('/market/shop/'.length));
-    return { view: 'market-catalogue', shopId, filter: qState.filter ?? 'all' };
+    return { view: 'market-shop', shopId };
   }
   if (pathname === '/market/meilleures-ventes') {
     return { view: 'market-bestsellers' };
@@ -111,6 +105,9 @@ function parsePathToRoute(pathname: string, search = ''): AppRoute {
   if (pathname === '/market/account') {
     return { view: 'market-account' };
   }
+  if (pathname === '/market/become-seller' || pathname === '/devenir-vendeur') {
+    return { view: 'market-become-seller' };
+  }
   if (pathname === '/market/vendor') {
     return { view: 'market-vendor' };
   }
@@ -122,14 +119,14 @@ function parsePathToRoute(pathname: string, search = ''): AppRoute {
 
 function routeToPath(route: AppRoute): string {
   switch (route.view) {
-    case 'vitrine':
-      return '/vitrine';
     case 'market-home':
       return '/';
     case 'market-catalogue':
       return route.shopId
         ? `/market/shop/${encodeURIComponent(route.shopId)}`
         : '/market/catalogue';
+    case 'market-shop':
+      return `/market/shop/${encodeURIComponent(route.shopId)}`;
     case 'market-bestsellers':
       return '/market/meilleures-ventes';
     case 'market-product':
@@ -140,6 +137,8 @@ function routeToPath(route: AppRoute): string {
       return '/market/login';
     case 'market-account':
       return '/market/account';
+    case 'market-become-seller':
+      return '/market/become-seller';
     case 'market-vendor':
       return '/market/vendor';
     case 'admin':
@@ -191,7 +190,7 @@ export default function App() {
   const [catalogueFilterMode, setCatalogueFilterMode] = useState<
     'all' | 'nouveautes'
   >(() => initialQueryState.filter ?? 'all');
-  const [selectedSegment, setSelectedSegment] = useState<MarketSegment>(
+  const [selectedSegment, setSelectedSegment] = useState<string>(
     () => initialQueryState.segment ?? 'Tous',
   );
   const [searchQuery, setSearchQuery] = useState(
@@ -736,10 +735,10 @@ export default function App() {
     };
   }, [route, products]);
 
-  // Toast auto-dismiss
+  // Toast auto-dismiss (court et réactif façon app native)
   useEffect(() => {
     if (!toast || toastPaused) return;
-    const duration = toast.actionLabel ? 6500 : 4500;
+    const duration = toast.actionLabel ? 2100 : 1700;
     toastTimerRef.current = window.setTimeout(() => setToast(null), duration);
     return () => {
       if (toastTimerRef.current) {
@@ -784,7 +783,10 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
-  const cartTotals = useMemo(() => calculateCartTotals(cart), [cart]);
+  const cartTotals = useMemo(
+    () => calculateCartTotals(cart, 'Cotonou', 'delivery', shops),
+    [cart, shops],
+  );
 
   const activeUserCoords = useMemo<GeoCoordinates | null>(() => {
     if (nearDistrictId === 'gps' && gpsCoords) {
@@ -1021,6 +1023,8 @@ export default function App() {
     const redirect = route.view === 'market-login' ? route.redirectTo : undefined;
     if (redirect === 'cart') {
       navigate({ view: 'market-cart' });
+    } else if (redirect === 'become-seller') {
+      navigate({ view: 'market-become-seller' });
     } else if (redirect === 'vendor') {
       navigate({ view: 'market-vendor' });
     } else if (redirect === 'admin') {
@@ -1074,6 +1078,8 @@ export default function App() {
     const redirect = route.view === 'market-login' ? route.redirectTo : undefined;
     if (redirect === 'cart') {
       navigate({ view: 'market-cart' });
+    } else if (redirect === 'become-seller') {
+      navigate({ view: 'market-become-seller' });
     } else if (redirect === 'vendor' || (!redirect && user.role === 'vendor')) {
       navigate({ view: 'market-vendor' });
     } else if (
@@ -1214,17 +1220,6 @@ export default function App() {
     };
   };
 
-  const handleEnterMarketplace = () => {
-    navigate({ view: 'market-home' });
-  };
-
-  const handleScrollToVitrine = () => {
-    const el = document.getElementById('univers');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
   const handleHeaderSearchClick = () => {
     setCatalogueConditionFilter('all');
     setCatalogueFilterMode('all');
@@ -1243,7 +1238,7 @@ export default function App() {
     });
   };
 
-  const renderToast = (withBottomNav: boolean) =>
+  const renderToast = (position: 'top-mobile' | 'bottom-offset' | 'bottom') =>
     toast ? (
       <div
         role="status"
@@ -1254,10 +1249,12 @@ export default function App() {
         onFocus={() => setToastPaused(true)}
         onBlur={() => setToastPaused(false)}
         className={`fixed ${
-          withBottomNav
-            ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-6'
-            : 'bottom-4 md:bottom-6'
-        } right-4 z-[400] max-w-sm rounded-[var(--radius-button)] glass-surface-toast text-[#FBF7EF] px-4 py-3 text-xs sm:text-sm font-display font-semibold shadow-layer-lg flex items-center gap-3 border border-[#F2E9DA]/15`}
+          position === 'top-mobile'
+            ? 'top-[calc(4.75rem+env(safe-area-inset-top))] md:top-auto md:bottom-6'
+            : position === 'bottom-offset'
+              ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6'
+              : 'bottom-[calc(1rem+env(safe-area-inset-bottom))] md:bottom-6'
+        } right-4 left-4 sm:left-auto z-[400] max-w-sm rounded-[var(--radius-button)] glass-surface-toast text-[#FBF7EF] px-4 py-2.5 text-xs sm:text-sm font-display font-semibold shadow-layer-lg flex items-center justify-between sm:justify-start gap-3 border border-[#F2E9DA]/15`}
       >
         <span>{toast.message}</span>
         {toast.actionLabel && toast.onAction && (
@@ -1279,53 +1276,6 @@ export default function App() {
         </button>
       </div>
     ) : null;
-
-  // --- VITRINE ---
-  if (route.view === 'vitrine') {
-    return (
-      <div id="app-shell" className="min-h-screen bg-bg-canvas text-text-high relative">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[400] focus:rounded-[var(--radius-button)] focus:bg-text-high focus:px-4 focus:py-2.5 focus:text-xs focus:font-display focus:font-semibold focus:text-bg-surface-1 focus:shadow-layer-md"
-        >
-          Aller au contenu principal
-        </a>
-
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[1] grain-overlay"
-        />
-
-        <VitrineHeader onEnterMarketplace={handleEnterMarketplace} />
-
-        <main id="main-content" tabIndex={-1} className="outline-none">
-          <HeroSection
-            onEnterMarketplace={handleEnterMarketplace}
-            onDiscoverVitrine={handleScrollToVitrine}
-          />
-          <VitrineUniversSection onEnterMarketplace={handleEnterMarketplace} />
-          <ScrollytellingSection />
-          <VitrineMaisonsSection
-            shops={shops}
-            onSelectShop={(shopId) => {
-              setCatalogueConditionFilter('all');
-              setCatalogueFilterMode('all');
-              setSelectedSegment('Tous');
-              navigate({ view: 'market-catalogue', shopId, filter: 'all' });
-            }}
-            onEnterMarketplace={handleEnterMarketplace}
-          />
-        </main>
-
-        <ConversionFooter onEnterMarketplace={handleEnterMarketplace} />
-
-        {/* Statut hors connexion, bannière PWA & notifications accessibles dès la Vitrine */}
-        <OfflineIndicator hasBottomNav={false} />
-        <PWABanner />
-        {renderToast(false)}
-      </div>
-    );
-  }
 
   // --- MARKETPLACE ---
   // Exact match lookup: NEVER fallback to products[0] on unknown ID (triggers 404 screen)
@@ -1370,8 +1320,13 @@ export default function App() {
     .map((id) => products.find((p) => p.id === id))
     .filter((p): p is Product => Boolean(p));
 
+  const showMarketFooter =
+    route.view === 'market-home' ||
+    route.view === 'market-catalogue' ||
+    route.view === 'market-bestsellers';
+
   return (
-    <div className="min-h-screen bg-bg-canvas text-text-high relative">
+    <div className="min-h-[100dvh] bg-bg-canvas text-text-high relative">
       <div id="app-shell">
         <a
           href="#main-content"
@@ -1385,40 +1340,43 @@ export default function App() {
           className="pointer-events-none fixed inset-0 z-[1] grain-overlay"
         />
 
-        <MarketHeader
-          condition={condition}
-          cartItemCount={cartTotals.itemCount}
-          wishlistCount={activeWishlist.length}
-          session={session}
-          activeView={route.view}
-          showInfoBanner={route.view === 'market-home'}
-          onChangeCondition={(next) => {
-            setCondition(next);
-            if (route.view === 'market-catalogue') {
-              setCatalogueConditionFilter(next);
-            } else if (route.view !== 'market-home') {
-              navigate({ view: 'market-home' });
-            }
-          }}
-          onGoVitrine={() => navigate({ view: 'vitrine' })}
-          onGoMarketHome={() => navigate({ view: 'market-home' })}
-          onGoCatalogue={() => {
-            setCatalogueConditionFilter('all');
-            setCatalogueFilterMode('all');
-            setSelectedSegment('Tous');
-            navigate({ view: 'market-catalogue', filter: 'all', segment: 'Tous' });
-          }}
-          onGoBestSellers={() => navigate({ view: 'market-bestsellers' })}
-          onSearchClick={handleHeaderSearchClick}
-          onWishlistClick={handleHeaderWishlistClick}
-          onGoCart={() => navigate({ view: 'market-cart' })}
-          onGoAccount={() => {
-            setAccountInitialTab('favorites');
-            navigate({ view: 'market-account' });
-          }}
-          onGoVendor={() => navigate({ view: 'market-vendor' })}
-          onGoAdmin={() => navigate({ view: 'admin' })}
-        />
+        {route.view !== 'admin' &&
+          route.view !== 'market-vendor' &&
+          route.view !== 'market-become-seller' &&
+          route.view !== 'market-login' && (
+            <MarketHeader
+              condition={condition}
+              cartItemCount={cartTotals.itemCount}
+              wishlistCount={activeWishlist.length}
+              session={session}
+              activeView={route.view}
+              onChangeCondition={(next) => {
+                setCondition(next);
+                if (route.view === 'market-catalogue') {
+                  setCatalogueConditionFilter(next);
+                } else if (route.view !== 'market-home') {
+                  navigate({ view: 'market-home' });
+                }
+              }}
+              onGoMarketHome={() => navigate({ view: 'market-home' })}
+              onGoCatalogue={() => {
+                setCatalogueConditionFilter('all');
+                setCatalogueFilterMode('all');
+                setSelectedSegment('Tous');
+                navigate({ view: 'market-catalogue', filter: 'all', segment: 'Tous' });
+              }}
+              onGoBestSellers={() => navigate({ view: 'market-bestsellers' })}
+              onSearchClick={handleHeaderSearchClick}
+              onWishlistClick={handleHeaderWishlistClick}
+              onGoCart={() => navigate({ view: 'market-cart' })}
+              onGoAccount={() => {
+                setAccountInitialTab('favorites');
+                navigate({ view: 'market-account' });
+              }}
+              onGoVendor={() => navigate({ view: 'market-vendor' })}
+              onGoAdmin={() => navigate({ view: 'admin' })}
+            />
+          )}
 
         <main id="main-content" tabIndex={-1} className="outline-none">
           {route.view === 'market-home' && (
@@ -1448,10 +1406,7 @@ export default function App() {
                 navigate({ view: 'market-catalogue', segment, filter: 'all' });
               }}
               onSelectShop={(shopId) => {
-                setCatalogueConditionFilter('all');
-                setCatalogueFilterMode('all');
-                setSelectedSegment('Tous');
-                navigate({ view: 'market-catalogue', shopId, filter: 'all' });
+                navigate({ view: 'market-shop', shopId });
               }}
               onSelectProduct={(product) =>
                 navigate({ view: 'market-product', productId: product.id })
@@ -1589,6 +1544,32 @@ export default function App() {
             />
           )}
 
+          {route.view === 'market-shop' && (
+            <MarketShopProfileView
+              shop={shops.find((s) => s.id === route.shopId) ?? null}
+              shopId={route.shopId}
+              products={products}
+              wishlistIds={activeWishlist}
+              onBack={() => {
+                if (window.history.length > 1) {
+                  window.history.back();
+                } else {
+                  navigate({ view: 'market-home' });
+                }
+              }}
+              onGoCatalogue={() => {
+                setCatalogueConditionFilter('all');
+                setCatalogueFilterMode('all');
+                setSelectedSegment('Tous');
+                navigate({ view: 'market-catalogue', filter: 'all' });
+              }}
+              onSelectProduct={(product) =>
+                navigate({ view: 'market-product', productId: product.id })
+              }
+              onToggleWishlist={handleToggleWishlist}
+            />
+          )}
+
           {route.view === 'market-bestsellers' && (
             <MarketBestSellersView
               products={products}
@@ -1632,9 +1613,7 @@ export default function App() {
               onToggleWishlist={handleToggleWishlist}
               onToggleRestockAlert={handleToggleRestockAlert}
               onViewShop={(shopId) => {
-                setSelectedSegment('Tous');
-                setSearchQuery('');
-                navigate({ view: 'market-catalogue', shopId });
+                navigate({ view: 'market-shop', shopId });
               }}
               onAddToCart={handleAddToCart}
               onBuyNow={handleBuyNow}
@@ -1697,6 +1676,7 @@ export default function App() {
           {route.view === 'market-cart' && (
             <MarketCartView
               cart={cart}
+              shops={shops}
               session={session}
               lastOrder={lastOrder}
               lastPaymentNotice={lastPaymentNotice}
@@ -1765,10 +1745,13 @@ export default function App() {
               watchedRestockProducts={watchedRestockProducts}
               restockedProductIds={restockedIds}
               wishlistIds={activeWishlist}
+              cartProductIds={cart.map((c) => c.productId)}
               dressingProfile={dressingProfile}
               initialTab={accountInitialTab}
               onToggleWishlist={handleToggleWishlist}
               onToggleRestockAlert={handleToggleRestockAlert}
+              onAddToCart={handleAddToCart}
+              onGoCart={() => navigate({ view: 'market-cart' })}
               onUpdateDressingProfile={handleUpdateDressingProfile}
               onGoLogin={() => navigate({ view: 'market-login', redirectTo: 'account' })}
               onSignOut={async () => {
@@ -1785,6 +1768,7 @@ export default function App() {
                 navigate({ view: 'market-catalogue', filter: 'all' });
               }}
               onGoVendor={() => navigate({ view: 'market-vendor' })}
+              onGoBecomeSeller={() => navigate({ view: 'market-become-seller' })}
               onGoAdmin={() => navigate({ view: 'admin' })}
               onUpdateProfile={async (profile) => {
                 if (!session) return;
@@ -1820,6 +1804,26 @@ export default function App() {
                 });
               }}
               onReplayIntro={() => setIntroOpen(true)}
+              onDevTestLogin={handleDevTestLogin}
+            />
+          )}
+
+          {route.view === 'market-become-seller' && (
+            <MarketBecomeSellerView
+              session={session}
+              shops={shops}
+              onBack={() => navigate({ view: 'market-account' })}
+              onGoLogin={() =>
+                navigate({ view: 'market-login', redirectTo: 'become-seller' })
+              }
+              onGoVendor={() => navigate({ view: 'market-vendor' })}
+              onApplyVendor={async (params) => {
+                if (!session) throw new Error('Connexion requise.');
+                return marketplaceService.applyForVendorShop({
+                  session,
+                  ...params,
+                });
+              }}
             />
           )}
 
@@ -1834,6 +1838,7 @@ export default function App() {
                 navigate({ view: 'market-login', redirectTo: 'vendor' })
               }
               onGoAccount={() => navigate({ view: 'market-account' })}
+              onGoHome={() => navigate({ view: 'market-home' })}
               onSaveProduct={async (product, isUpdate) => {
                 await marketplaceService.saveVendorProduct(
                   product,
@@ -1858,6 +1863,14 @@ export default function App() {
                   ...params,
                 });
               }}
+              onUpdateShopSettings={async (params) => {
+                const updated =
+                  await marketplaceService.updateVendorShopSettings(params);
+                showToast({
+                  message: `Conditions de livraison mises à jour pour ${updated.name}`,
+                });
+                return updated;
+              }}
             />
           )}
 
@@ -1872,45 +1885,48 @@ export default function App() {
           )}
         </main>
 
-        {route.view !== 'market-product' &&
-          route.view !== 'market-vendor' &&
-          route.view !== 'admin' && (
-            <MarketFooter
-              onGoHome={() => navigate({ view: 'market-home' })}
-              onGoCatalogue={() => {
-                setCatalogueConditionFilter('all');
-                setCatalogueFilterMode('all');
-                setSelectedSegment('Tous');
-                navigate({ view: 'market-catalogue', segment: 'Tous', filter: 'all' });
-              }}
-              onGoBestSellers={() => navigate({ view: 'market-bestsellers' })}
-              onGoAccount={() => {
-                setAccountInitialTab('favorites');
-                navigate({ view: 'market-account' });
-              }}
-              onGoVitrine={() => navigate({ view: 'vitrine' })}
-            />
-          )}
-
-        {/* Mobile fixed 4-tab bottom bar (Compte always opens /market/account so guest wishlist works) */}
-        {route.view !== 'market-product' && (
-          <MarketBottomNav
-            activeView={route.view}
-            cartItemCount={cartTotals.itemCount}
-            wishlistCount={activeWishlist.length}
+        {showMarketFooter && (
+          <MarketFooter
             onGoHome={() => navigate({ view: 'market-home' })}
             onGoCatalogue={() => {
               setCatalogueConditionFilter('all');
               setCatalogueFilterMode('all');
-              navigate({ view: 'market-catalogue' });
+              setSelectedSegment('Tous');
+              navigate({ view: 'market-catalogue', segment: 'Tous', filter: 'all' });
             }}
-            onGoCart={() => navigate({ view: 'market-cart' })}
+            onGoBestSellers={() => navigate({ view: 'market-bestsellers' })}
             onGoAccount={() => {
               setAccountInitialTab('favorites');
               navigate({ view: 'market-account' });
             }}
           />
         )}
+
+        {/* Mobile fixed 4-tab bottom bar (masqué sur panier, dressing/compte, fiche produit, login, vendeur et admin) */}
+        {route.view !== 'market-cart' &&
+          route.view !== 'market-account' &&
+          route.view !== 'market-product' &&
+          route.view !== 'market-vendor' &&
+          route.view !== 'market-become-seller' &&
+          route.view !== 'admin' &&
+          route.view !== 'market-login' && (
+            <MarketBottomNav
+              activeView={route.view}
+              cartItemCount={cartTotals.itemCount}
+              wishlistCount={activeWishlist.length}
+              onGoHome={() => navigate({ view: 'market-home' })}
+              onGoCatalogue={() => {
+                setCatalogueConditionFilter('all');
+                setCatalogueFilterMode('all');
+                navigate({ view: 'market-catalogue' });
+              }}
+              onGoCart={() => navigate({ view: 'market-cart' })}
+              onGoAccount={() => {
+                setAccountInitialTab('favorites');
+                navigate({ view: 'market-account' });
+              }}
+            />
+          )}
       </div>
 
       {/* Première visite : Intro Studio Cotonou */}
@@ -1930,11 +1946,30 @@ export default function App() {
       />
 
       {/* Non-intrusive offline connectivity status & PWA update/install banner */}
-      <OfflineIndicator hasBottomNav={route.view !== 'market-product'} />
+      <OfflineIndicator
+        hasBottomNav={
+          route.view !== 'market-cart' &&
+          route.view !== 'market-account' &&
+          route.view !== 'market-product' &&
+          route.view !== 'market-vendor' &&
+          route.view !== 'market-become-seller' &&
+          route.view !== 'admin' &&
+          route.view !== 'market-login'
+        }
+      />
       <PWABanner />
 
-      {/* Toast notification */}
-      {renderToast(route.view !== 'market-product')}
+      {/* Toast notification — évite tout recouvrement avec barre basse mobile, dock favoris ou CTA produit */}
+      {renderToast(
+        route.view === 'market-account' || route.view === 'market-product'
+          ? 'top-mobile'
+          : route.view === 'market-home' ||
+              route.view === 'market-catalogue' ||
+              route.view === 'market-bestsellers' ||
+              route.view === 'market-shop'
+            ? 'bottom-offset'
+            : 'bottom',
+      )}
     </div>
   );
 }

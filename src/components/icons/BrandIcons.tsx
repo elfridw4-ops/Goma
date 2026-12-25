@@ -110,7 +110,7 @@ export function SegmentIcon({
   segment,
   className = 'w-4 h-4',
 }: {
-  segment: MarketSegment;
+  segment: MarketSegment | string;
   className?: string;
 }) {
   const iconProps: LucideProps = { className, 'aria-hidden': true };

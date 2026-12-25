@@ -41,12 +41,13 @@ export async function runMigrationsAndSeed(pool: Pool, adminUid = 'usr-superadmi
     const res = await pool.query(
       `INSERT INTO shops (
         id, owner_uid, name, city, rating, review_count, specialty, description,
-        phone, verified, status, lat, lng, location, pickup_address, pickup_hours
+        phone, verified, status, lat, lng, location, pickup_address, pickup_hours,
+        delivery_fee_fcfa, free_shipping_threshold_fcfa
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8,
         $9, $10, 'active', $11, $12,
         ST_SetSRID(ST_MakePoint($12, $11), 4326)::geography,
-        $13, $14
+        $13, $14, $15, $16
       )
       ON CONFLICT (id) DO NOTHING`,
       [
@@ -64,6 +65,10 @@ export async function runMigrationsAndSeed(pool: Pool, adminUid = 'usr-superadmi
         coords.lng,
         shop.pickupAddress || '',
         shop.pickupHours || '',
+        shop.deliveryFeeFcfa ?? 1000,
+        shop.freeShippingThresholdFcfa === undefined
+          ? 25000
+          : shop.freeShippingThresholdFcfa,
       ],
     );
     shopsSeeded += res.rowCount ?? 0;

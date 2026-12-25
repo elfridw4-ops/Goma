@@ -56,6 +56,88 @@ test('checkDeliveryByCity enforces 25 000 F free threshold for Cotonou/Calavi an
   assert.equal(unknown.deliverable, false);
 });
 
+test('per-vendor delivery thresholds, custom fees, and disabled free shipping work across shops', () => {
+  const customPaid = checkDeliveryByCity('Cotonou', 18000, 'delivery', {
+    deliveryFeeFcfa: 1500,
+    freeShippingThresholdFcfa: 20000,
+  });
+  assert.equal(customPaid.feeFcfa, 1500);
+
+  const customFree = checkDeliveryByCity('Cotonou', 20000, 'delivery', {
+    deliveryFeeFcfa: 1500,
+    freeShippingThresholdFcfa: 20000,
+  });
+  assert.equal(customFree.feeFcfa, 0);
+
+  const noFreeShipping = checkDeliveryByCity('Cotonou', 150000, 'delivery', {
+    deliveryFeeFcfa: 1200,
+    freeShippingThresholdFcfa: null,
+  });
+  assert.equal(noFreeShipping.feeFcfa, 1200);
+
+  const alwaysFree = checkDeliveryByCity('Cotonou', 500, 'delivery', {
+    deliveryFeeFcfa: 0,
+    freeShippingThresholdFcfa: null,
+  });
+  assert.equal(alwaysFree.feeFcfa, 0);
+
+  const shops = [
+    {
+      id: 'shop-a',
+      name: 'Shop A',
+      city: 'Cotonou',
+      rating: 4.9,
+      reviewCount: 10,
+      specialty: 'Mode',
+      description: 'Boutique A',
+      verified: true,
+      deliveryFeeFcfa: 1000,
+      freeShippingThresholdFcfa: 10000,
+    },
+    {
+      id: 'shop-b',
+      name: 'Shop B',
+      city: 'Abomey-Calavi',
+      rating: 4.8,
+      reviewCount: 5,
+      specialty: 'Frip',
+      description: 'Boutique B',
+      verified: true,
+      deliveryFeeFcfa: 1500,
+      freeShippingThresholdFcfa: null,
+    },
+  ];
+  const multiShopCart = [
+    {
+      productId: 'p1',
+      name: 'Robe A',
+      priceFcfa: 12000,
+      imageUrl: '/x.jpg',
+      selectedSize: 'M',
+      quantity: 1,
+      isUniquePiece: false,
+      shopId: 'shop-a',
+      shopName: 'Shop A',
+      maxStock: 5,
+    },
+    {
+      productId: 'p2',
+      name: 'Jean B',
+      priceFcfa: 5000,
+      imageUrl: '/y.jpg',
+      selectedSize: 'L',
+      quantity: 1,
+      isUniquePiece: true,
+      shopId: 'shop-b',
+      shopName: 'Shop B',
+      maxStock: 1,
+    },
+  ];
+  const multiTotals = calculateCartTotals(multiShopCart, 'Cotonou', 'delivery', shops);
+  assert.equal(multiTotals.shippingFcfa, 1500);
+  assert.equal(multiTotals.totalFcfa, 18500);
+});
+
 test('filterAndSortProducts filters by Neuf/Frip condition, segment and search query', () => {
   const fripItems = filterAndSortProducts(INITIAL_PRODUCTS, {
     condition: 'frip',
@@ -104,6 +186,41 @@ test('filterAndSortProducts filters by Neuf/Frip condition, segment and search q
         p.sizes.includes('M'),
     ),
   );
+});
+
+test('filterAndSortProducts handles French plurals, accents, multi-word queries and fashion synonyms', () => {
+  const shoesPlural = filterAndSortProducts(INITIAL_PRODUCTS, {
+    condition: 'all',
+    segment: 'Tous',
+    query: 'Chaussures',
+    sortBy: 'featured',
+  });
+  assert.ok(shoesPlural.length >= 6);
+  assert.ok(shoesPlural.every((p) => p.segment === 'Chaussure'));
+
+  const ecruNoAccent = filterAndSortProducts(INITIAL_PRODUCTS, {
+    condition: 'all',
+    segment: 'Tous',
+    query: 'baskets ecru',
+    sortBy: 'featured',
+  });
+  assert.ok(ecruNoAccent.some((p) => p.name.toLowerCase().includes('écru')));
+
+  const bijouxPlural = filterAndSortProducts(INITIAL_PRODUCTS, {
+    condition: 'all',
+    segment: 'Tous',
+    query: 'bijoux',
+    sortBy: 'featured',
+  });
+  assert.ok(bijouxPlural.length >= 4);
+
+  const robesMulti = filterAndSortProducts(INITIAL_PRODUCTS, {
+    condition: 'all',
+    segment: 'Tous',
+    query: 'robes lin',
+    sortBy: 'featured',
+  });
+  assert.ok(robesMulti.some((p) => p.name.toLowerCase().includes('robe')));
 });
 
 test('cart enforces unique piece max quantity = 1 and prevents adding out-of-stock items', () => {
