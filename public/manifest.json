@@ -5,7 +5,7 @@
   "description": "Marketplace Goma au Bénin (propulsée par Delano Collection) : pièces neuves d’atelier, friperie 1er choix et points relais en FCFA.",
   "start_url": "/",
   "scope": "/",
-  "display": "fullscreen",
+  "display": "standalone",
   "display_override": ["fullscreen", "standalone", "minimal-ui"],
   "background_color": "#F2E9DA",
   "theme_color": "#2B211B",
