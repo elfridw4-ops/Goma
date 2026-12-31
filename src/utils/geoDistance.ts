@@ -116,6 +116,18 @@ export const BENIN_RELAY_POINTS: RelayPoint[] = [
     lat: 6.4479,
     lng: 2.3549,
   },
+  {
+    id: 'relay-comptoir-cotonou',
+    shopId: 'shop-comptoir-cotonou',
+    name: 'Point Relais Comptoir · Cadjèhoun',
+    city: 'Cotonou',
+    neighborhood: 'Cadjèhoun',
+    address: 'Boulevard de la Marina, Immeuble Le Comptoir, Cadjèhoun, Cotonou',
+    hours: 'Lun–Sam · 09h00 – 20h00',
+    phone: '+229 01 97 33 48 90',
+    lat: 6.3578,
+    lng: 2.3879,
+  },
 ];
 
 const EARTH_RADIUS_KM = 6371;

@@ -94,6 +94,10 @@ const SEGMENTS: Exclude<MarketSegment, 'Tous'>[] = [
   'Bijoux',
   'Enfant',
   'Accessoires',
+  'Maison & Déco',
+  'Beauté & Soin',
+  'Électronique',
+  'Sport & Loisirs',
 ];
 
 const EMPTY_DRAFT: SellerDraft = {

@@ -8,6 +8,10 @@ export const PRODUCT_SEGMENTS_ZOD = [
   'Bijoux',
   'Enfant',
   'Accessoires',
+  'Maison & Déco',
+  'Beauté & Soin',
+  'Électronique',
+  'Sport & Loisirs',
 ] as const;
 
 export const PRODUCT_COLORS_ZOD = [
@@ -173,6 +177,7 @@ export const UpdateOrderFulfillmentSchema = z.object({
     'cancelled',
     'disputed',
   ]),
+  reason: z.string().trim().max(400).optional(),
 });
 
 export const SubmitReviewSchema = z.object({
@@ -231,6 +236,8 @@ export const AdminShopStatusSchema = z.object({
 
 export const AdminPayoutStatusSchema = z.object({
   status: z.enum(['approved', 'paid', 'rejected']),
+  externalRef: z.string().trim().max(120).optional(),
+  confirmedAt: z.string().trim().max(64).optional(),
 });
 
 export const AdminUserStatusSchema = z.object({
@@ -291,6 +298,7 @@ export const AdminOrderUpdateSchema = z.object({
       'disputed',
     ])
     .optional(),
+  reason: z.string().trim().max(400).optional(),
 });
 
 export const AdminReviewModerationSchema = z.object({
@@ -332,4 +340,61 @@ export const OrderSmsBodySchema = z.object({
 
 export const ProductImageUploadBodySchema = z.object({
   dataUrl: z.string().min(32).max(12_000_000),
+});
+
+const IsoDateKeySchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Format de date attendu : AAAA-MM-JJ.');
+
+export const AdminReportGenerateSchema = z.object({
+  documentType: z.enum([
+    'daily_transactions',
+    'payment_reconciliation',
+    'commissions',
+    'vendor_payouts',
+    'cancellations',
+    'refunds',
+  ]),
+  date: IsoDateKeySchema.optional(),
+  startDate: IsoDateKeySchema.optional(),
+  endDate: IsoDateKeySchema.optional(),
+  shopId: z.string().trim().max(90).optional(),
+  paymentMethod: z
+    .enum(['all', 'mtn_money', 'moov_money', 'cod', 'card'])
+    .optional()
+    .default('all'),
+});
+
+export const AdminReportExportAuditSchema = z.object({
+  documentType: z.enum([
+    'daily_transactions',
+    'payment_reconciliation',
+    'commissions',
+    'vendor_payouts',
+    'cancellations',
+    'refunds',
+  ]),
+  format: z.enum(['pdf', 'csv']),
+  generationRef: z.string().trim().min(4).max(80),
+  periodLabel: z.string().trim().max(120).optional(),
+});
+
+export const AdminRefundCreateSchema = z.object({
+  orderId: z.string().trim().min(2).max(90),
+  refundType: z.enum(['total', 'partial']).default('total'),
+  requestedFcfa: z.coerce.number().int().min(100, 'Montant minimum 100 FCFA.'),
+  reason: z.string().trim().min(3, 'Motif requis.').max(400),
+  status: z
+    .enum(['requested', 'approved', 'rejected', 'executed'])
+    .optional()
+    .default('executed'),
+  providerRefundRef: z.string().trim().max(120).optional(),
+});
+
+export const AdminRefundUpdateSchema = z.object({
+  status: z.enum(['approved', 'rejected', 'executed']),
+  reason: z.string().trim().max(400).optional(),
+  executedFcfa: z.coerce.number().int().min(0).optional(),
+  providerRefundRef: z.string().trim().max(120).optional(),
 });

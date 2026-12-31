@@ -524,8 +524,8 @@ test('applyOrderStockDecrement decrements stock accurately down to zero', () => 
   assert.equal(dress.featuredNote, 'Rupture de stock');
 });
 
-test('INITIAL_PRODUCTS has 32 doubled entries with strictly unique images, new ranges, and valid FCFA prices', () => {
-  assert.equal(INITIAL_PRODUCTS.length, 32);
+test('INITIAL_PRODUCTS has 38 varied marketplace entries with strictly unique images, multi-universe segments, and valid FCFA prices', () => {
+  assert.equal(INITIAL_PRODUCTS.length, 38);
 
   const primaryImages = INITIAL_PRODUCTS.map((p) => p.images[0]);
   const uniqueImages = new Set(primaryImages);
@@ -535,6 +535,26 @@ test('INITIAL_PRODUCTS has 32 doubled entries with strictly unique images, new r
   assert.ok(segments.has('Chaussure'));
   assert.ok(segments.has('Bijoux'));
   assert.ok(segments.has('Sacs'));
+  assert.ok(segments.has('Maison & Déco'));
+  assert.ok(segments.has('Beauté & Soin'));
+  assert.ok(segments.has('Électronique'));
+  assert.ok(segments.has('Sport & Loisirs'));
+
+  // Les nouveaux univers couvrent à la fois le neuf et la seconde main (frip)
+  const variedItems = INITIAL_PRODUCTS.filter((p) =>
+    ['Maison & Déco', 'Beauté & Soin', 'Électronique', 'Sport & Loisirs'].includes(
+      p.segment,
+    ),
+  );
+  assert.ok(variedItems.some((p) => p.condition === 'neuf'));
+  assert.ok(variedItems.some((p) => p.condition === 'frip'));
+
+  // Les couleurs des produits reflètent des teintes réelles diverses, indépendantes de la palette du site
+  const colors = new Set(INITIAL_PRODUCTS.map((p) => p.color));
+  assert.ok(colors.has('Bleu'));
+  assert.ok(colors.has('Vert'));
+  assert.ok(colors.has('Rose'));
+  assert.ok(colors.has('Noir'));
 
   for (const p of INITIAL_PRODUCTS) {
     assert.ok(p.priceFcfa >= 500 && p.priceFcfa <= 50000);

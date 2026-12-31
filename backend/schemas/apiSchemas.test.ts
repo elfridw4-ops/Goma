@@ -147,3 +147,39 @@ test('RBAC V1 schemas validate relay_operator role, 0..5 permission levels, repo
   });
   assert.equal(scan.success, true);
 });
+
+import {
+  AdminRefundCreateSchema,
+  AdminReportExportAuditSchema,
+  AdminReportGenerateSchema,
+} from './apiSchemas';
+
+test('Admin financial reporting and refund schemas validate date formats, report types, and amounts', () => {
+  const validGen = AdminReportGenerateSchema.safeParse({
+    documentType: 'daily_transactions',
+    date: '2026-12-20',
+    paymentMethod: 'mtn_money',
+  });
+  assert.equal(validGen.success, true);
+
+  const badDate = AdminReportGenerateSchema.safeParse({
+    documentType: 'daily_transactions',
+    date: '20/12/2026',
+  });
+  assert.equal(badDate.success, false);
+
+  const validExport = AdminReportExportAuditSchema.safeParse({
+    documentType: 'refunds',
+    format: 'pdf',
+    generationRef: 'DOC-GOMA-RMB-20261220-123456',
+  });
+  assert.equal(validExport.success, true);
+
+  const badRefund = AdminRefundCreateSchema.safeParse({
+    orderId: 'ord-1',
+    refundType: 'partial',
+    requestedFcfa: 50,
+    reason: 'Ok',
+  });
+  assert.equal(badRefund.success, false);
+});

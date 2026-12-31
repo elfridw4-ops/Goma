@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Database,
   EyeOff,
+  FileSpreadsheet,
   FileText,
   LayoutDashboard,
   Loader2,
@@ -21,6 +22,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { AdminReportsPanel } from './AdminReportsPanel';
 import { marketplaceService } from '../../services/marketplaceService';
 import type {
   AdminPermissionLevel,
@@ -61,8 +63,10 @@ export function MarketAdminView({
     | 'payouts'
     | 'users'
     | 'permissions'
+    | 'reports'
     | 'audit'
   >('overview');
+  const [payoutExternalRef, setPayoutExternalRef] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [confirmActionKey, setConfirmActionKey] = useState<string | null>(null);
@@ -208,6 +212,7 @@ export function MarketAdminView({
       items: [
         { id: 'users', label: 'Utilisateurs', count: users.length, icon: Users },
         { id: 'permissions', label: 'Matrice RBAC', count: permissions.length, icon: ShieldCheck },
+        { id: 'reports', label: 'Rapports financiers', count: 6, icon: FileSpreadsheet },
         { id: 'audit', label: 'Audit', count: auditLogs.length, icon: FileText },
       ],
     },
@@ -376,6 +381,7 @@ export function MarketAdminView({
                 { id: 'payouts', label: `Retraits (${payouts.length})` },
                 { id: 'users', label: `Utilisateurs (${users.length})` },
                 { id: 'permissions', label: `Matrice RBAC (${permissions.length})` },
+                { id: 'reports', label: 'Rapports (6)' },
                 { id: 'audit', label: `Audit (${auditLogs.length})` },
               ] as const
             ).map((t) => (
@@ -839,7 +845,7 @@ export function MarketAdminView({
                     Initialisation Firestore (Catalogue de référence)
                   </p>
                   <p className="font-body text-xs text-text-medium">
-                    Si la collection Firestore products est vide, synchronisez les 32 articles initiaux et 3 boutiques vérifiées en un clic.
+                    Si la collection Firestore products est vide, synchronisez les 38 articles variés et 4 boutiques vérifiées en un clic.
                   </p>
                 </div>
                 <button
@@ -1229,9 +1235,24 @@ export function MarketAdminView({
                   </p>
                   <p className="font-mono-tabular text-xs text-text-medium">
                     Boutique {p.shopId} · Statut : {p.status}
+                    {p.externalRef ? ` · Réf. externe : ${p.externalRef}` : ''}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {p.status !== 'paid' && p.status !== 'rejected' && (
+                    <input
+                      type="text"
+                      placeholder="Réf. virement externe (optionnel)"
+                      value={payoutExternalRef[p.id] ?? ''}
+                      onChange={(e) =>
+                        setPayoutExternalRef((prev) => ({
+                          ...prev,
+                          [p.id]: e.target.value,
+                        }))
+                      }
+                      className="min-h-[36px] rounded-lg border border-border bg-bg-surface-2 px-2.5 py-1 text-base sm:text-xs font-mono-tabular text-text-high"
+                    />
+                  )}
                   {(['approved', 'paid', 'rejected'] as const).map((st) => {
                     const payoutKey = `payout:${p.id}:${st}`;
                     const isReject = st === 'rejected';
@@ -1278,6 +1299,9 @@ export function MarketAdminView({
                             p.id,
                             st,
                             session.role,
+                            st === 'paid' && payoutExternalRef[p.id]?.trim()
+                              ? { externalRef: payoutExternalRef[p.id].trim() }
+                              : undefined,
                           );
                           await loadOverview();
                         }}
@@ -1542,6 +1566,15 @@ export function MarketAdminView({
             );
           })}
         </div>
+      )}
+
+      {/* Rapports Administratifs & Financiers (6 documents + Socle commun) */}
+      {tab === 'reports' && (
+        <AdminReportsPanel
+          session={session}
+          shops={shops}
+          onAfterAuditAction={loadOverview}
+        />
       )}
 
       {/* Audit Logs */}

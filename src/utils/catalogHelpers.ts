@@ -139,6 +139,7 @@ export function deriveProductColor(
 export function derivePickupPointId(shopId: string): string {
   if (shopId === 'shop-chic-frip') return 'relay-chic-frip-akpakpa';
   if (shopId === 'shop-atelier-calavi') return 'relay-atelier-calavi';
+  if (shopId === 'shop-comptoir-cotonou') return 'relay-comptoir-cotonou';
   return 'relay-goma-haie-vive';
 }
 

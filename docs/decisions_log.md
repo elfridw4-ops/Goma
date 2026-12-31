@@ -184,4 +184,21 @@
 - **Documents impactés** : `README.md`, `docs/cahier_des_charges.md`, `docs/ai_context.md`, `docs/project_handover.md`, `docs/tasks_tracking.md`.
 ---
 
+---
+### ADR-013 — Déploiement des 7 contrats de rapports administratifs & financiers en lecture seule (`Africa/Porto-Novo`, PII 0–1, PDF/CSV)
+- **Date** : 30/12/2026
+- **Statut** : Acceptée et implémentée (`theo_contrats_goma.json`)
+- **Contexte** : Sept nouveaux contrats fonctionnels ajoutés à `theo_contrats_goma.json` exigent un socle commun de génération documentaire et 6 rapports administratifs et financiers (encaissements journaliers, rapprochement paiements/commandes, commissions Goma, reversements vendeurs, journal des annulations, journal des remboursements) sans jamais modifier les transactions sources, sans fabriquer de taux ou justificatifs absents et avec protection stricte des données personnelles.
+- **Décision** :
+  1. **Schéma & traçabilité (`0004_admin_financial_reports.sql`)** : création des tables `payment_transactions`, `order_status_events`, `refund_records`, `refund_validation_events`, `commission_allocations`, extension de `payout_requests` (`external_ref`, `confirmed_at`) et enregistrement des actions `GENERATE_ADMIN_REPORTS` (défaut niveau `2`) et `VIEW_REPORT_PII` (défaut niveau `1`, strictement verrouillée `<= 1` côté serveur).
+  2. **Moteur pur & non-fabrication (`src/utils/adminReports.ts`)** : horodatage unifié sur `Africa/Porto-Novo` (`UTC+1`), déduplication des transactions prestataires, rapprochement bidirectionnel paiements ↔ commandes, séparation stricte par devise, signalement explicite des allocations de commission absentes (`ALLOCATION_COMMISSION_ABSENTE`) sans inventer de taux ni de fiscalité, masquage des coordonnées Mobile Money et mention « Reversements effectifs non vérifiables » en l'absence de référence externe confirmée.
+  3. **Masquage PII serveur & Exports sécurisés (`src/utils/adminReportExport.ts`, `backend/routes/marketplace.ts`)** : seuls les administrateurs de niveau `0` ou `1` reçoivent des références nominatives autorisées ; les niveaux `2` à `5` reçoivent une version masquée ; aucun numéro de carte complet, secret PSP ou QR Code exploitable n'est inclus. Les exports CSV (UTF-8 BOM `;` avec neutralisation des préfixes formulaires `= + - @ \t \r`) et PDF `%PDF-1.4` multi-pages sont générés proprement et journalisés en audit WORM sans recopier les données personnelles ou montants détaillés.
+- **Alternatives envisagées** :
+  1. Générer les rapports directement dans le navigateur depuis le cache client — Rejetée car exposerait des PII aux niveaux `2..5` et contournerait la journalisation WORM serveur.
+  2. Importer un générateur PDF lourd côté client — Rejetée au profit d'un encodeur `%PDF-1.4` autonome sans dépendance externe ni surcharge de bundle.
+- **Conséquences** :
+  - Positives : Zéro mutation des sources lors de la génération, respect strict des niveaux `0..5` et traçabilité complète des remboursements et annulations.
+- **Documents impactés** : `matrice_rbac_projet (1).json`, `theo_contrats_goma.json`, `README.md`, `docs/security_spec.md`, `docs/tasks_tracking.md`.
+---
+
 

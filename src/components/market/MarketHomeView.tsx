@@ -59,6 +59,10 @@ const SEGMENTS: Exclude<MarketSegment, 'Tous'>[] = [
   'Bijoux',
   'Enfant',
   'Accessoires',
+  'Maison & Déco',
+  'Beauté & Soin',
+  'Électronique',
+  'Sport & Loisirs',
 ];
 
 export function MarketHomeView({
@@ -123,13 +127,36 @@ export function MarketHomeView({
   const displayPool =
     conditionProducts.length > 0 ? conditionProducts : publishedProducts;
 
-  const newArrivals = getNewArrivalProducts(displayPool);
+  const diversifyBySegment = (items: Product[]): Product[] => {
+    const variedFirst = items.filter((p) =>
+      ['Électronique', 'Maison & Déco', 'Beauté & Soin', 'Sport & Loisirs'].includes(
+        p.segment,
+      ),
+    );
+    const classic = items.filter(
+      (p) =>
+        !['Électronique', 'Maison & Déco', 'Beauté & Soin', 'Sport & Loisirs'].includes(
+          p.segment,
+        ),
+    );
+    const ordered: Product[] = [];
+    const maxLen = Math.max(variedFirst.length, classic.length);
+    for (let i = 0; i < maxLen; i += 1) {
+      if (i < classic.length) ordered.push(classic[i]);
+      if (i < variedFirst.length) ordered.push(variedFirst[i]);
+    }
+    return ordered;
+  };
+
+  const newArrivals = diversifyBySegment(getNewArrivalProducts(displayPool));
   const topNewIds = new Set(newArrivals.slice(0, 4).map((p) => p.id));
-  const nonNewFeatured = displayPool.filter((p) => !topNewIds.has(p.id));
+  const nonNewFeatured = diversifyBySegment(
+    displayPool.filter((p) => !topNewIds.has(p.id)),
+  );
   const featuredPool =
     nonNewFeatured.length >= 4
       ? [...nonNewFeatured, ...displayPool.filter((p) => topNewIds.has(p.id))]
-      : displayPool;
+      : diversifyBySegment(displayPool);
   const budgetUnder5k = publishedProducts.filter(
     (p) => p.stockCount > 0 && p.priceFcfa <= 5000,
   );
@@ -143,7 +170,7 @@ export function MarketHomeView({
 
   const activeShops = shops
     .filter((s) => s.status !== 'suspended' && s.status !== 'rejected')
-    .slice(0, 3);
+    .slice(0, 4);
 
   const isOchreSlide = activeBanner.id === 'frip-choix';
   const isEspressoSlide = activeBanner.id === 'atelier-neuf';
@@ -321,24 +348,25 @@ export function MarketHomeView({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 contain-grid">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 contain-grid">
           {SEGMENTS.map((segment, idx) => {
             const visual = SEGMENT_VISUALS[segment];
+            const isTrailingTile = idx === SEGMENTS.length - 1;
             return (
               <button
                 key={segment}
                 type="button"
                 onClick={() => onSelectSegment(segment)}
                 className={`group relative overflow-hidden rounded-[var(--radius-card)] border border-border bg-bg-surface-1 text-left hover:border-primary active:scale-[0.98] transition-[border-color,box-shadow,transform] duration-200 cursor-pointer shadow-layer-sm ${
-                  idx === SEGMENTS.length - 1
-                    ? 'col-span-2 sm:col-span-2 lg:col-span-1'
+                  isTrailingTile
+                    ? 'col-span-2 sm:col-span-2 lg:col-span-2'
                     : ''
                 }`}
               >
                 <div
                   className={`${
-                    idx === SEGMENTS.length - 1
-                      ? 'aspect-[2/1] lg:aspect-[4/3]'
+                    isTrailingTile
+                      ? 'aspect-[2/1] sm:aspect-[2/1] lg:aspect-[2.15/1]'
                       : 'aspect-[4/3]'
                   } w-full bg-bg-surface-2 overflow-hidden`}
                 >
@@ -440,7 +468,7 @@ export function MarketHomeView({
           <div
             role="tablist"
             aria-label="Filtrer la sélection d'accueil"
-            className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0"
+            className="flex flex-wrap items-center gap-1.5"
           >
             {(
               [
@@ -607,7 +635,7 @@ export function MarketHomeView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {activeShops.map((shop) => {
               const count = publishedProducts.filter(
                 (p) => p.shopId === shop.id,

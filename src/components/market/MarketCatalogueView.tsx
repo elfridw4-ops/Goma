@@ -85,6 +85,10 @@ const SEGMENTS: MarketSegment[] = [
   'Bijoux',
   'Enfant',
   'Accessoires',
+  'Maison & Déco',
+  'Beauté & Soin',
+  'Électronique',
+  'Sport & Loisirs',
 ];
 
 const QUICK_SIZES = ['XS', 'S', 'M', 'L', 'XL', '38', '40', '42', '43', 'Unique'];
@@ -287,7 +291,7 @@ export function MarketCatalogueView({
         <div
           role="group"
           aria-label="Filtrer par catégorie"
-          className="flex items-center gap-5 overflow-x-auto pb-1"
+          className="flex items-center gap-4 md:flex-wrap md:gap-x-5 md:gap-y-1.5 overflow-x-auto md:overflow-visible pb-1"
         >
           {Array.from(
             new Set([

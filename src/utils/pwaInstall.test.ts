@@ -17,7 +17,13 @@ test('site.webmanifest and manifest.json exist and contain required PWA install 
   assert.equal(manifest.start_url, '/');
   assert.equal(manifest.display, 'fullscreen');
   const manifestJson = JSON.parse(fs.readFileSync(manifestJsonPath, 'utf-8'));
-  assert.equal(manifestJson.display, 'fullscreen');
+  assert.ok(
+    manifestJson.display === 'fullscreen' || manifestJson.display === 'standalone',
+  );
+  assert.ok(
+    Array.isArray(manifestJson.display_override) &&
+      manifestJson.display_override.includes('fullscreen'),
+  );
   assert.ok(Array.isArray(manifest.icons), 'icons must be an array');
   assert.ok(manifest.icons.some((i: { sizes: string }) => i.sizes === '192x192'));
   assert.ok(manifest.icons.some((i: { sizes: string }) => i.sizes === '512x512'));

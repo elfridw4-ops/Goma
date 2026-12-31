@@ -24,6 +24,8 @@ export type AdminActionKey =
   | 'MANAGE_BANNERS'
   | 'SUSPEND_USER'
   | 'MODERATE_PAYOUTS'
+  | 'GENERATE_ADMIN_REPORTS'
+  | 'VIEW_REPORT_PII'
   | 'EXPORT_AUDIT_LOGS'
   | 'ANONYMIZE_USER'
   | 'CHANGE_USER_ROLE'
@@ -85,6 +87,20 @@ export const DEFAULT_ADMIN_PERMISSIONS: AdminPermissionRule[] = [
     label: 'Valider les décaissements',
     description:
       'Approuver, marquer versé ou rejeter les retraits Mobile Money.',
+    requiredLevel: 1,
+  },
+  {
+    actionKey: 'GENERATE_ADMIN_REPORTS',
+    label: 'Générer les rapports administratifs & financiers',
+    description:
+      'Génération et export PDF/CSV en lecture seule des 6 rapports financiers et journaux.',
+    requiredLevel: 2,
+  },
+  {
+    actionKey: 'VIEW_REPORT_PII',
+    label: 'Données personnelles non masquées (rapports)',
+    description:
+      'Accès aux identifiants et coordonnées non masqués dans les rapports (strictement niveaux 0-1).',
     requiredLevel: 1,
   },
   {
@@ -172,6 +188,9 @@ export function canExecuteAdminAction(params: {
     (p) => p.actionKey === params.actionKey,
   );
   const requiredLevel = matched?.requiredLevel ?? fallback?.requiredLevel ?? 0;
+  if (params.actionKey === 'VIEW_REPORT_PII') {
+    return params.permissionLevel <= Math.min(1, requiredLevel);
+  }
   return params.permissionLevel <= requiredLevel;
 }
 

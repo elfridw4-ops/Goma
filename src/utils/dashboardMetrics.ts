@@ -1,6 +1,5 @@
 import type {
   AuditLogEntry,
-  MarketSegment,
   OrderConfirmation,
   PayoutRequest,
   Product,
@@ -87,7 +86,7 @@ export interface AdminDashboardMetrics {
   auditLogsCount: number;
   monthlyRevenueSeries: MonthlyRevenuePoint[];
   locationBreakdown: LocationMetricRow[];
-  segmentCounts: Array<{ segment: Exclude<MarketSegment, 'Tous'>; count: number }>;
+  segmentCounts: Array<{ segment: string; count: number }>;
   latestListings: Product[];
   latestUsers: UserSession[];
 }
@@ -234,20 +233,29 @@ export function computeAdminDashboardMetrics(params: {
       b.shopCount - a.shopCount,
   );
 
-  const segmentCounts = (
-    [
-      'Femme',
-      'Homme',
-      'Chaussure',
-      'Sacs',
-      'Bijoux',
-      'Enfant',
-      'Accessoires',
-    ] as const
-  ).map((segment) => ({
-    segment,
-    count: activeProducts.filter((p) => p.segment === segment).length,
-  }));
+  const segmentOrder = [
+    'Femme',
+    'Homme',
+    'Chaussure',
+    'Sacs',
+    'Bijoux',
+    'Enfant',
+    'Accessoires',
+    'Maison & Déco',
+    'Beauté & Soin',
+    'Électronique',
+    'Sport & Loisirs',
+    ...activeProducts.map((p) => p.segment),
+  ];
+  const uniqueSegments = Array.from(
+    new Set(segmentOrder.filter((s) => Boolean(s && s.trim()))),
+  );
+  const segmentCounts = uniqueSegments
+    .map((segment) => ({
+      segment,
+      count: activeProducts.filter((p) => p.segment === segment).length,
+    }))
+    .sort((a, b) => b.count - a.count);
 
   const latestListings = [...activeProducts]
     .sort((a, b) => {

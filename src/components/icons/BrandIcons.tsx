@@ -1,9 +1,13 @@
 import {
   Banknote,
   Briefcase,
+  Cpu,
   CreditCard,
+  Droplets,
+  Dumbbell,
   Footprints,
   Gem,
+  Home,
   LayoutGrid,
   Shirt,
   ShoppingBag,
@@ -130,6 +134,14 @@ export function SegmentIcon({
       return <ShoppingBag {...iconProps} />;
     case 'Accessoires':
       return <Watch {...iconProps} />;
+    case 'Maison & Déco':
+      return <Home {...iconProps} />;
+    case 'Beauté & Soin':
+      return <Droplets {...iconProps} />;
+    case 'Électronique':
+      return <Cpu {...iconProps} />;
+    case 'Sport & Loisirs':
+      return <Dumbbell {...iconProps} />;
     default:
       return <LayoutGrid {...iconProps} />;
   }

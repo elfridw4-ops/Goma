@@ -56,3 +56,8 @@
 4. **Conformité APDP Bénin & Audit WORM Chaîné**:
    - Self-service `GET /api/users/me/export` et `POST /api/users/me/anonymize` (révocation de session + préservation comptable légale des lignes `orders`).
    - Journal `audit_logs` en append-only muni de `prev_hash` et `entry_hash` SHA-256 chaînés exportable via `GET /api/admin/audit-logs/export`.
+5. **Rapports Administratifs & Financiers en Lecture Seule (`0004_admin_financial_reports.sql`)**:
+   - `POST /api/admin/reports/generate` et `POST /api/admin/reports/export-audit` protégés par `GENERATE_ADMIN_REPORTS` (défaut niveau `2`, interdit aux acheteurs/vendeurs/relais) sans jamais muter les commandes, paiements, remboursements ou reversements.
+   - Verrouillage serveur non assouplissable de `VIEW_REPORT_PII` (`permissionLevel <= 1`) : les administrateurs de niveaux `2` à `5` reçoivent systématiquement des références masquées (`piiMode: 'restricted_masked'`), et aucun secret PSP, numéro complet de carte/Mobile Money ou jeton QR n'est transmis.
+   - Neutralisation anti-injection de formules CSV (`sanitizeCsvCell`) et journalisation WORM des générations/exports sans recopie de données personnelles ou montants détaillés.
+

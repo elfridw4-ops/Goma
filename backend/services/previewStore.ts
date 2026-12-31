@@ -5,13 +5,18 @@ import type {
   AdminPermissionRule,
   AuditLogEntry,
   BannerItem,
+  CommissionAllocationRecord,
   ConfusionReport,
   DressingProfile,
   LoyaltyEntry,
   OrderConfirmation,
+  OrderStatusEventRecord,
+  PaymentTransactionRecord,
   PayoutRequest,
   Product,
   ProductReview,
+  RefundRecord,
+  RefundValidationEventRecord,
   RelayPoint,
   Shop,
   SubscriptionStatus,
@@ -64,6 +69,11 @@ class InMemoryPreviewStore {
   dressingProfiles = new Map<string, DressingProfile>();
   orders = new Map<string, OrderConfirmation>();
   payouts = new Map<string, PayoutRequest>();
+  paymentTransactions: PaymentTransactionRecord[] = [];
+  orderStatusEvents: OrderStatusEventRecord[] = [];
+  refundRecords: RefundRecord[] = [];
+  refundValidationEvents: RefundValidationEventRecord[] = [];
+  commissionAllocations: CommissionAllocationRecord[] = [];
   auditLogs: AuditLogEntry[] = [];
   adminPermissions: AdminPermissionRule[] = DEFAULT_ADMIN_PERMISSIONS.map((r) => ({
     ...r,
@@ -253,6 +263,27 @@ class InMemoryPreviewStore {
     if (this.auditLogs.length > 500) {
       this.auditLogs.length = 500;
     }
+  }
+
+  upsertPaymentTransaction(tx: PaymentTransactionRecord): void {
+    const idx = this.paymentTransactions.findIndex(
+      (existing) =>
+        (tx.dedupKey && existing.dedupKey === tx.dedupKey) ||
+        existing.id === tx.id,
+    );
+    if (idx >= 0) {
+      this.paymentTransactions[idx] = {
+        ...this.paymentTransactions[idx],
+        ...tx,
+        id: this.paymentTransactions[idx].id,
+      };
+    } else {
+      this.paymentTransactions.push(tx);
+    }
+  }
+
+  appendOrderStatusEvent(event: OrderStatusEventRecord): void {
+    this.orderStatusEvents.push(event);
   }
 }
 

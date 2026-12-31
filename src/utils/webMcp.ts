@@ -34,6 +34,10 @@ const VALID_SEGMENTS: MarketSegment[] = [
   'Bijoux',
   'Enfant',
   'Accessoires',
+  'Maison & Déco',
+  'Beauté & Soin',
+  'Électronique',
+  'Sport & Loisirs',
 ];
 
 export function buildGomaWebMcpTools(

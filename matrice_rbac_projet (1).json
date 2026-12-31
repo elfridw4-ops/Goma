@@ -1,7 +1,7 @@
 {
   "project_id": "76209ff1-45b7-4487-962a-b605af88bc7d",
   "project_name": "Goma",
-  "exported_at": "2026-12-20T02:32:00.000Z",
+  "exported_at": "2026-12-30T17:00:00.000Z",
   "generator": "Clara — Moteur d'analyse fonctionnelle & RBAC (Trame) · Synchronisé V1",
   "coverage": {
     "rolesFound": [
@@ -59,7 +59,10 @@
       "consulter logs audit",
       "exporter logs",
       "recevoir alertes (push/SMS)",
-      "répondre à signalement"
+      "répondre à signalement",
+      "générer rapports financiers",
+      "consulter PII rapports (niveaux 0-1)",
+      "enregistrer/valider remboursements"
     ],
     "resourcesFound": [
       "Catalogue Produits / Fiches produits",
@@ -93,7 +96,10 @@
       "Produits (propres revendeur / tous admin)",
       "Matrice des permissions admin (action-level 0-5)",
       "Actions administratives classifiées (exécution selon niveau)",
-      "Compte revendeur (authentification - verrouillage temporaire)"
+      "Compte revendeur (authentification - verrouillage temporaire)",
+      "Rapports administratifs & financiers (6 documents officiels)",
+      "Registre des remboursements & validations (refund_records / refund_validation_events)",
+      "Allocations de commission historiques (commission_allocations)"
     ],
     "uncoveredActions": [
       "importer (non mentionné dans les sources pour aucune ressource)",
@@ -113,7 +119,8 @@
       "Early access Premium : endpoint dédié `GET /api/products/early-access` + filtrage automatique `is_early_access` sur `/api/products`.",
       "Annulation commande client : autorisée uniquement avant confirmation de paiement (`pending` -> `cancelled`) ; ouverture de litige (`disputed`) après expédition/livraison (`canTransitionOrderFulfillment`).",
       "Niveaux admin 0-5 : `super_admin` détient le niveau `0` (pouvoir maximal, seul habilité sur `UPDATE_PERMISSION_MATRIX` et `CHANGE_USER_ROLE`) ; `admin` reçoit un attribut `permissionLevel` (`1..5`) stocké en base et dans le JWT.",
-      "Export APDP/RGPD : `GET /api/users/me/export` pour le client et `GET /api/admin/audit-logs/export` (niveau <= 1) pour le journal WORM chaîné SHA-256."
+      "Export APDP/RGPD : `GET /api/users/me/export` pour le client et `GET /api/admin/audit-logs/export` (niveau <= 1) pour le journal WORM chaîné SHA-256.",
+      "Rapports administratifs & financiers (7 contrats) : génération en lecture seule (`POST /api/admin/reports/generate`, fuseau `Africa/Porto-Novo` UTC+1) protégée par `GENERATE_ADMIN_REPORTS` (défaut niveau <= 2), accès PII strictement verrouillé à `VIEW_REPORT_PII` (`permissionLevel <= 1` non relevable au-delà de 1), exports PDF 1.4 / CSV assainis journalisés (`POST /api/admin/reports/export-audit`) et registre dédié des remboursements (`GET/POST/PATCH /api/admin/refunds`)."
     ],
     "unresolvedQuestions": [
       "Le support prioritaire premium (chat/WhatsApp) implique-t-il un rôle 'Support' distinct ou reste-t-il traité côté canal dédié V2?",
@@ -1188,6 +1195,39 @@
       "Décision": "Autorisé",
       "Ressource": "QR code de retrait",
       "Type de profil": "Partenaire logistique"
+    },
+    {
+      "Rôle": "Administrateur plateforme",
+      "Action": "générer rapports financiers",
+      "Statut": "Confirmé",
+      "Portée": "Génération en lecture seule des 6 documents administratifs et financiers (encaissements journaliers, rapprochement paiements/commandes, commissions Goma, reversements vendeurs, journal des annulations, journal des remboursements) via POST /api/admin/reports/generate et audit d'export PDF/CSV via POST /api/admin/reports/export-audit",
+      "Sources": "theo_contrats_goma.json (7 contrats socle & rapports); db/migrations/0004_admin_financial_reports.sql; backend/services/rbac.ts (GENERATE_ADMIN_REPORTS); backend/routes/marketplace.ts",
+      "Condition": "Rôle admin/super_admin avec user_level <= required_level (GENERATE_ADMIN_REPORTS défaut niveau 2) ; lecture seule sans mutation source ; journalisation WORM sans recopie PII/payload",
+      "Décision": "Conditionnel",
+      "Ressource": "Rapports administratifs & financiers",
+      "Type de profil": "Administration plateforme"
+    },
+    {
+      "Rôle": "Administrateur plateforme",
+      "Action": "consulter PII rapports (niveaux 0-1)",
+      "Statut": "Confirmé",
+      "Portée": "Affichage démasqué des identifiants/coordonnées autorisées dans les rapports financiers et administratifs (niveaux 0 et 1 uniquement ; masquage automatique strict pour les niveaux 2 à 5)",
+      "Sources": "theo_contrats_goma.json (5d710e46-07fe-4dd6-9e71-a11d216df34a); backend/services/rbac.ts (VIEW_REPORT_PII, verrouillé permissionLevel <= 1); src/utils/adminReports.ts",
+      "Condition": "Strictement réservé à permission_level <= 1 (super_admin 0 ou admin 1), verrou serveur non modifiable au-delà du niveau 1 via PATCH /api/admin/permissions ; jamais de numéro complet carte/CVV/QR/Mobile Money",
+      "Décision": "Conditionnel",
+      "Ressource": "Rapports administratifs & financiers",
+      "Type de profil": "Administration plateforme"
+    },
+    {
+      "Rôle": "Administrateur plateforme",
+      "Action": "enregistrer/valider remboursements",
+      "Statut": "Confirmé",
+      "Portée": "Consultation, création et validation chronologique des demandes de remboursement totaux/partiels via GET /api/admin/refunds, POST /api/admin/refunds et PATCH /api/admin/refunds/:refundId",
+      "Sources": "theo_contrats_goma.json (29dbdaa6-83e9-47cd-a821-397645acf32d); db/migrations/0004_admin_financial_reports.sql (refund_records, refund_validation_events); backend/routes/marketplace.ts",
+      "Condition": "Rôle admin/super_admin avec user_level <= required_level (MANAGE_ORDERS défaut niveau 2) ; historisation immuable de chaque décision et contrôle anti-dépassement du montant encaissé",
+      "Décision": "Conditionnel",
+      "Ressource": "Registre des remboursements & validations",
+      "Type de profil": "Administration plateforme"
     }
   ]
 }

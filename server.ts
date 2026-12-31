@@ -177,19 +177,69 @@ async function startServer() {
           txId &&
           event.entity?.status === 'approved'
         ) {
+          const nowIso = new Date().toISOString();
           if (hasPostgresConfigured()) {
-            await getPgPool().query(
+            const updatedOrders = await getPgPool().query<{
+              id: string;
+              order_number: string;
+              payment_method: 'mtn_money' | 'moov_money' | 'cod' | 'card';
+              total_fcfa: number;
+            }>(
               `UPDATE orders SET payment_status = 'paid', updated_at = NOW()
-               WHERE fedapay_transaction_id = $1`,
+               WHERE fedapay_transaction_id = $1
+               RETURNING id, order_number, payment_method, total_fcfa`,
               [txId],
             );
+            for (const ord of updatedOrders.rows) {
+              await getPgPool()
+                .query(
+                  `INSERT INTO payment_transactions (
+                     id, order_id, order_number, provider, provider_tx_id,
+                     payment_method, expected_amount_fcfa, confirmed_amount_fcfa,
+                     currency, status, verification_source, dedup_key, confirmed_at
+                   ) VALUES ($1, $2, $3, 'fedapay', $4, $5, $6, $6, 'FCFA', 'paid', 'webhook', $7, NOW())
+                   ON CONFLICT (dedup_key) DO UPDATE SET
+                     status = 'paid',
+                     confirmed_amount_fcfa = EXCLUDED.confirmed_amount_fcfa,
+                     verification_source = 'webhook',
+                     confirmed_at = COALESCE(payment_transactions.confirmed_at, NOW()),
+                     updated_at = NOW()`,
+                  [
+                    `ptx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                    ord.id,
+                    ord.order_number,
+                    txId,
+                    ord.payment_method || 'mtn_money',
+                    ord.total_fcfa,
+                    `fedapay:${txId}`,
+                  ],
+                )
+                .catch(() => {});
+            }
           } else {
             for (const [id, ord] of previewStore.orders.entries()) {
               if (ord.fedapayTransactionId === txId) {
                 previewStore.orders.set(id, {
                   ...ord,
                   paymentStatus: 'paid',
-                  updatedAt: new Date().toISOString(),
+                  updatedAt: nowIso,
+                });
+                previewStore.upsertPaymentTransaction({
+                  id: `ptx-${ord.id || id}`,
+                  orderId: ord.id || id,
+                  orderNumber: ord.orderNumber,
+                  provider: 'fedapay',
+                  providerTxId: txId,
+                  paymentMethod: ord.paymentMethod,
+                  expectedAmountFcfa: ord.totalFcfa,
+                  confirmedAmountFcfa: ord.totalFcfa,
+                  currency: 'FCFA',
+                  status: 'paid',
+                  verificationSource: 'webhook',
+                  dedupKey: `fedapay:${txId}`,
+                  confirmedAt: nowIso,
+                  createdAt: nowIso,
+                  updatedAt: nowIso,
                 });
               }
             }
@@ -352,12 +402,45 @@ async function startServer() {
         return;
       }
       const orderId = req.params.orderId;
+      const nowIso = new Date().toISOString();
       if (hasPostgresConfigured()) {
-        await getPgPool().query(
+        const updated = await getPgPool().query<{
+          id: string;
+          order_number: string;
+          payment_method: 'mtn_money' | 'moov_money' | 'cod' | 'card';
+          total_fcfa: number;
+        }>(
           `UPDATE orders SET payment_status = 'paid', fedapay_transaction_id = $2, updated_at = NOW()
-           WHERE id = $1 AND buyer_uid = $3`,
+           WHERE id = $1 AND buyer_uid = $3
+           RETURNING id, order_number, payment_method, total_fcfa`,
           [orderId, parsed.data.transactionId, req.actor!.uid],
         );
+        const ord = updated.rows[0];
+        if (ord) {
+          await getPgPool()
+            .query(
+              `INSERT INTO payment_transactions (
+                 id, order_id, order_number, provider, provider_tx_id,
+                 payment_method, expected_amount_fcfa, confirmed_amount_fcfa,
+                 currency, status, verification_source, dedup_key, confirmed_at
+               ) VALUES ($1, $2, $3, 'fedapay', $4, $5, $6, $6, 'FCFA', 'paid', 'checkout_sync', $7, NOW())
+               ON CONFLICT (dedup_key) DO UPDATE SET
+                 status = 'paid',
+                 confirmed_amount_fcfa = EXCLUDED.confirmed_amount_fcfa,
+                 confirmed_at = COALESCE(payment_transactions.confirmed_at, NOW()),
+                 updated_at = NOW()`,
+              [
+                `ptx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                ord.id,
+                ord.order_number,
+                parsed.data.transactionId,
+                ord.payment_method || 'mtn_money',
+                ord.total_fcfa,
+                `fedapay:${parsed.data.transactionId}`,
+              ],
+            )
+            .catch(() => {});
+        }
       } else {
         const order = previewStore.orders.get(orderId);
         if (order && order.buyerUid === req.actor!.uid) {
@@ -365,7 +448,24 @@ async function startServer() {
             ...order,
             paymentStatus: 'paid',
             fedapayTransactionId: parsed.data.transactionId,
-            updatedAt: new Date().toISOString(),
+            updatedAt: nowIso,
+          });
+          previewStore.upsertPaymentTransaction({
+            id: `ptx-${order.id || orderId}`,
+            orderId: order.id || orderId,
+            orderNumber: order.orderNumber,
+            provider: 'fedapay',
+            providerTxId: parsed.data.transactionId,
+            paymentMethod: order.paymentMethod,
+            expectedAmountFcfa: order.totalFcfa,
+            confirmedAmountFcfa: order.totalFcfa,
+            currency: 'FCFA',
+            status: 'paid',
+            verificationSource: 'checkout_sync',
+            dedupKey: `fedapay:${parsed.data.transactionId}`,
+            confirmedAt: nowIso,
+            createdAt: order.createdAt || nowIso,
+            updatedAt: nowIso,
           });
         }
       }

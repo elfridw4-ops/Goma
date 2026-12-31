@@ -2,8 +2,12 @@ import { INITIAL_PRODUCTS, INITIAL_SHOPS } from '../data/catalog';
 import { getSupabaseClient, hasSupabaseAuthConfigured } from '../lib/supabase';
 import type {
   AccountStatus,
+  AdminDocumentReport,
   AdminPermissionLevel,
   AdminPermissionRule,
+  AdminReportFormat,
+  AdminReportQuery,
+  AdminReportType,
   AuditLogEntry,
   BannerItem,
   CheckoutFormValues,
@@ -17,6 +21,8 @@ import type {
   PayoutRequest,
   Product,
   ProductReview,
+  RefundRecord,
+  RefundValidationEventRecord,
   Shop,
   ShopStatus,
   SubscriptionStatus,
@@ -739,13 +745,18 @@ export const marketplaceService = {
     payoutId: string,
     status: 'approved' | 'paid' | 'rejected',
     _actorRole: string,
+    extra?: { externalRef?: string; confirmedAt?: string },
   ): Promise<void> {
     await apiClient.request(
       `/api/admin/payouts/${encodeURIComponent(payoutId)}`,
       {
         method: 'PATCH',
         requireAuth: true,
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({
+          status,
+          ...(extra?.externalRef ? { externalRef: extra.externalRef } : {}),
+          ...(extra?.confirmedAt ? { confirmedAt: extra.confirmedAt } : {}),
+        }),
       },
     );
   },
@@ -1016,6 +1027,78 @@ export const marketplaceService = {
         method: 'PATCH',
         requireAuth: true,
         body: JSON.stringify({ status }),
+      },
+    );
+  },
+
+  async adminGenerateReport(
+    query: AdminReportQuery,
+  ): Promise<AdminDocumentReport> {
+    const res = await apiClient.request<{ report: AdminDocumentReport }>(
+      '/api/admin/reports/generate',
+      {
+        method: 'POST',
+        requireAuth: true,
+        body: JSON.stringify(query),
+      },
+    );
+    return res.report;
+  },
+
+  async adminLogReportExport(params: {
+    documentType: AdminReportType;
+    format: Extract<AdminReportFormat, 'pdf' | 'csv'>;
+    generationRef: string;
+    periodLabel?: string;
+  }): Promise<void> {
+    await apiClient.request('/api/admin/reports/export-audit', {
+      method: 'POST',
+      requireAuth: true,
+      body: JSON.stringify(params),
+    });
+  },
+
+  async adminFetchRefunds(): Promise<{
+    refunds: RefundRecord[];
+    validationEvents: RefundValidationEventRecord[];
+  }> {
+    return apiClient.request('/api/admin/refunds', { requireAuth: true });
+  },
+
+  async adminCreateRefund(params: {
+    orderId: string;
+    refundType: 'total' | 'partial';
+    requestedFcfa: number;
+    reason: string;
+    status?: 'requested' | 'approved' | 'rejected' | 'executed';
+    providerRefundRef?: string;
+  }): Promise<RefundRecord> {
+    const res = await apiClient.request<{ refund: RefundRecord }>(
+      '/api/admin/refunds',
+      {
+        method: 'POST',
+        requireAuth: true,
+        body: JSON.stringify(params),
+      },
+    );
+    return res.refund;
+  },
+
+  async adminUpdateRefund(
+    refundId: string,
+    patch: {
+      status: 'approved' | 'rejected' | 'executed';
+      reason?: string;
+      executedFcfa?: number;
+      providerRefundRef?: string;
+    },
+  ): Promise<void> {
+    await apiClient.request(
+      `/api/admin/refunds/${encodeURIComponent(refundId)}`,
+      {
+        method: 'PATCH',
+        requireAuth: true,
+        body: JSON.stringify(patch),
       },
     );
   },

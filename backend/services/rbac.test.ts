@@ -90,6 +90,49 @@ test('canExecuteAdminAction enforces 0..5 inheritance and strict level-0 locks',
     }),
     true,
   );
+
+  // Rapports administratifs (niv <= 2) et PII rapports strictement verrouillées niv 0-1
+  assert.equal(
+    canExecuteAdminAction({
+      role: 'admin',
+      permissionLevel: 2,
+      actionKey: 'GENERATE_ADMIN_REPORTS',
+      permissions: DEFAULT_ADMIN_PERMISSIONS,
+    }),
+    true,
+  );
+  assert.equal(
+    canExecuteAdminAction({
+      role: 'admin',
+      permissionLevel: 3,
+      actionKey: 'GENERATE_ADMIN_REPORTS',
+      permissions: DEFAULT_ADMIN_PERMISSIONS,
+    }),
+    false,
+  );
+  const relaxedPii = DEFAULT_ADMIN_PERMISSIONS.map((p) =>
+    p.actionKey === 'VIEW_REPORT_PII'
+      ? { ...p, requiredLevel: 4 as const }
+      : p,
+  );
+  assert.equal(
+    canExecuteAdminAction({
+      role: 'admin',
+      permissionLevel: 2,
+      actionKey: 'VIEW_REPORT_PII',
+      permissions: relaxedPii,
+    }),
+    false,
+  );
+  assert.equal(
+    canExecuteAdminAction({
+      role: 'admin',
+      permissionLevel: 1,
+      actionKey: 'VIEW_REPORT_PII',
+      permissions: relaxedPii,
+    }),
+    true,
+  );
 });
 
 test('canTransitionOrderFulfillment blocks buyer/seller/relay IDOR and pickup bypass', () => {

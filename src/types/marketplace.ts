@@ -29,7 +29,11 @@ export type MarketSegment =
   | 'Sacs'
   | 'Bijoux'
   | 'Enfant'
-  | 'Accessoires';
+  | 'Accessoires'
+  | 'Maison & Déco'
+  | 'Beauté & Soin'
+  | 'Électronique'
+  | 'Sport & Loisirs';
 
 export type ProductCategory = Exclude<MarketSegment, 'Tous'> | (string & {});
 
@@ -312,6 +316,8 @@ export interface PayoutRequest {
   mobileMoneyNumber?: string;
   provider: 'mtn_money' | 'moov_money';
   status: 'requested' | 'approved' | 'paid' | 'rejected';
+  externalRef?: string;
+  confirmedAt?: string;
   note?: string;
   createdAt: string;
   updatedAt?: string;
@@ -433,3 +439,189 @@ export interface BestSellerEntry {
   previousRevenueFcfa: number;
   deltaPercent: number | null;
 }
+
+export type AdminReportType =
+  | 'daily_transactions'
+  | 'payment_reconciliation'
+  | 'commissions'
+  | 'vendor_payouts'
+  | 'cancellations'
+  | 'refunds';
+
+export type AdminReportFormat = 'json' | 'csv' | 'pdf';
+
+export type ReconciliationResult =
+  | 'concordant'
+  | 'en_attente'
+  | 'ecart_de_montant'
+  | 'incoherence_de_devise'
+  | 'paiement_sans_commande'
+  | 'commande_sans_paiement_confirme'
+  | 'confirmations_multiples_a_examiner'
+  | 'donnees_insuffisantes';
+
+export interface PaymentTransactionRecord {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  provider: 'fedapay' | 'cod_declared';
+  providerTxId?: string;
+  paymentMethod: PaymentMethod;
+  expectedAmountFcfa: number;
+  confirmedAmountFcfa?: number | null;
+  currency: string;
+  status: PaymentStatus;
+  verificationSource: 'webhook' | 'polling' | 'checkout_sync' | 'order_init' | 'manual_admin';
+  dedupKey?: string;
+  confirmedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface OrderStatusEventRecord {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  shopIds: string[];
+  pickupPointId?: string;
+  previousStatus?: FulfillmentStatus | null;
+  newStatus: FulfillmentStatus;
+  origin: 'buyer' | 'vendor' | 'relay_operator' | 'admin' | 'system';
+  actorUid?: string;
+  actorRole?: string;
+  reason?: string;
+  paymentStatusAtEvent?: PaymentStatus;
+  createdAt: string;
+}
+
+export interface RefundRecord {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  paymentTxId?: string;
+  refundType: 'total' | 'partial';
+  reason?: string;
+  initialPaidFcfa: number;
+  requestedFcfa: number;
+  executedFcfa: number;
+  currency: string;
+  status: 'requested' | 'approved' | 'rejected' | 'executed';
+  requestedByUid?: string;
+  requestedByRole?: string;
+  validatedByUid?: string;
+  validatedAt?: string;
+  executedAt?: string;
+  providerRefundRef?: string;
+  pdfNoticeRef?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface RefundValidationEventRecord {
+  id: string;
+  refundId: string;
+  actorUid?: string;
+  actorRole: string;
+  action: 'requested' | 'approved' | 'rejected' | 'executed' | 'status_updated';
+  previousStatus?: string | null;
+  newStatus: string;
+  reason?: string;
+  createdAt: string;
+}
+
+export interface CommissionAllocationRecord {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  shopId: string;
+  paymentTxId?: string;
+  baseAmountFcfa: number;
+  rateAppliedLabel?: string;
+  commissionInitialFcfa: number;
+  adjustmentFcfa: number;
+  commissionNetFcfa: number;
+  currency: string;
+  status: 'calculated' | 'attributed' | 'collected' | 'cancelled';
+  attributedAt: string;
+  collectedAt?: string;
+  note?: string;
+}
+
+export interface AdminReportQuery {
+  documentType: AdminReportType;
+  date?: string;
+  startDate?: string;
+  endDate?: string;
+  shopId?: string;
+  paymentMethod?: PaymentMethod | 'all';
+}
+
+export interface AdminReportKpi {
+  label: string;
+  value: string;
+  helper?: string;
+  tone?: 'default' | 'accent' | 'warning' | 'danger';
+}
+
+export interface AdminReportCurrencyTotal {
+  currency: string;
+  label: string;
+  amount: number;
+  formatted: string;
+}
+
+export interface AdminReportTableSection {
+  id: string;
+  title: string;
+  description?: string;
+  columns: string[];
+  rows: string[][];
+  emptyMessage?: string;
+}
+
+export interface AdminReportAnomaly {
+  severity: 'info' | 'warning' | 'critical';
+  code: string;
+  reference: string;
+  message: string;
+}
+
+export interface AdminDocumentReport {
+  header: {
+    issuer: 'Goma';
+    documentType: AdminReportType;
+    title: string;
+    generationRef: string;
+    period: {
+      startDate: string;
+      endDate: string;
+      label: string;
+    };
+    generatedAt: string;
+    referenceTimestamp: string;
+    timezone: 'Africa/Porto-Novo';
+    currency: string;
+    filters: {
+      shopId?: string;
+      paymentMethod?: string;
+      date?: string;
+    };
+    piiMode: 'authorized_lvl0_1' | 'restricted_masked';
+    sourcesUsed: string[];
+    scopeDisclaimer: string;
+  };
+  summary: {
+    kpis: AdminReportKpi[];
+    totalsByCurrency: AdminReportCurrencyTotal[];
+  };
+  sections: AdminReportTableSection[];
+  columns: string[];
+  rows: string[][];
+  anomalies: AdminReportAnomaly[];
+  footer: {
+    internalNotice: string;
+    emptyStateMessage?: string;
+    totalRows: number;
+  };
+}
+

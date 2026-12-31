@@ -874,6 +874,10 @@ const VALID_SEGMENTS: readonly string[] = [
   'Bijoux',
   'Enfant',
   'Accessoires',
+  'Maison & Déco',
+  'Beauté & Soin',
+  'Électronique',
+  'Sport & Loisirs',
 ];
 
 const VALID_SORTS: SortOption[] = [

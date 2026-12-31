@@ -4,15 +4,25 @@ import { z } from 'zod';
 import type {
   AdminPermissionLevel,
   BannerItem,
+  CommissionAllocationRecord,
   ConfusionReport,
   DressingProfile,
   LoyaltyEntry,
   OrderConfirmation,
+  OrderStatusEventRecord,
+  PaymentTransactionRecord,
+  PayoutRequest,
   Product,
   ProductReview,
+  RefundRecord,
+  RefundValidationEventRecord,
   Shop,
   SubscriptionStatus,
 } from '../../src/types/marketplace';
+import {
+  buildAdminDocumentReport,
+  type AdminReportSourceDataset,
+} from '../../src/utils/adminReports';
 import { normalizeProduct } from '../../src/utils/catalogHelpers';
 import { getShopCoordinates } from '../../src/utils/geoDistance';
 import {
@@ -42,6 +52,10 @@ import { createRateLimiter } from '../middleware/rateLimit';
 import {
   AdminOrderUpdateSchema,
   AdminPayoutStatusSchema,
+  AdminRefundCreateSchema,
+  AdminRefundUpdateSchema,
+  AdminReportExportAuditSchema,
+  AdminReportGenerateSchema,
   AdminReviewModerationSchema,
   AdminShopStatusSchema,
   AdminUserRoleSchema,
@@ -77,6 +91,7 @@ import {
 import { previewStore, type StoredUserRecord } from '../services/previewStore';
 import {
   applyPremiumProductDiscount,
+  canExecuteAdminAction,
   canManageProduct,
   canTransitionOrderFulfillment,
   computeAuditEntryHash,
@@ -161,6 +176,369 @@ async function recordAuditLog(params: {
     return;
   }
   previewStore.appendAudit(params);
+}
+
+async function recordPaymentTransactionEvent(
+  tx: Omit<PaymentTransactionRecord, 'id' | 'createdAt'> & {
+    id?: string;
+    createdAt?: string;
+  },
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const record: PaymentTransactionRecord = {
+    ...tx,
+    id: tx.id || `ptx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    createdAt: tx.createdAt || nowIso,
+    updatedAt: tx.updatedAt || nowIso,
+  };
+  if (hasPostgresConfigured()) {
+    try {
+      const pool = getPgPool();
+      if (record.dedupKey) {
+        await pool.query(
+          `INSERT INTO payment_transactions (
+             id, order_id, order_number, provider, provider_tx_id,
+             payment_method, expected_amount_fcfa, confirmed_amount_fcfa,
+             currency, status, verification_source, dedup_key, confirmed_at, created_at, updated_at
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+           ON CONFLICT (dedup_key) DO UPDATE SET
+             status = EXCLUDED.status,
+             confirmed_amount_fcfa = COALESCE(EXCLUDED.confirmed_amount_fcfa, payment_transactions.confirmed_amount_fcfa),
+             verification_source = EXCLUDED.verification_source,
+             confirmed_at = COALESCE(EXCLUDED.confirmed_at, payment_transactions.confirmed_at),
+             updated_at = NOW()`,
+          [
+            record.id,
+            record.orderId,
+            record.orderNumber,
+            record.provider,
+            record.providerTxId ?? null,
+            record.paymentMethod,
+            record.expectedAmountFcfa,
+            record.confirmedAmountFcfa ?? null,
+            record.currency,
+            record.status,
+            record.verificationSource,
+            record.dedupKey,
+            record.confirmedAt ?? null,
+            record.createdAt,
+            record.updatedAt,
+          ],
+        );
+      } else {
+        await pool.query(
+          `INSERT INTO payment_transactions (
+             id, order_id, order_number, provider, provider_tx_id,
+             payment_method, expected_amount_fcfa, confirmed_amount_fcfa,
+             currency, status, verification_source, dedup_key, confirmed_at, created_at, updated_at
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+          [
+            record.id,
+            record.orderId,
+            record.orderNumber,
+            record.provider,
+            record.providerTxId ?? null,
+            record.paymentMethod,
+            record.expectedAmountFcfa,
+            record.confirmedAmountFcfa ?? null,
+            record.currency,
+            record.status,
+            record.verificationSource,
+            null,
+            record.confirmedAt ?? null,
+            record.createdAt,
+            record.updatedAt,
+          ],
+        );
+      }
+    } catch {
+      // Resilience if migration 0004 pending
+    }
+    return;
+  }
+  previewStore.upsertPaymentTransaction(record);
+}
+
+async function recordOrderStatusChangeEvent(
+  event: Omit<OrderStatusEventRecord, 'id' | 'createdAt'> & {
+    id?: string;
+    createdAt?: string;
+  },
+): Promise<void> {
+  const record: OrderStatusEventRecord = {
+    ...event,
+    id: event.id || `ose-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    createdAt: event.createdAt || new Date().toISOString(),
+  };
+  if (hasPostgresConfigured()) {
+    try {
+      await getPgPool().query(
+        `INSERT INTO order_status_events (
+           id, order_id, order_number, shop_ids, pickup_point_id,
+           previous_status, new_status, origin, actor_uid, actor_role,
+           reason, payment_status_at_event, created_at
+         ) VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        [
+          record.id,
+          record.orderId,
+          record.orderNumber,
+          JSON.stringify(record.shopIds ?? []),
+          record.pickupPointId ?? null,
+          record.previousStatus ?? null,
+          record.newStatus,
+          record.origin,
+          record.actorUid ?? null,
+          record.actorRole ?? null,
+          record.reason ?? null,
+          record.paymentStatusAtEvent ?? null,
+          record.createdAt,
+        ],
+      );
+    } catch {
+      // Resilience if migration 0004 pending
+    }
+    return;
+  }
+  previewStore.appendOrderStatusEvent(record);
+}
+
+async function createRefundRecordEntry(params: {
+  order: Pick<
+    OrderConfirmation,
+    'id' | 'orderNumber' | 'totalFcfa' | 'fedapayTransactionId' | 'paymentStatus'
+  >;
+  refundType: 'total' | 'partial';
+  requestedFcfa: number;
+  reason: string;
+  status: 'requested' | 'approved' | 'rejected' | 'executed';
+  actorUid: string;
+  actorRole: string;
+  providerRefundRef?: string;
+}): Promise<RefundRecord> {
+  const nowIso = new Date().toISOString();
+  const refundId = `rmb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const isValidated = params.status === 'approved' || params.status === 'executed' || params.status === 'rejected';
+  const isExecuted = params.status === 'executed';
+  const refund: RefundRecord = {
+    id: refundId,
+    orderId: params.order.id || params.order.orderNumber,
+    orderNumber: params.order.orderNumber,
+    paymentTxId: params.order.fedapayTransactionId,
+    refundType: params.refundType,
+    reason: params.reason,
+    initialPaidFcfa: params.order.totalFcfa,
+    requestedFcfa: params.requestedFcfa,
+    executedFcfa: isExecuted ? params.requestedFcfa : 0,
+    currency: 'FCFA',
+    status: params.status,
+    requestedByUid: params.actorUid,
+    requestedByRole: params.actorRole,
+    validatedByUid: isValidated ? params.actorUid : undefined,
+    validatedAt: isValidated ? nowIso : undefined,
+    executedAt: isExecuted ? nowIso : undefined,
+    providerRefundRef: params.providerRefundRef,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  const evt: RefundValidationEventRecord = {
+    id: `rve-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    refundId,
+    actorUid: params.actorUid,
+    actorRole: params.actorRole,
+    action: params.status === 'executed' ? 'executed' : params.status === 'approved' ? 'approved' : params.status === 'rejected' ? 'rejected' : 'requested',
+    previousStatus: null,
+    newStatus: params.status,
+    reason: params.reason,
+    createdAt: nowIso,
+  };
+
+  if (hasPostgresConfigured()) {
+    const pool = getPgPool();
+    await pool
+      .query(
+        `INSERT INTO refund_records (
+           id, order_id, order_number, payment_tx_id, refund_type, reason,
+           initial_paid_fcfa, requested_fcfa, executed_fcfa, currency, status,
+           requested_by_uid, requested_by_role, validated_by_uid, validated_at,
+           executed_at, provider_refund_ref, created_at, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+        [
+          refund.id,
+          refund.orderId,
+          refund.orderNumber,
+          refund.paymentTxId ?? null,
+          refund.refundType,
+          refund.reason ?? null,
+          refund.initialPaidFcfa,
+          refund.requestedFcfa,
+          refund.executedFcfa,
+          refund.currency,
+          refund.status,
+          refund.requestedByUid ?? null,
+          refund.requestedByRole ?? null,
+          refund.validatedByUid ?? null,
+          refund.validatedAt ?? null,
+          refund.executedAt ?? null,
+          refund.providerRefundRef ?? null,
+          refund.createdAt,
+          refund.updatedAt,
+        ],
+      )
+      .catch(() => {});
+    await pool
+      .query(
+        `INSERT INTO refund_validation_events (
+           id, refund_id, actor_uid, actor_role, action, previous_status, new_status, reason, created_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [
+          evt.id,
+          evt.refundId,
+          evt.actorUid ?? null,
+          evt.actorRole,
+          evt.action,
+          evt.previousStatus ?? null,
+          evt.newStatus,
+          evt.reason ?? null,
+          evt.createdAt,
+        ],
+      )
+      .catch(() => {});
+    return refund;
+  }
+
+  previewStore.refundRecords.unshift(refund);
+  previewStore.refundValidationEvents.push(evt);
+  return refund;
+}
+
+async function loadAdminReportDataset(): Promise<AdminReportSourceDataset> {
+  if (hasPostgresConfigured()) {
+    const pool = getPgPool();
+    const [ordersR, shopsR, payoutsR, txR, eventsR, refundsR, rveR, commR] =
+      await Promise.all([
+        pool.query<OrderConfirmation>(
+          `SELECT id, order_number AS "orderNumber", buyer_uid AS "buyerUid",
+                  seller_uids AS "sellerUids", shop_ids AS "shopIds",
+                  customer_name AS "customerName", phone, city, address,
+                  delivery_mode AS "deliveryMode", pickup_point_id AS "pickupPointId",
+                  payment_method AS "paymentMethod", payment_status AS "paymentStatus",
+                  fulfillment_status AS "fulfillmentStatus",
+                  fedapay_transaction_id AS "fedapayTransactionId",
+                  subtotal_fcfa AS "subtotalFcfa", shipping_fcfa AS "shippingFcfa",
+                  total_fcfa AS "totalFcfa", item_count AS "itemCount",
+                  estimated_delivery AS "estimatedDelivery", items,
+                  created_at AS "createdAt", updated_at AS "updatedAt"
+           FROM orders ORDER BY created_at DESC LIMIT 2000`,
+        ),
+        pool.query<Shop>(
+          `SELECT id, owner_uid AS "ownerUid", name, city, rating::float8,
+                  review_count AS "reviewCount", specialty, description,
+                  verified, status, delivery_fee_fcfa AS "deliveryFeeFcfa",
+                  free_shipping_threshold_fcfa AS "freeShippingThresholdFcfa"
+           FROM shops`,
+        ),
+        pool
+          .query<PayoutRequest>(
+            `SELECT id, shop_id AS "shopId", owner_uid AS "ownerUid",
+                    amount_fcfa AS "amountFcfa", provider, status,
+                    external_ref AS "externalRef", confirmed_at AS "confirmedAt",
+                    note, created_at AS "createdAt", updated_at AS "updatedAt"
+             FROM payout_requests ORDER BY created_at DESC LIMIT 2000`,
+          )
+          .catch(() =>
+            pool.query<PayoutRequest>(
+              `SELECT id, shop_id AS "shopId", owner_uid AS "ownerUid",
+                      amount_fcfa AS "amountFcfa", provider, status,
+                      created_at AS "createdAt", updated_at AS "updatedAt"
+               FROM payout_requests ORDER BY created_at DESC LIMIT 2000`,
+            ),
+          ),
+        pool
+          .query<PaymentTransactionRecord>(
+            `SELECT id, order_id AS "orderId", order_number AS "orderNumber",
+                    provider, provider_tx_id AS "providerTxId",
+                    payment_method AS "paymentMethod",
+                    expected_amount_fcfa AS "expectedAmountFcfa",
+                    confirmed_amount_fcfa AS "confirmedAmountFcfa",
+                    currency, status, verification_source AS "verificationSource",
+                    dedup_key AS "dedupKey", confirmed_at AS "confirmedAt",
+                    created_at AS "createdAt", updated_at AS "updatedAt"
+             FROM payment_transactions ORDER BY created_at DESC LIMIT 5000`,
+          )
+          .catch(() => ({ rows: [] as PaymentTransactionRecord[] })),
+        pool
+          .query<OrderStatusEventRecord>(
+            `SELECT id, order_id AS "orderId", order_number AS "orderNumber",
+                    shop_ids AS "shopIds", pickup_point_id AS "pickupPointId",
+                    previous_status AS "previousStatus", new_status AS "newStatus",
+                    origin, actor_uid AS "actorUid", actor_role AS "actorRole",
+                    reason, payment_status_at_event AS "paymentStatusAtEvent",
+                    created_at AS "createdAt"
+             FROM order_status_events ORDER BY created_at ASC LIMIT 5000`,
+          )
+          .catch(() => ({ rows: [] as OrderStatusEventRecord[] })),
+        pool
+          .query<RefundRecord>(
+            `SELECT id, order_id AS "orderId", order_number AS "orderNumber",
+                    payment_tx_id AS "paymentTxId", refund_type AS "refundType",
+                    reason, initial_paid_fcfa AS "initialPaidFcfa",
+                    requested_fcfa AS "requestedFcfa", executed_fcfa AS "executedFcfa",
+                    currency, status, requested_by_uid AS "requestedByUid",
+                    requested_by_role AS "requestedByRole",
+                    validated_by_uid AS "validatedByUid", validated_at AS "validatedAt",
+                    executed_at AS "executedAt", provider_refund_ref AS "providerRefundRef",
+                    pdf_notice_ref AS "pdfNoticeRef",
+                    created_at AS "createdAt", updated_at AS "updatedAt"
+             FROM refund_records ORDER BY created_at DESC LIMIT 2000`,
+          )
+          .catch(() => ({ rows: [] as RefundRecord[] })),
+        pool
+          .query<RefundValidationEventRecord>(
+            `SELECT id, refund_id AS "refundId", actor_uid AS "actorUid",
+                    actor_role AS "actorRole", action,
+                    previous_status AS "previousStatus", new_status AS "newStatus",
+                    reason, created_at AS "createdAt"
+             FROM refund_validation_events ORDER BY created_at ASC LIMIT 5000`,
+          )
+          .catch(() => ({ rows: [] as RefundValidationEventRecord[] })),
+        pool
+          .query<CommissionAllocationRecord>(
+            `SELECT id, order_id AS "orderId", order_number AS "orderNumber",
+                    shop_id AS "shopId", payment_tx_id AS "paymentTxId",
+                    base_amount_fcfa AS "baseAmountFcfa",
+                    rate_applied_label AS "rateAppliedLabel",
+                    commission_initial_fcfa AS "commissionInitialFcfa",
+                    adjustment_fcfa AS "adjustmentFcfa",
+                    commission_net_fcfa AS "commissionNetFcfa",
+                    currency, status, attributed_at AS "attributedAt",
+                    collected_at AS "collectedAt", note
+             FROM commission_allocations ORDER BY attributed_at DESC LIMIT 5000`,
+          )
+          .catch(() => ({ rows: [] as CommissionAllocationRecord[] })),
+      ]);
+
+    return {
+      orders: ordersR.rows,
+      shops: shopsR.rows,
+      payouts: payoutsR.rows,
+      paymentTransactions: txR.rows,
+      orderStatusEvents: eventsR.rows,
+      refundRecords: refundsR.rows,
+      refundValidationEvents: rveR.rows,
+      commissionAllocations: commR.rows,
+    };
+  }
+
+  return {
+    orders: Array.from(previewStore.orders.values()),
+    shops: Array.from(previewStore.shops.values()),
+    payouts: Array.from(previewStore.payouts.values()),
+    paymentTransactions: [...previewStore.paymentTransactions],
+    orderStatusEvents: [...previewStore.orderStatusEvents],
+    refundRecords: [...previewStore.refundRecords],
+    refundValidationEvents: [...previewStore.refundValidationEvents],
+    commissionAllocations: [...previewStore.commissionAllocations],
+  };
 }
 
 async function grantDeliveryLoyaltyPoints(params: {
@@ -1994,6 +2372,35 @@ export function createMarketplaceRouter(): Router {
             return payload;
           });
 
+          await recordPaymentTransactionEvent({
+            orderId,
+            orderNumber,
+            provider: values.paymentMethod === 'cod' ? 'cod_declared' : 'fedapay',
+            providerTxId: fedapayTransactionId,
+            paymentMethod: values.paymentMethod,
+            expectedAmountFcfa: confirmed.totalFcfa,
+            confirmedAmountFcfa: null,
+            currency: 'FCFA',
+            status: paymentStatus,
+            verificationSource: 'order_init',
+            dedupKey: fedapayTransactionId
+              ? `fedapay:${fedapayTransactionId}`
+              : `order-init:${orderId}`,
+            createdAt: nowIso,
+          });
+          await recordOrderStatusChangeEvent({
+            orderId,
+            orderNumber,
+            shopIds: confirmed.shopIds ?? [],
+            pickupPointId: confirmed.pickupPointId,
+            previousStatus: null,
+            newStatus: 'pending',
+            origin: 'buyer',
+            actorUid: actor.uid,
+            actorRole: actor.role,
+            paymentStatusAtEvent: paymentStatus,
+            createdAt: nowIso,
+          });
           await invalidateCatalogCaches();
           await recordAuditLog({
             actorUid: actor.uid,
@@ -2113,6 +2520,35 @@ export function createMarketplaceRouter(): Router {
         items: pricedCart,
       };
       previewStore.orders.set(orderId, order);
+      await recordPaymentTransactionEvent({
+        orderId,
+        orderNumber,
+        provider: values.paymentMethod === 'cod' ? 'cod_declared' : 'fedapay',
+        providerTxId: fedapayTransactionId,
+        paymentMethod: values.paymentMethod,
+        expectedAmountFcfa: totals.totalFcfa,
+        confirmedAmountFcfa: null,
+        currency: 'FCFA',
+        status: paymentStatus,
+        verificationSource: 'order_init',
+        dedupKey: fedapayTransactionId
+          ? `fedapay:${fedapayTransactionId}`
+          : `order-init:${orderId}`,
+        createdAt: nowIso,
+      });
+      await recordOrderStatusChangeEvent({
+        orderId,
+        orderNumber,
+        shopIds: Array.from(shopIdsSet),
+        pickupPointId: values.pickupPointId,
+        previousStatus: null,
+        newStatus: 'pending',
+        origin: 'buyer',
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        paymentStatusAtEvent: paymentStatus,
+        createdAt: nowIso,
+      });
       await invalidateCatalogCaches();
       await recordAuditLog({
         actorUid: actor.uid,
@@ -2144,20 +2580,36 @@ export function createMarketplaceRouter(): Router {
         actor.role === 'admin' || actor.role === 'super_admin';
       const isRelayOperator = actor.role === 'relay_operator';
 
+      const origin: OrderStatusEventRecord['origin'] = isAdmin
+        ? 'admin'
+        : isRelayOperator
+          ? 'relay_operator'
+          : 'buyer';
+      let eventMeta: {
+        orderNumber: string;
+        shopIds: string[];
+        pickupPointId?: string;
+        prevStatus: OrderConfirmation['fulfillmentStatus'];
+        paymentStatus: OrderConfirmation['paymentStatus'];
+        effectiveOrigin: OrderStatusEventRecord['origin'];
+      } | null = null;
+
       if (hasPostgresConfigured()) {
         const pool = getPgPool();
         const check = await pool.query<{
           order_number: string;
           buyer_uid: string | null;
           seller_uids: string[];
+          shop_ids: string[];
+          pickup_point_id: string | null;
           fulfillment_status: OrderConfirmation['fulfillmentStatus'];
           payment_status: OrderConfirmation['paymentStatus'];
           delivery_mode: OrderConfirmation['deliveryMode'];
           total_fcfa: number;
           items: OrderConfirmation['items'];
         }>(
-          `SELECT order_number, buyer_uid, seller_uids, fulfillment_status,
-                  payment_status, delivery_mode, total_fcfa, items
+          `SELECT order_number, buyer_uid, seller_uids, shop_ids, pickup_point_id,
+                  fulfillment_status, payment_status, delivery_mode, total_fcfa, items
            FROM orders WHERE id = $1 LIMIT 1`,
           [orderId],
         );
@@ -2188,6 +2640,16 @@ export function createMarketplaceRouter(): Router {
           'UPDATE orders SET fulfillment_status = $2, updated_at = NOW() WHERE id = $1',
           [orderId, nextStatus],
         );
+
+        eventMeta = {
+          orderNumber: row.order_number,
+          shopIds: row.shop_ids ?? [],
+          pickupPointId: row.pickup_point_id ?? undefined,
+          prevStatus: row.fulfillment_status ?? 'pending',
+          paymentStatus: row.payment_status ?? 'pending',
+          effectiveOrigin:
+            isSeller && !isAdmin && !isRelayOperator ? 'vendor' : origin,
+        };
 
         if (
           nextStatus === 'cancelled' &&
@@ -2240,6 +2702,16 @@ export function createMarketplaceRouter(): Router {
           updatedAt: new Date().toISOString(),
         });
 
+        eventMeta = {
+          orderNumber: existing.orderNumber,
+          shopIds: existing.shopIds ?? [],
+          pickupPointId: existing.pickupPointId,
+          prevStatus: existing.fulfillmentStatus ?? 'pending',
+          paymentStatus: existing.paymentStatus ?? 'pending',
+          effectiveOrigin:
+            isSeller && !isAdmin && !isRelayOperator ? 'vendor' : origin,
+        };
+
         if (
           nextStatus === 'cancelled' &&
           existing.fulfillmentStatus !== 'cancelled'
@@ -2265,6 +2737,22 @@ export function createMarketplaceRouter(): Router {
             totalFcfa: existing.totalFcfa,
           });
         }
+      }
+
+      if (eventMeta && eventMeta.prevStatus !== nextStatus) {
+        await recordOrderStatusChangeEvent({
+          orderId,
+          orderNumber: eventMeta.orderNumber,
+          shopIds: eventMeta.shopIds,
+          pickupPointId: eventMeta.pickupPointId,
+          previousStatus: eventMeta.prevStatus,
+          newStatus: nextStatus,
+          origin: eventMeta.effectiveOrigin,
+          actorUid: actor.uid,
+          actorRole: actor.role,
+          reason: parsed.data.reason,
+          paymentStatusAtEvent: eventMeta.paymentStatus,
+        });
       }
 
       await recordAuditLog({
@@ -3578,6 +4066,21 @@ export function createMarketplaceRouter(): Router {
         });
       }
 
+      await recordOrderStatusChangeEvent({
+        orderId: targetOrderId,
+        orderNumber: order.orderNumber,
+        shopIds: order.shopIds ?? [],
+        pickupPointId: order.pickupPointId,
+        previousStatus: order.fulfillmentStatus ?? 'shipped',
+        newStatus: 'delivered',
+        origin: actor.role === 'relay_operator' ? 'relay_operator' : 'admin',
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        reason: 'Retrait validé par scan QR unique',
+        paymentStatusAtEvent: order.paymentStatus,
+        createdAt: nowIso,
+      });
+
       await recordAuditLog({
         actorUid: actor.uid,
         actorRole: actor.role,
@@ -3792,18 +4295,45 @@ export function createMarketplaceRouter(): Router {
       }
       const actor = req.actor!;
       const payoutId = req.params.payoutId;
+      const nowIso = new Date().toISOString();
+      const confirmedAtValue =
+        parsed.data.confirmedAt ||
+        (parsed.data.status === 'paid' && parsed.data.externalRef
+          ? nowIso
+          : undefined);
       if (hasPostgresConfigured()) {
-        await getPgPool().query(
-          'UPDATE payout_requests SET status = $2, updated_at = NOW() WHERE id = $1',
-          [payoutId, parsed.data.status],
-        );
+        await getPgPool()
+          .query(
+            `UPDATE payout_requests
+             SET status = $2,
+                 external_ref = COALESCE($3, external_ref),
+                 confirmed_at = COALESCE($4::timestamptz, confirmed_at),
+                 updated_at = NOW()
+             WHERE id = $1`,
+            [
+              payoutId,
+              parsed.data.status,
+              parsed.data.externalRef ?? null,
+              confirmedAtValue ?? null,
+            ],
+          )
+          .catch(async () => {
+            await getPgPool().query(
+              'UPDATE payout_requests SET status = $2, updated_at = NOW() WHERE id = $1',
+              [payoutId, parsed.data.status],
+            );
+          });
       } else {
         const existing = previewStore.payouts.get(payoutId);
         if (existing) {
           previewStore.payouts.set(payoutId, {
             ...existing,
             status: parsed.data.status,
-            updatedAt: new Date().toISOString(),
+            ...(parsed.data.externalRef
+              ? { externalRef: parsed.data.externalRef }
+              : {}),
+            ...(confirmedAtValue ? { confirmedAt: confirmedAtValue } : {}),
+            updatedAt: nowIso,
           });
         }
       }
@@ -3814,6 +4344,7 @@ export function createMarketplaceRouter(): Router {
         action: `payout_${parsed.data.status}`,
         targetCollection: 'payout_requests',
         targetId: payoutId,
+        details: parsed.data.externalRef ? `ref=${parsed.data.externalRef}` : undefined,
       });
       res.json({ ok: true });
     },
@@ -3997,7 +4528,53 @@ export function createMarketplaceRouter(): Router {
       }
       const actor = req.actor!;
       const orderId = req.params.orderId;
+      const nowIso = new Date().toISOString();
+      let currentOrder:
+        | Pick<
+            OrderConfirmation,
+            | 'id'
+            | 'orderNumber'
+            | 'shopIds'
+            | 'pickupPointId'
+            | 'paymentMethod'
+            | 'paymentStatus'
+            | 'fulfillmentStatus'
+            | 'totalFcfa'
+            | 'fedapayTransactionId'
+          >
+        | undefined;
+
       if (hasPostgresConfigured()) {
+        const prev = await getPgPool().query<{
+          id: string;
+          order_number: string;
+          shop_ids: string[];
+          pickup_point_id: string | null;
+          payment_method: OrderConfirmation['paymentMethod'];
+          payment_status: OrderConfirmation['paymentStatus'];
+          fulfillment_status: OrderConfirmation['fulfillmentStatus'];
+          total_fcfa: number;
+          fedapay_transaction_id: string | null;
+        }>(
+          `SELECT id, order_number, shop_ids, pickup_point_id, payment_method,
+                  payment_status, fulfillment_status, total_fcfa, fedapay_transaction_id
+           FROM orders WHERE id = $1 LIMIT 1`,
+          [orderId],
+        );
+        if (prev.rows[0]) {
+          const r = prev.rows[0];
+          currentOrder = {
+            id: r.id,
+            orderNumber: r.order_number,
+            shopIds: r.shop_ids ?? [],
+            pickupPointId: r.pickup_point_id ?? undefined,
+            paymentMethod: r.payment_method,
+            paymentStatus: r.payment_status,
+            fulfillmentStatus: r.fulfillment_status,
+            totalFcfa: r.total_fcfa,
+            fedapayTransactionId: r.fedapay_transaction_id ?? undefined,
+          };
+        }
         await getPgPool().query(
           `UPDATE orders
            SET payment_status = COALESCE($2, payment_status),
@@ -4013,6 +4590,7 @@ export function createMarketplaceRouter(): Router {
       } else {
         const order = previewStore.orders.get(orderId);
         if (order) {
+          currentOrder = order;
           previewStore.orders.set(orderId, {
             ...order,
             ...(parsed.data.paymentStatus
@@ -4021,10 +4599,74 @@ export function createMarketplaceRouter(): Router {
             ...(parsed.data.fulfillmentStatus
               ? { fulfillmentStatus: parsed.data.fulfillmentStatus }
               : {}),
-            updatedAt: new Date().toISOString(),
+            updatedAt: nowIso,
           });
         }
       }
+
+      if (currentOrder) {
+        if (
+          parsed.data.fulfillmentStatus &&
+          parsed.data.fulfillmentStatus !== currentOrder.fulfillmentStatus
+        ) {
+          await recordOrderStatusChangeEvent({
+            orderId,
+            orderNumber: currentOrder.orderNumber,
+            shopIds: currentOrder.shopIds ?? [],
+            pickupPointId: currentOrder.pickupPointId,
+            previousStatus: currentOrder.fulfillmentStatus,
+            newStatus: parsed.data.fulfillmentStatus,
+            origin: 'admin',
+            actorUid: actor.uid,
+            actorRole: actor.role,
+            reason:
+              parsed.data.reason || 'Mise à jour administrative de la commande',
+            paymentStatusAtEvent:
+              parsed.data.paymentStatus ?? currentOrder.paymentStatus,
+            createdAt: nowIso,
+          });
+        }
+        if (
+          parsed.data.paymentStatus === 'paid' &&
+          currentOrder.paymentStatus !== 'paid'
+        ) {
+          await recordPaymentTransactionEvent({
+            orderId,
+            orderNumber: currentOrder.orderNumber,
+            provider:
+              currentOrder.paymentMethod === 'cod' ? 'cod_declared' : 'fedapay',
+            providerTxId: currentOrder.fedapayTransactionId,
+            paymentMethod: currentOrder.paymentMethod,
+            expectedAmountFcfa: currentOrder.totalFcfa,
+            confirmedAmountFcfa: currentOrder.totalFcfa,
+            currency: 'FCFA',
+            status: 'paid',
+            verificationSource: 'manual_admin',
+            dedupKey: currentOrder.fedapayTransactionId
+              ? `fedapay:${currentOrder.fedapayTransactionId}`
+              : `manual-paid:${orderId}`,
+            confirmedAt: nowIso,
+            createdAt: nowIso,
+          });
+        }
+        if (
+          parsed.data.paymentStatus === 'refunded' &&
+          currentOrder.paymentStatus !== 'refunded'
+        ) {
+          await createRefundRecordEntry({
+            order: currentOrder,
+            refundType: 'total',
+            requestedFcfa: currentOrder.totalFcfa,
+            reason:
+              parsed.data.reason ||
+              'Remboursement total enregistré depuis la supervision des commandes',
+            status: 'executed',
+            actorUid: actor.uid,
+            actorRole: actor.role,
+          });
+        }
+      }
+
       await recordAuditLog({
         actorUid: actor.uid,
         actorRole: actor.role,
@@ -4192,6 +4834,13 @@ export function createMarketplaceRouter(): Router {
         });
         return;
       }
+      if (actionKey === 'VIEW_REPORT_PII' && newLevel > 1) {
+        res.status(400).json({
+          error:
+            'L’accès aux données personnelles non masquées dans les rapports reste réservé aux niveaux 0 et 1.',
+        });
+        return;
+      }
 
       if (hasPostgresConfigured()) {
         const pool = getPgPool();
@@ -4297,6 +4946,328 @@ export function createMarketplaceRouter(): Router {
         exportedAt: new Date().toISOString(),
         entries: previewStore.auditLogs,
       });
+    },
+  );
+
+  // ===========================================================================
+  // RAPPORTS ADMINISTRATIFS & FINANCIERS (Socle commun + 6 documents)
+  // Lecture seule sans mutation des opérations sources · PII niveaux 0-1 max
+  // ===========================================================================
+  router.post(
+    '/admin/reports/generate',
+    requireAuth,
+    requireRole(['admin', 'super_admin']),
+    requireAdminAction('GENERATE_ADMIN_REPORTS'),
+    async (req: AuthenticatedRequest, res) => {
+      const parsed = AdminReportGenerateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        sendZodError(res, parsed.error);
+        return;
+      }
+      const actor = req.actor!;
+      const permissions = await getAdminPermissionsMatrix();
+      const allowPersonalData =
+        actor.permissionLevel <= 1 &&
+        canExecuteAdminAction({
+          role: actor.role,
+          permissionLevel: actor.permissionLevel,
+          actionKey: 'VIEW_REPORT_PII',
+          permissions,
+        });
+
+      const dataset = await loadAdminReportDataset();
+      const report = buildAdminDocumentReport(dataset, parsed.data, {
+        uid: actor.uid,
+        role: actor.role,
+        permissionLevel: actor.permissionLevel,
+        allowPersonalData,
+      });
+
+      // Journalisation sans copie des données personnelles ni du payload généré
+      await recordAuditLog({
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        actorIp: req.ip,
+        action: `report_generated_${parsed.data.documentType}`,
+        targetCollection: 'admin_reports',
+        targetId: report.header.generationRef,
+        details: `${report.header.period.label} · pii=${report.header.piiMode} · rows=${report.footer.totalRows}`,
+      });
+
+      res.json({ report });
+    },
+  );
+
+  router.post(
+    '/admin/reports/export-audit',
+    requireAuth,
+    requireRole(['admin', 'super_admin']),
+    requireAdminAction('GENERATE_ADMIN_REPORTS'),
+    async (req: AuthenticatedRequest, res) => {
+      const parsed = AdminReportExportAuditSchema.safeParse(req.body);
+      if (!parsed.success) {
+        sendZodError(res, parsed.error);
+        return;
+      }
+      const actor = req.actor!;
+      await recordAuditLog({
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        actorIp: req.ip,
+        action: `report_exported_${parsed.data.format}_${parsed.data.documentType}`,
+        targetCollection: 'admin_reports',
+        targetId: parsed.data.generationRef,
+        details: parsed.data.periodLabel || parsed.data.documentType,
+      });
+      res.json({ ok: true });
+    },
+  );
+
+  // ===========================================================================
+  // REGISTRE ADMINISTRATIF DES REMBOURSEMENTS & VALIDATIONS
+  // ===========================================================================
+  router.get(
+    '/admin/refunds',
+    requireAuth,
+    requireRole(['admin', 'super_admin']),
+    requireAdminAction('VIEW_ADMIN_OVERVIEW'),
+    async (_req, res) => {
+      const dataset = await loadAdminReportDataset();
+      res.json({
+        refunds: dataset.refundRecords,
+        validationEvents: dataset.refundValidationEvents,
+      });
+    },
+  );
+
+  router.post(
+    '/admin/refunds',
+    requireAuth,
+    requireRole(['admin', 'super_admin']),
+    requireAdminAction('RESOLVE_DISPUTES'),
+    async (req: AuthenticatedRequest, res) => {
+      const parsed = AdminRefundCreateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        sendZodError(res, parsed.error);
+        return;
+      }
+      const actor = req.actor!;
+      let order:
+        | Pick<
+            OrderConfirmation,
+            'id' | 'orderNumber' | 'totalFcfa' | 'fedapayTransactionId' | 'paymentStatus'
+          >
+        | undefined;
+
+      if (hasPostgresConfigured()) {
+        const resOrd = await getPgPool().query<{
+          id: string;
+          order_number: string;
+          total_fcfa: number;
+          fedapay_transaction_id: string | null;
+          payment_status: OrderConfirmation['paymentStatus'];
+        }>(
+          `SELECT id, order_number, total_fcfa, fedapay_transaction_id, payment_status
+           FROM orders WHERE id = $1 OR order_number = $1 LIMIT 1`,
+          [parsed.data.orderId],
+        );
+        if (resOrd.rows[0]) {
+          order = {
+            id: resOrd.rows[0].id,
+            orderNumber: resOrd.rows[0].order_number,
+            totalFcfa: resOrd.rows[0].total_fcfa,
+            fedapayTransactionId: resOrd.rows[0].fedapay_transaction_id ?? undefined,
+            paymentStatus: resOrd.rows[0].payment_status,
+          };
+        }
+      } else {
+        order =
+          previewStore.orders.get(parsed.data.orderId) ??
+          Array.from(previewStore.orders.values()).find(
+            (o) => o.orderNumber === parsed.data.orderId,
+          );
+      }
+
+      if (!order) {
+        res.status(404).json({ error: 'Commande introuvable.' });
+        return;
+      }
+
+      const refund = await createRefundRecordEntry({
+        order,
+        refundType: parsed.data.refundType,
+        requestedFcfa: parsed.data.requestedFcfa,
+        reason: parsed.data.reason,
+        status: parsed.data.status,
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        providerRefundRef: parsed.data.providerRefundRef,
+      });
+
+      if (parsed.data.status === 'executed' && parsed.data.refundType === 'total') {
+        if (hasPostgresConfigured()) {
+          await getPgPool().query(
+            `UPDATE orders SET payment_status = 'refunded', updated_at = NOW() WHERE id = $1`,
+            [order.id],
+          );
+        } else {
+          const existing = previewStore.orders.get(order.id!);
+          if (existing) {
+            previewStore.orders.set(order.id!, {
+              ...existing,
+              paymentStatus: 'refunded',
+              updatedAt: new Date().toISOString(),
+            });
+          }
+        }
+      }
+
+      await recordAuditLog({
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        actorIp: req.ip,
+        action: `refund_${parsed.data.status}`,
+        targetCollection: 'refund_records',
+        targetId: refund.id,
+        details: `${order.orderNumber} · ${refund.requestedFcfa} F (${refund.refundType})`,
+      });
+
+      res.status(201).json({ refund });
+    },
+  );
+
+  router.patch(
+    '/admin/refunds/:refundId',
+    requireAuth,
+    requireRole(['admin', 'super_admin']),
+    requireAdminAction('RESOLVE_DISPUTES'),
+    async (req: AuthenticatedRequest, res) => {
+      const parsed = AdminRefundUpdateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        sendZodError(res, parsed.error);
+        return;
+      }
+      const actor = req.actor!;
+      const refundId = req.params.refundId;
+      const nowIso = new Date().toISOString();
+
+      if (hasPostgresConfigured()) {
+        const pool = getPgPool();
+        const check = await pool.query<{
+          status: string;
+          requested_fcfa: number;
+          order_id: string;
+          refund_type: 'total' | 'partial';
+        }>(
+          `SELECT status, requested_fcfa, order_id, refund_type FROM refund_records WHERE id = $1 LIMIT 1`,
+          [refundId],
+        );
+        const existing = check.rows[0];
+        if (!existing) {
+          res.status(404).json({ error: 'Remboursement introuvable.' });
+          return;
+        }
+        const executedAmount =
+          parsed.data.status === 'executed'
+            ? (parsed.data.executedFcfa ?? existing.requested_fcfa)
+            : 0;
+        await pool.query(
+          `UPDATE refund_records
+           SET status = $2,
+               executed_fcfa = CASE WHEN $2 = 'executed' THEN $3 ELSE executed_fcfa END,
+               validated_by_uid = $4,
+               validated_at = COALESCE(validated_at, NOW()),
+               executed_at = CASE WHEN $2 = 'executed' THEN NOW() ELSE executed_at END,
+               provider_refund_ref = COALESCE($5, provider_refund_ref),
+               updated_at = NOW()
+           WHERE id = $1`,
+          [
+            refundId,
+            parsed.data.status,
+            executedAmount,
+            actor.uid,
+            parsed.data.providerRefundRef ?? null,
+          ],
+        );
+        await pool
+          .query(
+            `INSERT INTO refund_validation_events (
+               id, refund_id, actor_uid, actor_role, action, previous_status, new_status, reason
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+            [
+              `rve-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              refundId,
+              actor.uid,
+              actor.role,
+              parsed.data.status,
+              existing.status,
+              parsed.data.status,
+              parsed.data.reason ?? null,
+            ],
+          )
+          .catch(() => {});
+        if (parsed.data.status === 'executed' && existing.refund_type === 'total') {
+          await pool.query(
+            `UPDATE orders SET payment_status = 'refunded', updated_at = NOW() WHERE id = $1`,
+            [existing.order_id],
+          );
+        }
+      } else {
+        const idx = previewStore.refundRecords.findIndex((r) => r.id === refundId);
+        if (idx === -1) {
+          res.status(404).json({ error: 'Remboursement introuvable.' });
+          return;
+        }
+        const existing = previewStore.refundRecords[idx];
+        const executedAmount =
+          parsed.data.status === 'executed'
+            ? (parsed.data.executedFcfa ?? existing.requestedFcfa)
+            : existing.executedFcfa;
+        previewStore.refundRecords[idx] = {
+          ...existing,
+          status: parsed.data.status,
+          executedFcfa: executedAmount,
+          validatedByUid: actor.uid,
+          validatedAt: existing.validatedAt ?? nowIso,
+          ...(parsed.data.status === 'executed' ? { executedAt: nowIso } : {}),
+          ...(parsed.data.providerRefundRef
+            ? { providerRefundRef: parsed.data.providerRefundRef }
+            : {}),
+          updatedAt: nowIso,
+        };
+        previewStore.refundValidationEvents.push({
+          id: `rve-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          refundId,
+          actorUid: actor.uid,
+          actorRole: actor.role,
+          action: parsed.data.status,
+          previousStatus: existing.status,
+          newStatus: parsed.data.status,
+          reason: parsed.data.reason,
+          createdAt: nowIso,
+        });
+        if (parsed.data.status === 'executed' && existing.refundType === 'total') {
+          const ord = previewStore.orders.get(existing.orderId);
+          if (ord) {
+            previewStore.orders.set(existing.orderId, {
+              ...ord,
+              paymentStatus: 'refunded',
+              updatedAt: nowIso,
+            });
+          }
+        }
+      }
+
+      await recordAuditLog({
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        actorIp: req.ip,
+        action: `refund_${parsed.data.status}`,
+        targetCollection: 'refund_records',
+        targetId: refundId,
+      });
+
+      res.json({ ok: true });
     },
   );
 
